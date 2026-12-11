@@ -190,7 +190,48 @@ if(error)throw error;
 status("Déconnecté");
 await refresh();
 });
+const coachSection = document.createElement("section");
 
+coachSection.innerHTML = `
+<h2>🤖 Mon coach IA</h2>
+<p>Ton coach personnel en nutrition et musculation.</p>
+<textarea id="coachMessage"
+placeholder="Pose une question à ton coach..."></textarea>
+<button id="askCoach">Interroger mon coach</button>
+<div id="coachAnswer" style="white-space:pre-wrap;line-height:1.6;margin-top:15px"></div>
+`;
+
+$("logout").before(coachSection);
+
+$("askCoach").onclick = async () => {
+  const message = $("coachMessage").value.trim();
+  if (!message) return;
+
+  $("askCoach").disabled = true;
+  $("coachAnswer").textContent = "Analyse en cours...";
+
+  try {
+    const { data: { session } } = await db.auth.getSession();
+
+    if (!session) throw new Error("Connexion requise");
+
+    const { data, error } = await db.functions.invoke("coach-ai", {
+      headers: {
+        Authorization: "Bearer " + session.access_token
+      },
+      body: { message }
+    });
+
+    if (error) throw error;
+    if (data.error) throw new Error(data.error);
+
+    $("coachAnswer").textContent = data.answer || "Réponse vide";
+  } catch (e) {
+    $("coachAnswer").textContent = "Erreur : " + e.message;
+  } finally {
+    $("askCoach").disabled = false;
+  }
+};
 refresh().catch(e=>status(e.message));
 </script>
 </body>
