@@ -1,105 +1,197 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Max Coach AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{background:#101211;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:24px}
-h1{color:#b9ed75;font-size:30px}
-section{background:#202421;border-radius:20px;padding:20px;margin:18px 0}
-textarea,input,select{width:100%;background:#303631;color:white;border:1px solid #49534b;border-radius:12px;padding:14px;font-size:16px;margin:8px 0}
-button{background:#b9ed75;color:#101211;border:0;border-radius:12px;padding:15px;width:100%;font-size:16px;font-weight:bold;margin:8px 0}
-small{color:#aab5ac}
-article{border-top:1px solid #49534b;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+body{background:#111311;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:24px}
+h1{color:#c1ed85;font-size:30px}
+h2{font-size:23px}
+small,p{color:#b4bdb4}
+section{background:#202420;padding:20px;border-radius:22px;margin-bottom:20px}
+input,textarea,select,button{width:100%;padding:15px;margin:7px 0;border-radius:12px;font-size:16px}
+input,textarea,select{background:#303630;color:white;border:1px solid #485148}
+textarea{min-height:110px}
+button{background:#c1ed85;color:#111;border:0;font-weight:bold}
+button:disabled{opacity:.5}
+.secondary{background:#303630;color:white}
+.entry{border-bottom:1px solid #485148;padding:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#status{white-space:pre-wrap}
 </style>
 </head>
 <body>
+
 <small>PERSONAL FITNESS & NUTRITION</small>
 <h1>MAX COACH AI</h1>
 <p>Objectif : progression musculaire</p>
+<p id="status" role="status"></p>
+
+<section id="login">
+<h2>🔐 Connexion personnelle</h2>
+<input id="email" type="email" placeholder="Adresse e-mail" autocomplete="username">
+<input id="password" type="password" placeholder="Mot de passe" autocomplete="current-password">
+<button id="connect">Se connecter</button>
+</section>
+
+<main id="dashboard" hidden>
+
 <section>
 <h2>🥗 Nutrition</h2>
-<select id="meal">
+<select id="mealType">
 <option>Petit-déjeuner</option>
 <option>Déjeuner</option>
 <option>Collation</option>
 <option>Dîner</option>
 </select>
-<textarea id="food" rows="4" placeholder="Dicte ton repas avec le microphone du clavier iPhone..."></textarea>
-<button onclick="saveMeal()">Enregistrer mon repas</button>
-<div id="meals"></div>
+<textarea id="meal" placeholder="Dicte ton repas avec le microphone du clavier iPhone..."></textarea>
+<button id="saveMeal">Enregistrer mon repas</button>
 </section>
+
 <section>
 <h2>🏋️ Musculation</h2>
 <input id="exercise" placeholder="Nom de l'exercice">
-<input id="weight" type="number" min="0" step="0.1" placeholder="Charge en kg">
-<input id="sets" type="number" min="1" placeholder="Nombre de séries">
-<input id="reps" type="number" min="1" placeholder="Répétitions par série">
-<button onclick="saveWorkout()">Enregistrer mon exercice</button>
-<div id="workouts"></div>
+<input id="weight" type="number" min="0" step="0.25" placeholder="Charge en kg">
+<input id="sets" type="number" min="1" step="1" placeholder="Nombre de séries">
+<input id="reps" type="number" min="1" step="1" placeholder="Répétitions par série">
+<button id="saveWorkout">Enregistrer mon exercice</button>
 </section>
+
 <section>
-<h2>📈 Progression</h2>
-<input id="bodyweight" type="number" min="1" step="0.1" placeholder="Poids du jour en kg">
-<button onclick="saveWeight()">Enregistrer mon poids</button>
-<div id="weights"></div>
+<h2>📈 Progression physique</h2>
+<input id="bodyWeight" type="number" min="1" step="0.1" placeholder="Poids en kg">
+<input id="bodyFat" type="number" min="0" max="100" step="0.1" placeholder="Masse grasse en % (facultatif)">
+<input id="waist" type="number" min="1" step="0.1" placeholder="Tour de taille en cm (facultatif)">
+<button id="saveProgress">Enregistrer mes mesures</button>
 </section>
+
 <section>
-<h2>💾 Sauvegarde</h2>
-<button onclick="backup()">Exporter mes données</button>
-<small>Les données restent sur cet appareil. Exporte-les régulièrement.</small>
+<h2>🍽️ Historique nutritionnel</h2>
+<div id="mealHistory"></div>
 </section>
+
+<section>
+<h2>💪 Historique sportif</h2>
+<div id="workoutHistory"></div>
+</section>
+
+<section>
+<h2>📊 Historique physique</h2>
+<div id="progressHistory"></div>
+</section>
+
+<button id="logout" class="secondary">Se déconnecter</button>
+</main>
+
 <script>
-const $=id=>document.getElementById(id);
-let data={meals:[],workouts:[],weights:[]};
-try{
-data=JSON.parse(localStorage.getItem('maxcoach')||'null')||data;
-}catch(e){}
-function add(key,value){
-data[key].unshift(new Date().toLocaleString('fr-FR')+'\n'+value);
-try{
-localStorage.setItem('maxcoach',JSON.stringify(data));
-}catch(e){
-alert('Stockage indisponible. Exporte tes données.');
+const db = supabase.createClient(
+"https://arhxgshjqdgbhzfzxnlp.supabase.co",
+"sb_publishable_CQaH8v_DB7VWqm3Y08D4EQ_xS_Xa9d1"
+);
+
+const $ = id => document.getElementById(id);
+const value = id => $(id).value.trim();
+const number = id => value(id)==="" ? null : Number(value(id));
+const status = msg => $("status").textContent=msg;
+
+async function task(button,fn){
+button.disabled=true;
+try{await fn()}
+catch(e){status("Erreur : "+e.message)}
+finally{button.disabled=false}
 }
-render();
+
+$("connect").onclick=()=>task($("connect"),async()=>{
+const {error}=await db.auth.signInWithPassword({
+email:value("email"),
+password:value("password")
+});
+if(error)throw error;
+$("password").value="";
+status("Connexion réussie");
+await refresh();
+});
+
+async function refresh(){
+const {data,error}=await db.auth.getUser();
+const user=error?null:data.user;
+$("login").hidden=!!user;
+$("dashboard").hidden=!user;
+if(user)await loadHistory();
+else{
+["mealHistory","workoutHistory","progressHistory"].forEach(id=>$(id).replaceChildren());
 }
-function render(){
-for(const key of ['meals','workouts','weights']){
-$(key).replaceChildren();
-for(const entry of data[key]){
-const el=document.createElement('article');
-el.textContent=entry;
-$(key).appendChild(el);
+}
+
+async function save(table,record,fields){
+const {error}=await db.from(table).insert(record);
+if(error)throw error;
+fields.forEach(id=>$(id).value="");
+status("Enregistrement réussi !");
+await loadHistory();
+}
+
+$("saveMeal").onclick=()=>task($("saveMeal"),async()=>{
+if(!value("meal"))throw Error("Décris ton repas.");
+await save("meals",{
+meal_type:value("mealType"),
+description:value("meal")
+},["meal"]);
+});
+
+$("saveWorkout").onclick=()=>task($("saveWorkout"),async()=>{
+const w=number("weight"),s=number("sets"),r=number("reps");
+if(!value("exercise")||w===null||w<0||!Number.isInteger(s)||s<1||!Number.isInteger(r)||r<1)
+throw Error("Vérifie les champs de ton exercice.");
+await save("workouts",{
+exercise:value("exercise"),
+weight:w,sets:s,reps:r
+},["exercise","weight","sets","reps"]);
+});
+
+$("saveProgress").onclick=()=>task($("saveProgress"),async()=>{
+const w=number("bodyWeight"),f=number("bodyFat"),t=number("waist");
+if(w===null||w<=0||(f!==null&&(f<0||f>100))||(t!==null&&t<=0))
+throw Error("Vérifie tes mesures.");
+await save("progress",{
+weight:w,body_fat:f,waist:t
+},["bodyWeight","bodyFat","waist"]);
+});
+
+async function history(table,id,format){
+const {data,error}=await db.from(table)
+.select("*").order("created_at",{ascending:false}).limit(100);
+if(error)throw error;
+$(id).replaceChildren();
+if(!data.length)$(id).textContent="Aucun enregistrement.";
+for(const item of data){
+const div=document.createElement("div");
+div.className="entry";
+div.textContent=new Date(item.created_at).toLocaleString("fr-FR")+"\n"+format(item);
+$(id).appendChild(div);
 }
 }
+
+async function loadHistory(){
+await Promise.all([
+history("meals","mealHistory",x=>x.meal_type+"\n"+x.description),
+history("workouts","workoutHistory",x=>x.exercise+"\n"+x.weight+" kg · "+x.sets+" séries × "+x.reps+" répétitions"),
+history("progress","progressHistory",x=>x.weight+" kg"+(x.body_fat!==null?" · "+x.body_fat+" % MG":"")+(x.waist!==null?" · "+x.waist+" cm":""))
+]);
 }
-function saveMeal(){
-if(!$('food').value.trim())return;
-add('meals',$('meal').value+' : '+$('food').value);
-$('food').value='';
-}
-function saveWorkout(){
-if(!$('exercise').value.trim()||$('weight').value===''||Number($('weight').value)<0||Number($('sets').value)<1||Number($('reps').value)<1)return;
-add('workouts',$('exercise').value+' — '+$('weight').value+' kg — '+$('sets').value+' séries × '+$('reps').value);
-}
-function saveWeight(){
-if(Number($('bodyweight').value)<=0)return;
-add('weights',$('bodyweight').value+' kg');
-$('bodyweight').value='';
-}
-function backup(){
-const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-const a=document.createElement('a');
-a.href=url;
-a.download='max-coach-sauvegarde.json';
-a.click();
-setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-render();
+
+$("logout").onclick=()=>task($("logout"),async()=>{
+const {error}=await db.auth.signOut();
+if(error)throw error;
+status("Déconnecté");
+await refresh();
+});
+
+refresh().catch(e=>status(e.message));
 </script>
 </body>
 </html>
