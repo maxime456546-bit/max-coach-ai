@@ -4218,6 +4218,257 @@ document.querySelector("header h1").textContent=
   "MAX COACH AI V4.0";
 
 // FIN DE LA V4.0
+ // ==========================================
+// MAX COACH AI V4.2
+// INTERFACE NUTRITION ADAPTATIVE
+// ==========================================
+
+const confirmationV42 = el("div");
+
+confirmationV42.style.padding = "14px";
+confirmationV42.style.margin = "12px 0";
+confirmationV42.style.border =
+  "1px solid #59634e";
+confirmationV42.style.borderRadius = "12px";
+
+const labelV42 = el("label");
+
+labelV42.style.display = "flex";
+labelV42.style.alignItems = "center";
+labelV42.style.gap = "12px";
+
+const checkboxV42 =
+  document.createElement("input");
+
+checkboxV42.type = "checkbox";
+checkboxV42.style.width = "22px";
+checkboxV42.style.height = "22px";
+checkboxV42.style.flexShrink = "0";
+checkboxV42.checked = false;
+
+labelV42.appendChild(checkboxV42);
+
+labelV42.appendChild(
+  el("span",
+    "Je confirme avoir enregistré tous mes repas " +
+    "et collations pour les journées renseignées " +
+    "des 14 derniers jours."
+  )
+);
+
+confirmationV42.appendChild(labelV42);
+
+confirmationV42.appendChild(
+  el("p",
+    "Cette confirmation est nécessaire pour " +
+    "autoriser une adaptation nutritionnelle."
+  )
+);
+
+$("weeklyReview").before(confirmationV42);
+
+const statusV42 = el("div");
+
+statusV42.style.padding = "14px";
+statusV42.style.margin = "12px 0";
+statusV42.style.borderRadius = "12px";
+statusV42.style.border =
+  "1px solid #59634e";
+
+statusV42.appendChild(
+  el("h3", "Conditions du bilan adaptatif")
+);
+
+statusV42.appendChild(
+  el("p",
+    "Lance une analyse pour afficher " +
+    "les compteurs de suivi."
+  )
+);
+
+$("weeklyReview").before(statusV42);
+
+function renderStatusV42(stats) {
+
+  if (!stats) return;
+
+  statusV42.replaceChildren();
+
+  statusV42.appendChild(
+    el("h3", "Conditions du bilan adaptatif")
+  );
+
+  function condition(label, count, target) {
+
+    const valid = count >= target;
+
+    statusV42.appendChild(
+      el("p",
+        (valid ? "✅ " : "⏳ ") +
+        label + " : " +
+        count + " / " + target
+      )
+    );
+  }
+
+  condition(
+    "Jours alimentaires — 7 derniers jours",
+    stats.nutrition_7_days?.analyzed_days ?? 0,
+    5
+  );
+
+  condition(
+    "Jours alimentaires — semaine précédente",
+    stats.previous_week_nutrition?.analyzed_days ?? 0,
+    5
+  );
+
+  condition(
+    "Pesées — 7 derniers jours",
+    stats.current_week?.weighing_days ?? 0,
+    3
+  );
+
+  condition(
+    "Pesées — semaine précédente",
+    stats.previous_week?.weighing_days ?? 0,
+    3
+  );
+
+  const days = Math.max(
+    0,
+    Math.floor(stats.days_since_goal_change ?? 0)
+  );
+
+  condition(
+    "Jours depuis le dernier objectif",
+    days,
+    14
+  );
+
+  statusV42.appendChild(
+    el("p",
+      stats.complete_logging_confirmed
+        ? "✅ Journal alimentaire confirmé"
+        : "⏳ Journal alimentaire non confirmé"
+    )
+  );
+
+  if (stats.history_not_truncated === false) {
+
+    statusV42.appendChild(
+      el("p",
+        "⚠️ Historique trop volumineux " +
+        "pour cette analyse."
+      )
+    );
+  }
+
+  if (stats.weekly_weight_change_kg != null) {
+
+    const change =
+      stats.weekly_weight_change_kg;
+
+    statusV42.appendChild(
+      el("p",
+        "Variation moyenne hebdomadaire : " +
+        (change > 0 ? "+" : "") +
+        change.toFixed(2) + " kg"
+      )
+    );
+  }
+
+  statusV42.appendChild(
+    el("h3",
+      stats.adjustment_allowed
+        ? "✅ Conditions de suivi réunies"
+        : "🔒 Ajustement nutritionnel bloqué"
+    )
+  );
+
+  statusV42.appendChild(
+    el("p",
+      stats.adjustment_allowed
+        ? "Le coach peut proposer un ajustement " +
+          "si celui-ci est justifié."
+        : "Tes objectifs actuels sont conservés."
+    )
+  );
+}
+
+// TRANSMISSION DE LA CONFIRMATION AU COACH
+
+const originalAdaptiveV42 = adaptive;
+
+adaptive = async function(action, details = {}) {
+
+  if (action !== "weekly_review") {
+
+    return originalAdaptiveV42(action, details);
+  }
+
+  let feedback = String(details.feedback ?? "");
+
+  feedback = feedback.replace(
+    /journal alimentaire complet/gi,
+    "journal alimentaire"
+  );
+
+  if (checkboxV42.checked) {
+
+    feedback += "\nJournal alimentaire complet.";
+  }
+
+  try {
+
+    const result = await originalAdaptiveV42(
+      action,
+      {
+        ...details,
+        feedback
+      }
+    );
+
+    renderStatusV42(result.nutrition_statistics);
+
+    return result;
+
+  } catch (error) {
+
+    statusV42.replaceChildren(
+      el("h3", "⚠️ Analyse indisponible"),
+      el("p",
+        "Erreur : " +
+        (error?.message ?? String(error))
+      ),
+      el("p",
+        "Aucun objectif nutritionnel modifié. " +
+        "Tu peux relancer l'analyse."
+      )
+    );
+
+    throw error;
+
+  } finally {
+
+    checkboxV42.checked = false;
+  }
+};
+
+$("logout").addEventListener("click", () => {
+
+  checkboxV42.checked = false;
+
+  statusV42.replaceChildren(
+    el("h3", "Conditions du bilan adaptatif"),
+    el("p", "Lance une nouvelle analyse.")
+  );
+});
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V4.2";
+
+// FIN DE LA V4.2
 </script>
 </body>
 </html>
