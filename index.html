@@ -4833,6 +4833,417 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.2";
 
 // FIN DE LA V5.2
+// ==================================================
+// MAX COACH AI V5.3
+// PREMIUM MULTICOLOR DESIGN
+// ==================================================
+
+const premiumStyleV53 = document.createElement("style");
+
+premiumStyleV53.textContent = `
+
+:root {
+  color-scheme: dark;
+  --premium-bg: #10131c;
+  --premium-card: #1b2030;
+  --premium-surface: #252c40;
+  --premium-border: #343c52;
+  --premium-text: #f3f4fa;
+  --premium-muted: #aeb8cf;
+  --premium-purple: #b6a0ff;
+  --premium-blue: #60caff;
+  --premium-orange: #ffb66d;
+  --premium-pink: #f58da8;
+  --premium-green: #72dfb3;
+  --premium-accent: var(--premium-purple);
+}
+
+body {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      #29233e 0%,
+      transparent 45%
+    ),
+    var(--premium-bg);
+  background-attachment: fixed;
+  color: var(--premium-text);
+  padding: 16px;
+}
+
+header {
+  background: linear-gradient(
+    135deg,
+    #302747,
+    #1b2941
+  );
+  border: 1px solid #49425f;
+  border-radius: 25px;
+  padding: 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 8px 30px #00000025;
+}
+
+header h1 {
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  margin: 8px 0;
+}
+
+header small {
+  color: var(--premium-purple);
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+h2 {
+  color: var(--premium-accent);
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+
+h3 {
+  color: var(--premium-text);
+  letter-spacing: -0.3px;
+}
+
+p, small, label {
+  color: var(--premium-muted);
+}
+
+section {
+  background: linear-gradient(
+    145deg,
+    #202638,
+    #1b2030
+  );
+  border: 1px solid #ffffff0c;
+  border-radius: 24px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 24px #00000020;
+}
+
+#page-home {
+  --premium-accent: #b6a0ff;
+}
+
+#page-nutrition {
+  --premium-accent: #ffb66d;
+}
+
+#page-sport {
+  --premium-accent: #60caff;
+}
+
+#page-physical {
+  --premium-accent: #72dfb3;
+}
+
+#page-coach {
+  --premium-accent: #b6a0ff;
+}
+
+#page-profile {
+  --premium-accent: #f58da8;
+}
+
+input, textarea, select {
+  background: #141a28;
+  border: 1px solid var(--premium-border);
+  color: var(--premium-text);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--premium-accent);
+  outline-offset: 1px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8791aa;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--premium-accent);
+}
+
+button {
+  background: linear-gradient(
+    120deg,
+    var(--premium-accent),
+    color-mix(
+      in srgb,
+      var(--premium-accent) 80%,
+      white
+    )
+  );
+  color: #10131c;
+  border-radius: 14px;
+  font-weight: 700;
+  padding: 14px;
+  transition: transform .15s, opacity .15s;
+}
+
+button:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+button.secondary,
+.exercise button.secondary {
+  background: #30394f;
+  color: #e8ebf6;
+  border: 1px solid #ffffff0c;
+}
+
+button.danger {
+  background: #442638;
+  color: #ff9eb2;
+  border: 1px solid #69364a;
+}
+
+nav {
+  background: #10131cf2;
+  border-radius: 16px;
+  padding: 10px 4px;
+  gap: 7px;
+  backdrop-filter: blur(15px);
+}
+
+nav button {
+  background: #252c40;
+  color: var(--nav-accent, #ffffff);
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+nav button.selected {
+  background: var(--nav-accent);
+  color: #10131c;
+}
+
+nav button[data-page="home"] {
+  --nav-accent: #b6a0ff;
+}
+
+nav button[data-page="nutrition"] {
+  --nav-accent: #ffb66d;
+}
+
+nav button[data-page="sport"] {
+  --nav-accent: #60caff;
+}
+
+nav button[data-page="physical"] {
+  --nav-accent: #72dfb3;
+}
+
+nav button[data-page="coach"] {
+  --nav-accent: #b6a0ff;
+}
+
+nav button[data-page="profile"] {
+  --nav-accent: #f58da8;
+}
+
+.metric {
+  background: #252c40;
+  border: 1px solid #ffffff08;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.metric strong {
+  color: var(--premium-accent);
+  font-size: 25px;
+}
+
+.metric h3 {
+  margin: 8px 0;
+  font-size: 19px;
+}
+
+.bar {
+  background: #ffffff10;
+  height: 8px;
+  border-radius: 20px;
+}
+
+.fill {
+  background: var(--premium-accent);
+  border-radius: 20px;
+  transition: width .4s ease;
+}
+
+#dailyTotals > .metric:nth-child(1) {
+  --premium-accent: #ffb66d;
+}
+
+#dailyTotals > .metric:nth-child(2) {
+  --premium-accent: #60caff;
+}
+
+#dailyTotals > .metric:nth-child(3) {
+  --premium-accent: #b6a0ff;
+}
+
+#dailyTotals > .metric:nth-child(4) {
+  --premium-accent: #f58da8;
+}
+
+#dailyTotals > .metric:nth-child(5) {
+  --premium-accent: #72dfb3;
+}
+
+#dailyTotals > .metric {
+  border-left: 3px solid var(--premium-accent);
+}
+
+#dailyTotals > .metric > small:first-child,
+#dailyTotals > .metric h3 {
+  color: var(--premium-accent);
+}
+
+#dailyTotals .fill {
+  background: linear-gradient(
+    90deg,
+    var(--premium-accent),
+    color-mix(
+      in srgb,
+      var(--premium-accent) 65%,
+      white
+    )
+  );
+}
+
+.exercise {
+  background: #252c40;
+  border: 1px solid #ffffff0c;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.exercise h3 {
+  color: var(--premium-blue);
+}
+
+.exercise-stat-v31 {
+  background: #171e2e;
+  border-radius: 14px;
+}
+
+.exercise-stat-v31 strong,
+.set-row small {
+  color: var(--premium-blue);
+}
+
+.entry {
+  border-bottom: 1px solid #343c52;
+  padding: 16px 0;
+}
+
+summary {
+  color: var(--premium-accent);
+}
+
+.answer {
+  line-height: 1.7;
+}
+
+canvas {
+  border-radius: 14px;
+}
+
+#physicalSummary h3 {
+  color: var(--premium-green);
+  font-size: 25px;
+}
+
+@media(max-width:480px) {
+
+  body {
+    padding: 10px;
+  }
+
+  header {
+    padding: 20px;
+  }
+
+  section {
+    padding: 15px;
+    border-radius: 20px;
+  }
+
+  .metric {
+    padding: 14px;
+  }
+
+  h2 {
+    font-size: 19px;
+  }
+
+  nav button {
+    font-size: 12px;
+    padding: 11px;
+  }
+
+}
+
+`;
+
+document.head.appendChild(premiumStyleV53);
+
+// COULEUR DU NAVIGATEUR IPHONE
+
+const themeMetaV53 =
+  document.querySelector('meta[name="theme-color"]');
+
+if (themeMetaV53) {
+  themeMetaV53.content = "#10131c";
+}
+
+// COULEUR DU CHRONOMETRE
+
+timerDisplayV3.style.color = "#60caff";
+
+// COULEURS DES GRAPHIQUES PHYSIQUES
+
+const originalGraphV53 = graphV4;
+
+graphV4 = function(box, title, data, key, unit, color) {
+
+  const colors = {
+    weight: "#60caff",
+    fat: "#f58da8",
+    lean: "#72dfb3",
+    waist: "#b6a0ff"
+  };
+
+  return originalGraphV53(
+    box,
+    title,
+    data,
+    key,
+    unit,
+    colors[key] || color
+  );
+
+};
+
+// IDENTIFICATION DE LA VERSION
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.3";
+
+// FIN DE LA V5.3 PREMIUM DESIGN
 </script>
 </body>
 </html>
