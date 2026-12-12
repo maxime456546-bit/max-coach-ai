@@ -5244,6 +5244,771 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.3";
 
 // FIN DE LA V5.3 PREMIUM DESIGN
+ 
+ 
+// ==========================================
+// MAX COACH AI V5.4
+// SMART WORKOUT - BIBLIOTHEQUE LOCALE
+// ==========================================
+
+const exerciseGroupsV54 = [
+
+["Pectoraux - développé horizontal",
+[
+["Développé couché à la barre","total"],
+["Développé couché avec haltères","per_dumbbell"],
+["Développé couché à la Smith machine","machine"],
+["Chest press horizontale","machine"],
+["Développé à la machine convergente","machine"],
+["Pompes classiques","bodyweight"],
+["Pompes lestées","bodyweight"]
+]],
+
+["Pectoraux - développé incliné",
+[
+["Développé incliné à la barre","total"],
+["Développé incliné avec haltères","per_dumbbell"],
+["Développé incliné à la Smith machine","machine"],
+["Chest press inclinée","machine"],
+["Développé incliné à la machine convergente","machine"],
+["Pompes pieds surélevés","bodyweight"]
+]],
+
+["Pectoraux - développé décliné",
+[
+["Développé décliné à la barre","total"],
+["Développé décliné avec haltères","per_dumbbell"],
+["Développé décliné à la Smith machine","machine"],
+["Chest press déclinée","machine"],
+["Dips orientés pectoraux","bodyweight"]
+]],
+
+["Pectoraux - isolation",
+[
+["Écartés avec haltères","per_dumbbell"],
+["Écartés inclinés avec haltères","per_dumbbell"],
+["Écartés à la poulie vis-à-vis","machine"],
+["Écartés à la poulie basse","machine"],
+["Écartés à la poulie haute","machine"],
+["Pec deck","machine"],
+["Écartés à la machine","machine"]
+]],
+
+["Dos - tirage vertical",
+[
+["Tirage vertical prise neutre","machine"],
+["Tirage vertical prise large","machine"],
+["Tirage vertical prise serrée","machine"],
+["Tirage vertical prise pronation","machine"],
+["Tirage vertical prise supination","machine"],
+["Tirage vertical unilatéral","machine"],
+["Tractions pronation","bodyweight"],
+["Tractions supination","bodyweight"],
+["Tractions prise neutre","bodyweight"],
+["Tractions assistées","machine"]
+]],
+
+["Dos - tirage horizontal",
+[
+["Rowing barre","total"],
+["Rowing barre prise supination","total"],
+["Rowing haltère unilatéral","per_dumbbell"],
+["Rowing haltères sur banc incliné","per_dumbbell"],
+["Rowing à la poulie basse","machine"],
+["Rowing poulie prise neutre","machine"],
+["Rowing poulie prise large","machine"],
+["Rowing à la machine","machine"],
+["Rowing machine avec appui thoracique","machine"],
+["Rowing T-bar","machine"],
+["Rowing à la Smith machine","machine"],
+["Rowing inversé","bodyweight"]
+]],
+
+["Dos - extension des épaules",
+[
+["Pull-over avec haltère","total"],
+["Pull-over à la poulie haute","machine"],
+["Pull-over à la machine","machine"],
+["Tirage bras tendus à la poulie","machine"],
+["Tirage bras tendus à la corde","machine"]
+]],
+
+["Épaules - développé vertical",
+[
+["Développé militaire à la barre","total"],
+["Développé épaules avec haltères","per_dumbbell"],
+["Développé Arnold","per_dumbbell"],
+["Développé épaules à la machine","machine"],
+["Développé épaules à la Smith machine","machine"],
+["Développé haltères prise neutre","per_dumbbell"]
+]],
+
+["Épaules - deltoïdes latéraux",
+[
+["Élévations latérales avec haltères","per_dumbbell"],
+["Élévations latérales à la poulie basse","machine"],
+["Élévations latérales à la machine","machine"],
+["Élévations latérales unilatérales à la poulie","machine"],
+["Élévations latérales assis avec haltères","per_dumbbell"],
+["Élévations latérales inclinées avec haltère","per_dumbbell"]
+]],
+
+["Épaules - deltoïdes postérieurs",
+[
+["Oiseau avec haltères","per_dumbbell"],
+["Oiseau sur banc incliné","per_dumbbell"],
+["Oiseau à la poulie","machine"],
+["Reverse pec deck","machine"],
+["Face pull à la corde","machine"],
+["Écartés inversés à la poulie","machine"]
+]],
+
+["Épaules - deltoïdes antérieurs",
+[
+["Élévations frontales avec haltères","per_dumbbell"],
+["Élévations frontales à la barre","total"],
+["Élévations frontales à la poulie","machine"],
+["Élévations frontales avec disque","total"]
+]],
+
+["Trapèzes",
+[
+["Shrugs avec haltères","per_dumbbell"],
+["Shrugs à la barre","total"],
+["Shrugs à la Smith machine","machine"],
+["Shrugs à la machine","machine"],
+["Shrugs à la poulie","machine"]
+]],
+
+["Biceps - flexion classique",
+[
+["Curl barre droite","total"],
+["Curl barre EZ","total"],
+["Curl haltères debout","per_dumbbell"],
+["Curl haltères assis","per_dumbbell"],
+["Curl alterné avec haltères","per_dumbbell"],
+["Curl incliné avec haltères","per_dumbbell"],
+["Curl à la poulie basse","machine"],
+["Curl unilatéral à la poulie","machine"],
+["Curl au pupitre barre EZ","total"],
+["Curl au pupitre avec haltère","per_dumbbell"],
+["Curl à la machine","machine"],
+["Curl concentration","per_dumbbell"],
+["Spider curl","per_dumbbell"]
+]],
+
+["Biceps - prise neutre ou pronation",
+[
+["Curl marteau avec haltères","per_dumbbell"],
+["Curl marteau à la corde","machine"],
+["Curl marteau incliné","per_dumbbell"],
+["Curl inversé à la barre EZ","total"],
+["Curl inversé à la poulie","machine"]
+]],
+
+["Triceps - extension vers le bas",
+[
+["Extension triceps à la corde","machine"],
+["Extension triceps à la barre droite","machine"],
+["Extension triceps à la barre en V","machine"],
+["Extension triceps unilatérale à la poulie","machine"],
+["Kickback avec haltère","per_dumbbell"],
+["Kickback à la poulie","machine"]
+]],
+
+["Triceps - extension au-dessus de la tête",
+[
+["Extension triceps au-dessus de la tête à la corde","machine"],
+["Extension triceps au-dessus de la tête avec haltère","total"],
+["Extension triceps unilatérale avec haltère","per_dumbbell"],
+["Barre au front EZ","total"],
+["Barre au front avec haltères","per_dumbbell"],
+["Extension triceps couchée à la poulie","machine"]
+]],
+
+["Triceps - mouvements composés",
+[
+["Développé couché prise serrée","total"],
+["Dips orientés triceps","bodyweight"],
+["Dips assistés","machine"],
+["Pompes diamant","bodyweight"],
+["Dips à la machine","machine"]
+]],
+
+["Quadriceps - mouvements composés",
+[
+["Squat à la barre","total"],
+["Front squat","total"],
+["Hack squat","machine"],
+["Presse à cuisses","machine"],
+["Presse à cuisses horizontale","machine"],
+["Squat à la Smith machine","machine"],
+["Belt squat","machine"],
+["Pendulum squat","machine"],
+["Goblet squat","total"],
+["Squat bulgare avec haltères","per_dumbbell"],
+["Fentes avant avec haltères","per_dumbbell"],
+["Fentes arrière avec haltères","per_dumbbell"],
+["Fentes marchées avec haltères","per_dumbbell"],
+["Step-up avec haltères","per_dumbbell"]
+]],
+
+["Quadriceps - isolation",
+[
+["Leg extension","machine"],
+["Leg extension unilatéral","machine"],
+["Sissy squat","bodyweight"],
+["Reverse Nordic curl","bodyweight"]
+]],
+
+["Ischio-jambiers - flexion du genou",
+[
+["Leg curl assis","machine"],
+["Leg curl allongé","machine"],
+["Leg curl debout","machine"],
+["Leg curl unilatéral assis","machine"],
+["Leg curl unilatéral allongé","machine"],
+["Nordic hamstring curl","bodyweight"],
+["Leg curl avec Swiss ball","bodyweight"]
+]],
+
+["Ischio-jambiers - extension de hanche",
+[
+["Soulevé de terre roumain à la barre","total"],
+["Soulevé de terre roumain avec haltères","per_dumbbell"],
+["Soulevé de terre jambes tendues","total"],
+["Soulevé de terre roumain à la Smith machine","machine"],
+["Good morning à la barre","total"],
+["Extension lombaire orientée ischio-jambiers","bodyweight"]
+]],
+
+["Fessiers - extension de hanche",
+[
+["Hip thrust à la barre","total"],
+["Hip thrust à la machine","machine"],
+["Hip thrust à la Smith machine","machine"],
+["Glute bridge à la barre","total"],
+["Glute bridge au sol","bodyweight"],
+["Kickback fessier à la poulie","machine"],
+["Extension de hanche à la machine","machine"],
+["Pull-through à la poulie","machine"]
+]],
+
+["Fessiers - abduction",
+[
+["Abduction de hanche à la machine","machine"],
+["Abduction de hanche à la poulie","machine"],
+["Abduction de hanche allongée","bodyweight"]
+]],
+
+["Adducteurs",
+[
+["Adduction de hanche à la machine","machine"],
+["Adduction de hanche à la poulie","machine"],
+["Adduction de hanche allongée","bodyweight"]
+]],
+
+["Mollets - jambes tendues",
+[
+["Mollets debout à la machine","machine"],
+["Mollets debout à la Smith machine","machine"],
+["Mollets à la presse","machine"],
+["Mollets debout avec haltères","per_dumbbell"],
+["Mollets unilatéraux debout","bodyweight"]
+]],
+
+["Mollets - jambes fléchies",
+[
+["Mollets assis à la machine","machine"],
+["Mollets assis avec haltères","per_dumbbell"],
+["Mollets assis à la Smith machine","machine"]
+]],
+
+["Abdominaux - flexion du tronc",
+[
+["Crunch au sol","bodyweight"],
+["Crunch à la poulie haute","machine"],
+["Crunch à la machine","machine"],
+["Crunch sur Swiss ball","bodyweight"],
+["Crunch décliné","bodyweight"]
+]],
+
+["Abdominaux - enroulement du bassin",
+[
+["Relevés de jambes suspendu","bodyweight"],
+["Relevés de genoux suspendu","bodyweight"],
+["Reverse crunch","bodyweight"],
+["Relevés de jambes au sol","bodyweight"],
+["Relevés de genoux à la chaise romaine","bodyweight"]
+]],
+
+["Abdominaux - gainage",
+[
+["Planche abdominale","bodyweight"],
+["Planche latérale","bodyweight"],
+["Ab wheel","bodyweight"],
+["Dead bug","bodyweight"],
+["Pallof press","machine"]
+]]
+
+];
+
+// TRANSFORMATION DE LA BIBLIOTHEQUE
+
+const exerciseLibraryV54 =
+exerciseGroupsV54.flatMap(([group,items]) =>
+  items.map(([name,type]) => ({
+    name,
+    type,
+    group
+  }))
+);
+
+// NORMALISATION DES NOMS
+
+function normalizeExerciseV54(name){
+
+  return String(name)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9 ]/g," ")
+    .replace(/\s+/g," ")
+    .trim();
+
+}
+
+// IDENTIFICATION DE LA FAMILLE
+
+function findGroupV54(name){
+
+  const n = normalizeExerciseV54(name);
+
+  const exact = exerciseLibraryV54.find(
+    x => normalizeExerciseV54(x.name) === n
+  );
+
+  if(exact) return exact.group;
+
+  const rules = [
+
+    [/elevation.*lateral/,"Épaules - deltoïdes latéraux"],
+    [/oiseau|face pull|reverse pec|deltoide.*posterieur/,"Épaules - deltoïdes postérieurs"],
+    [/elevation.*frontal/,"Épaules - deltoïdes antérieurs"],
+    [/developpe.*serr|pompe.*diamant/,"Triceps - mouvements composés"],
+    [/developpe.*inclin|chest press.*inclin/,"Pectoraux - développé incliné"],
+    [/developpe.*declin|chest press.*declin/,"Pectoraux - développé décliné"],
+    [/developpe.*couche|chest press|pompe/,"Pectoraux - développé horizontal"],
+    [/ecarte|pec deck/,"Pectoraux - isolation"],
+    [/developpe.*militaire|developpe.*epaule|shoulder press|arnold/,"Épaules - développé vertical"],
+    [/pull over|pullover|bras tendus/,"Dos - extension des épaules"],
+    [/tirage.*vertical|traction|lat pulldown/,"Dos - tirage vertical"],
+    [/rowing|tirage.*horizontal|tirage.*bas/,"Dos - tirage horizontal"],
+    [/shrug/,"Trapèzes"],
+    [/curl.*marteau|curl.*inverse/,"Biceps - prise neutre ou pronation"],
+    [/leg curl|nordic hamstring/,"Ischio-jambiers - flexion du genou"],
+    [/curl/,"Biceps - flexion classique"],
+    [/triceps.*tete|barre au front/,"Triceps - extension au-dessus de la tête"],
+    [/triceps.*extension|extension.*triceps|pushdown/,"Triceps - extension vers le bas"],
+    [/leg extension/,"Quadriceps - isolation"],
+    [/souleve.*roumain|jambes tendues|good morning|rdl/,"Ischio-jambiers - extension de hanche"],
+    [/hip thrust|glute bridge|kickback.*fessier/,"Fessiers - extension de hanche"],
+    [/abduction/,"Fessiers - abduction"],
+    [/adduction/,"Adducteurs"],
+    [/mollet.*assis/,"Mollets - jambes fléchies"],
+    [/mollet|calf raise/,"Mollets - jambes tendues"],
+    [/squat|presse.*cuisse|leg press|fente|step up/,"Quadriceps - mouvements composés"],
+    [/releve.*jambe|releve.*genou|reverse crunch/,"Abdominaux - enroulement du bassin"],
+    [/crunch/,"Abdominaux - flexion du tronc"],
+    [/gainage|planche|ab wheel|pallof/,"Abdominaux - gainage"]
+
+  ];
+
+  for(const [pattern,group] of rules){
+    if(pattern.test(n)) return group;
+  }
+
+  return null;
+
+}
+
+// MATERIEL
+
+function equipmentV54(ex){
+
+  if(ex.type==="bodyweight")
+    return "Poids du corps";
+
+  if(/smith/i.test(ex.name))
+    return "Smith machine";
+
+  if(/poulie|corde/i.test(ex.name))
+    return "Poulie";
+
+  if(/haltère/i.test(ex.name))
+    return "Haltères";
+
+  if(ex.type==="machine")
+    return "Machine";
+
+  if(/barre/i.test(ex.name))
+    return "Barre";
+
+  return "Autre matériel";
+
+}
+
+// FIN DE LA BIBLIOTHEQUE V5.4
+
+// ==========================================
+// V5.4 - MOTEUR DE REMPLACEMENT SANS IA
+// ==========================================
+
+const filterEquipmentV54 = el("select");
+
+[
+  "Tous les matériels",
+  "Haltères",
+  "Barre",
+  "Machine",
+  "Poulie",
+  "Smith machine",
+  "Poids du corps",
+  "Autre matériel"
+].forEach(name => {
+  const option = el("option",name);
+  option.value = name;
+  filterEquipmentV54.appendChild(option);
+});
+
+$("findAlternatives").before(filterEquipmentV54);
+
+$("findAlternatives").textContent =
+  "🔄 Afficher les alternatives sans IA";
+
+const libraryInfoV54 = el("p",
+  "⚡ "+exerciseLibraryV54.length+
+  " exercices disponibles · Sans requête Gemini"
+);
+
+libraryInfoV54.style.color = "#72dfb3";
+
+$("findAlternatives").after(libraryInfoV54);
+
+// SELECTION DE LA FAMILLE
+
+const familySelectV54 = el("select");
+
+const automaticOptionV54 = el("option",
+  "Détection automatique du mouvement"
+);
+
+automaticOptionV54.value = "";
+familySelectV54.appendChild(automaticOptionV54);
+
+exerciseGroupsV54.forEach(([group])=>{
+  const option = el("option",group);
+  option.value = group;
+  familySelectV54.appendChild(option);
+});
+
+filterEquipmentV54.before(familySelectV54);
+
+// CHARGEMENT DE L'EXERCICE CHOISI
+
+async function selectExerciseV54(alt,original,target,permanent){
+
+  if(!user) throw Error("Connexion requise.");
+
+  const old = target &&
+    program &&
+    target.programId === program.id
+    ? program.program.days[target.di]?.exercises[target.ei]
+    : null;
+
+  if(permanent && (!old || old.name !== original)){
+    throw Error(
+      "Sélectionne d'abord l'exercice depuis ton programme actif."
+    );
+  }
+
+  const [memory,lastSets] = await Promise.all([
+    getExerciseMemoryV3(alt.name,alt.type),
+    getLastSessionV3(alt.name,alt.type)
+  ]);
+
+  const setsCount =
+    memory?.recommended_sets ??
+    old?.sets ??
+    (lastSets.length || 3);
+
+  const rest =
+    memory?.rest_seconds ??
+    old?.rest_seconds ??
+    90;
+
+  if(permanent){
+
+    if(!confirm(
+      "Remplacer définitivement "+original+
+      " par "+alt.name+" ?"
+    )) return;
+
+    const updated = structuredClone(program.program);
+
+    updated.days[target.di].exercises[target.ei] = {
+      ...old,
+      name:alt.name,
+      muscle_group:alt.group,
+      weight_type:alt.type,
+      weight_kg:null,
+      instructions:"",
+      alternatives:[],
+      rest_seconds:rest
+    };
+
+    await saveProgram(updated);
+
+  }
+
+  $("exercise").value = alt.name;
+  $("weightType").value = alt.type;
+  $("difficulty").value = "normal";
+  $("pain").checked = false;
+  $("trainingNotes").value = "";
+
+  $("progressionResult").replaceChildren();
+  $("setRows").replaceChildren();
+
+  for(let i=0;i<Math.max(1,Math.min(15,setsCount));i++){
+
+    const weight =
+      memory?.recommended_weight ??
+      lastSets[i]?.weight_kg ??
+      lastSets[0]?.weight_kg ??
+      "";
+
+    addSetRow(weight);
+
+  }
+
+  await loadExerciseMemoryV3();
+
+  recommendedRestV3 = rest;
+
+  if(restTimerV3 === null){
+
+    if(![...timerDurationV3.options].some(
+      option=>Number(option.value)===rest
+    )){
+      const option = el("option",rest+" secondes");
+      option.value = String(rest);
+      timerDurationV3.appendChild(option);
+    }
+
+    timerDurationV3.value = String(rest);
+    displayTimerV3(rest);
+
+  }
+
+  replacementTarget = null;
+
+  $("alternatives").replaceChildren(
+    el("p","✅ Exercice sélectionné : "+alt.name),
+    el("p",permanent
+      ? "Programme modifié définitivement."
+      : "Remplacement pour cette séance uniquement."
+    )
+  );
+
+  status("Exercice sélectionné sans Gemini.");
+
+  $("exercise").scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+
+}
+
+// AFFICHAGE DES ALTERNATIVES
+
+function showAlternativesV54(){
+
+  const original = value("replaceExercise");
+  const reason = value("replaceReason");
+  const box = $("alternatives");
+
+  box.replaceChildren();
+
+  if(!original){
+
+    box.textContent = "Indique l'exercice à remplacer.";
+    return;
+
+  }
+
+  if(reason === "pain"){
+
+    box.textContent =
+      "Interromps le mouvement douloureux. "+
+      "Évalue la douleur avant de reprendre.";
+
+    return;
+
+  }
+
+  const group =
+    familySelectV54.value ||
+    findGroupV54(original);
+
+  if(!group){
+
+    box.textContent =
+      "Exercice non reconnu automatiquement. "+
+      "Sélectionne sa famille de mouvements.";
+
+    return;
+
+  }
+
+  const target = replacementTarget
+    ? {...replacementTarget}
+    : null;
+
+  const equipment = filterEquipmentV54.value;
+
+  const alternatives = exerciseLibraryV54.filter(ex =>
+
+    ex.group === group &&
+
+    normalizeExerciseV54(ex.name) !==
+      normalizeExerciseV54(original) &&
+
+    (
+      equipment === "Tous les matériels" ||
+      equipmentV54(ex) === equipment
+    )
+
+  );
+
+  box.appendChild(el("h3",group));
+
+  box.appendChild(el("p",
+    alternatives.length+
+    " alternatives · 0 requête Gemini"
+  ));
+
+  if(!alternatives.length){
+
+    box.appendChild(el("p",
+      "Aucune alternative avec ce matériel. "+
+      "Modifie le filtre."
+    ));
+
+    return;
+
+  }
+
+  for(const alt of alternatives){
+
+    const card = el("div",undefined,"exercise");
+
+    card.appendChild(el("h3",alt.name));
+
+    card.appendChild(el("p",
+      "Matériel : "+equipmentV54(alt)
+    ));
+
+    card.appendChild(el("small",
+      "Charge : "+weightLabelsV3[alt.type]
+    ));
+
+    addButton(
+      card,
+      "Choisir pour cette séance",
+      async()=>{
+        await selectExerciseV54(
+          alt,original,target,false
+        );
+      },
+      ""
+    );
+
+    if(target){
+
+      addButton(
+        card,
+        "Remplacer définitivement",
+        async()=>{
+          await selectExerciseV54(
+            alt,original,target,true
+          );
+        }
+      );
+
+    }
+
+    box.appendChild(card);
+
+  }
+
+}
+
+// DESACTIVATION DE L'ANCIEN APPEL GEMINI
+
+$("findAlternatives").onclick = ()=>{
+  showAlternativesV54();
+};
+
+filterEquipmentV54.onchange = ()=>{
+  showAlternativesV54();
+};
+
+familySelectV54.onchange = ()=>{
+  showAlternativesV54();
+};
+
+$("replaceReason").onchange = ()=>{
+  showAlternativesV54();
+};
+
+$("replaceExercise").addEventListener("input",()=>{
+  familySelectV54.value = "";
+  $("alternatives").replaceChildren();
+});
+
+// OUVERTURE AUTOMATIQUE DEPUIS LE PROGRAMME
+
+document.addEventListener("click",event=>{
+
+  const button = event.target.closest("button");
+
+  if(!button) return;
+
+  if(button.textContent.trim() !==
+    "Remplacer cet exercice") return;
+
+  if(!button.closest("#activeProgram")) return;
+
+  familySelectV54.value = "";
+  filterEquipmentV54.value = "Tous les matériels";
+  $("replaceReason").value = "temporary";
+
+  setTimeout(()=>{
+    if(replacementTarget){
+      showAlternativesV54();
+    }
+  },150);
+
+});
+
+// IDENTIFICATION DE LA VERSION
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.4";
+
+// FIN DE LA V5.4 SMART WORKOUT
+
 </script>
 </body>
 </html>
