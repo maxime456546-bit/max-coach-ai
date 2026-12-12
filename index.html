@@ -4751,6 +4751,88 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.1";
 
 // FIN DE LA V5.1
+ // ==================================================
+// MAX COACH AI V5.2
+// AMELIORATION DU SUIVI PHYSIQUE
+// ==================================================
+
+[
+  [90, "90 derniers jours"],
+  [180, "6 derniers mois"],
+  [365, "1 an"],
+  [0, "Historique complet"]
+].forEach(([days, label]) => {
+
+  const option = el("option", label);
+  option.value = String(days);
+
+  physicalPeriodV4.appendChild(option);
+
+});
+
+const originalBoundsV52 = boundsV4;
+
+boundsV4 = function(days) {
+
+  if (days === 0) {
+
+    const end = new Date();
+    end.setHours(0, 0, 0, 0);
+
+    return {
+      start: new Date(1900, 0, 1),
+      end
+    };
+
+  }
+
+  return originalBoundsV52(days);
+
+};
+
+function roundPhysicalDisplayV52() {
+
+  [
+    $("physicalSummary"),
+    $("progressHistory")
+  ].forEach(box => {
+
+    const walker = document.createTreeWalker(
+      box,
+      NodeFilter.SHOW_TEXT
+    );
+
+    let node;
+
+    while ((node = walker.nextNode())) {
+
+      node.nodeValue = node.nodeValue.replace(
+        /(\d+[.,]\d+)(?=\s*%)/g,
+        match => Number(
+          match.replace(",", ".")
+        ).toFixed(1).replace(".", ",")
+      );
+
+    }
+
+  });
+
+}
+
+const originalLoadProgressV52 = loadProgress;
+
+loadProgress = async function() {
+
+  await originalLoadProgressV52();
+
+  roundPhysicalDisplayV52();
+
+};
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.2";
+
+// FIN DE LA V5.2
 </script>
 </body>
 </html>
