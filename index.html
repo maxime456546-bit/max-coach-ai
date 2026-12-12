@@ -8025,6 +8025,472 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.6 - PARTIE 4
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 5
+// SUBSTITUTIONS DANS LA SEANCE GUIDEE
+// ==========================================
+
+async function replaceGuidedExerciseV565(index, alt) {
+
+  const session = activeSessionV55;
+
+  if (!session) return;
+
+  if (session.current_exercise_index !== index) {
+
+    throw Error("Cet exercice n'est plus actif.");
+
+  }
+
+  if (session.exercise_states?.[index] === "completed") {
+
+    throw Error("Cet exercice est déjà terminé.");
+
+  }
+
+  const exercises = structuredClone(
+    session.planned_exercises
+  );
+
+  const original = exercises[index];
+
+  const recorded = await read(
+
+    db.from("training_sets")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("workout_session_id", session.id)
+      .eq("planned_exercise_index", index)
+      .limit(1)
+
+  );
+
+  if (recorded.length) {
+
+    throw Error(
+      "Des séries sont déjà enregistrées pour cet exercice."
+    );
+
+  }
+
+  if (!confirm(
+
+    "Remplacer " + original.name +
+
+    "\npar " + alt.name +
+
+    "\n\nUniquement pour cette séance ?" +
+
+    "\nLes séries non enregistrées seront effacées."
+
+  )) return;
+
+  exercises[index] = {
+
+    ...original,
+
+    original_name:
+      original.original_name ?? original.name,
+
+    name: alt.name,
+
+    weight_type: alt.type,
+
+    weight_kg: null,
+
+    instructions: "",
+
+    alternatives: [],
+
+    substitution: true
+
+  };
+
+  await read(
+
+    db.from("training_sessions")
+
+      .update({
+
+        planned_exercises: exercises
+
+      })
+
+      .eq("user_id", user.id)
+
+      .eq("id", session.id)
+
+      .eq("status", "in_progress")
+
+      .eq("current_exercise_index", index)
+
+      .select("id")
+
+      .single()
+
+  );
+
+  openedExerciseV56 = "";
+
+  await refreshSessionV55();
+
+  status(
+
+    "Exercice remplacé pour cette séance. " +
+
+    "Charge adaptée à son propre historique."
+
+  );
+
+  $("exercise").scrollIntoView({
+
+    behavior: "smooth",
+
+    block: "start"
+
+  });
+
+}
+
+// AFFICHER LES ALTERNATIVES LOCALES
+
+function showGuidedAlternativesV565(box, index) {
+
+  box.replaceChildren();
+
+  const session = activeSessionV55;
+
+  const ex = session?.planned_exercises?.[index];
+
+  if (!ex) return;
+
+  const group = findGroupV54(ex.name);
+
+  box.appendChild(
+
+    el("h3", "🔄 Alternatives disponibles")
+
+  );
+
+  const reason = el("select");
+
+  for (const [val, label] of [
+
+    ["occupied", "Machine occupée"],
+
+    ["unavailable", "Matériel indisponible"],
+
+    ["preference", "Préférence personnelle"],
+
+    ["pain", "Exercice douloureux"]
+
+  ]) {
+
+    const option = el("option", label);
+
+    option.value = val;
+
+    reason.appendChild(option);
+
+  }
+
+  box.appendChild(reason);
+
+  const family = el("select");
+
+  const empty = el(
+    "option",
+    "Choisir la famille de mouvements"
+  );
+
+  empty.value = "";
+
+  family.appendChild(empty);
+
+  const families = [
+
+    ...new Set(
+      exerciseLibraryV54.map(item => item.group)
+    )
+
+  ];
+
+  families.forEach(name => {
+
+    const option = el("option", name);
+
+    option.value = name;
+
+    family.appendChild(option);
+
+  });
+
+  family.value = group ?? "";
+
+  box.appendChild(family);
+
+  const equipment = el("select");
+
+  const all = el("option", "Tous les matériels");
+
+  all.value = "";
+
+  equipment.appendChild(all);
+
+  const materials = [
+
+    ...new Set(
+      exerciseLibraryV54.map(item => equipmentV54(item))
+    )
+
+  ];
+
+  materials.forEach(name => {
+
+    const option = el("option", name);
+
+    option.value = name;
+
+    equipment.appendChild(option);
+
+  });
+
+  box.appendChild(equipment);
+
+  const results = el("div");
+
+  box.appendChild(results);
+
+  function renderAlternatives() {
+
+    results.replaceChildren();
+
+    if (reason.value === "pain") {
+
+      results.appendChild(
+
+        el(
+
+          "p",
+
+          "Interromps le mouvement douloureux. " +
+
+          "Évalue la douleur avant de reprendre."
+
+        )
+
+      );
+
+      return;
+
+    }
+
+    if (!family.value) {
+
+      results.appendChild(
+
+        el("p", "Sélectionne une famille de mouvements.")
+
+      );
+
+      return;
+
+    }
+
+    const alternatives = exerciseLibraryV54.filter(
+
+      alt =>
+
+        alt.group === family.value &&
+
+        normalizeExerciseV54(alt.name) !==
+          normalizeExerciseV54(ex.name) &&
+
+        (
+
+          !equipment.value ||
+
+          equipmentV54(alt) === equipment.value
+
+        )
+
+    );
+
+    results.appendChild(
+
+      el(
+
+        "p",
+
+        alternatives.length +
+
+        " alternatives · 0 requête Gemini"
+
+      )
+
+    );
+
+    for (const alt of alternatives) {
+
+      const card = el("div", undefined, "metric");
+
+      card.style.marginBottom = "10px";
+
+      card.appendChild(el("h3", alt.name));
+
+      card.appendChild(
+
+        el("small", equipmentV54(alt))
+
+      );
+
+      addButton(
+
+        card,
+
+        "Choisir cet exercice",
+
+        async () => {
+
+          await replaceGuidedExerciseV565(index, alt);
+
+        },
+
+        ""
+
+      );
+
+      results.appendChild(card);
+
+    }
+
+  }
+
+  reason.onchange = renderAlternatives;
+
+  family.onchange = renderAlternatives;
+
+  equipment.onchange = renderAlternatives;
+
+  renderAlternatives();
+
+}
+
+// INTEGRATION DANS LES CARTES GUIDEES
+
+const previousRenderGuidedV565 =
+
+  renderGuidedWorkoutV56;
+
+renderGuidedWorkoutV56 = function() {
+
+  previousRenderGuidedV565();
+
+  const session = activeSessionV55;
+
+  if (!session?.planned_exercises?.length) return;
+
+  const cards = guidedBoxV56.querySelectorAll(".exercise");
+
+  cards.forEach((card, index) => {
+
+    const ex = session.planned_exercises[index];
+
+    if (ex.substitution) {
+
+      const info = el(
+
+        "small",
+
+        "🔄 Remplace : " + ex.original_name
+
+      );
+
+      info.style.color = "#ffb66d";
+
+      card.appendChild(info);
+
+    }
+
+    if (
+
+      index !== session.current_exercise_index ||
+
+      session.exercise_states?.[index] === "completed"
+
+    ) return;
+
+    const alternativesBox = el("div");
+
+    alternativesBox.hidden = true;
+
+    addButton(
+
+      card,
+
+      "🔄 Remplacer cet exercice",
+
+      async () => {
+
+        alternativesBox.hidden =
+
+          !alternativesBox.hidden;
+
+        if (!alternativesBox.hidden) {
+
+          showGuidedAlternativesV565(
+
+            alternativesBox,
+
+            index
+
+          );
+
+        }
+
+      }
+
+    );
+
+    card.appendChild(alternativesBox);
+
+  });
+
+};
+
+// MASQUER L'ANCIEN FORMULAIRE DE SUBSTITUTION
+// PENDANT UNE SEANCE GUIDEE
+
+const previousLoadGuidedV565 =
+
+  loadGuidedWorkoutV56;
+
+loadGuidedWorkoutV56 = async function() {
+
+  await previousLoadGuidedV565();
+
+  $("replaceExercise").closest("section").hidden =
+
+    Boolean(
+
+      activeSessionV55?.planned_exercises?.length
+
+    );
+
+};
+
+if (user) {
+
+  refreshSessionV55().catch(console.error);
+
+}
+
+document.querySelector("header h1").textContent =
+
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 5
+
 </script>
 </body>
 </html>
