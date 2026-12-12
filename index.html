@@ -2416,6 +2416,605 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V3
 
+// ==========================================
+// MAX COACH AI V3.1
+// INTERFACE SPORTIVE ET PROGRESSION
+// ==========================================
+
+const styleV31 = document.createElement("style");
+
+styleV31.textContent = `
+.set-row {
+  display: grid;
+  grid-template-columns: 35px repeat(3,minmax(0,1fr));
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  margin: 6px 0;
+}
+
+.set-row input {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 4px;
+  text-align: center;
+  margin: 4px 0;
+}
+
+.set-row label {
+  font-size: 12px;
+  min-width: 0;
+}
+
+.set-row small {
+  color: #c1ed85;
+  font-weight: bold;
+}
+
+.exercise-stats-v31 {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.exercise-stat-v31 {
+  background: #202420;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.exercise-stat-v31 strong {
+  display: block;
+  font-size: 20px;
+  color: #c1ed85;
+  margin-top: 6px;
+}
+
+.exercise-stat-v31 small {
+  font-size: 12px;
+}
+
+.exercise-graph-v31 {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.exercise button.secondary {
+  background: #414941;
+}
+
+#navigation {
+  scrollbar-width: none;
+}
+
+#navigation::-webkit-scrollbar {
+  display: none;
+}
+
+@media(max-width:480px) {
+  body { padding: 10px; }
+  section { padding: 14px; }
+  .exercise { padding: 12px; }
+  .set-row { padding: 8px; }
+  .set-row label { font-size: 11px; }
+}
+`;
+
+document.head.appendChild(styleV31);
+
+// SAISIE COMPACTE DES SERIES
+
+function compactSetsV31() {
+  document.querySelectorAll(".set-row").forEach((row,i)=>{
+    const small = row.querySelector("small");
+
+    if(small) small.textContent = i+1;
+
+    const names = {
+      weight:"kg",
+      reps:"Rép.",
+      rir:"RIR"
+    };
+
+    row.querySelectorAll("label").forEach(label=>{
+      const input = label.querySelector("input");
+
+      if(!input) return;
+
+      label.replaceChildren(
+        document.createTextNode(
+          names[input.dataset.field] || ""
+        ),
+        input
+      );
+
+      input.inputMode = input.dataset.field === "weight"
+        ? "decimal" : "numeric";
+    });
+  });
+}
+
+const originalAddSetV31 = addSetRow;
+
+addSetRow = function(weight="") {
+  originalAddSetV31(weight);
+  compactSetsV31();
+};
+
+compactSetsV31();
+
+addButton(
+  $("setRows").parentElement,
+  "Retirer la dernière série",
+  async()=>{
+    const rows = $("setRows");
+
+    if(rows.children.length > 1) {
+      rows.lastElementChild.remove();
+      compactSetsV31();
+    }
+  }
+);
+
+// TYPES DE CHARGE
+
+function detectWeightTypeV31(exercise) {
+  const name = exercise.toLowerCase();
+
+  if(/haltère|haltere|dumbbell/.test(name))
+    return "per_dumbbell";
+
+  if(/machine|poulie|câble|cable|presse|pec.deck/.test(name))
+    return "machine";
+
+  if(/barre|barbell/.test(name))
+    return "total";
+
+  return null;
+}
+
+function resolveWeightTypeV31(ex) {
+  if(validWeightTypeV3(ex.weight_type))
+    return ex.weight_type;
+
+  return detectWeightTypeV31(ex.name);
+}
+
+// GRAPHIQUES DE PROGRESSION
+
+async function exerciseHistoryV31(exercise,type) {
+  return await read(
+    db.from("training_sets")
+      .select("*")
+      .eq("user_id",user.id)
+      .eq("exercise",exercise)
+      .eq("weight_type",type)
+      .order("created_at",{ascending:false})
+      .limit(300)
+  );
+}
+
+function drawExerciseGraphV31(rows,box) {
+  const sessions = new Map();
+
+  for(const row of rows) {
+    if(!row.session_id) continue;
+
+    const weight = Number(row.weight_kg);
+
+    if(!Number.isFinite(weight)) continue;
+
+    const old = sessions.get(row.session_id);
+
+    if(!old || weight > old.weight) {
+      sessions.set(row.session_id,{
+        date:row.created_at,
+        weight
+      });
+    }
+  }
+
+  const points = [...sessions.values()]
+    .sort((a,b)=>new Date(a.date)-new Date(b.date))
+    .slice(-20);
+
+  if(points.length < 2) {
+    box.appendChild(el("p",
+      "Le graphique apparaîtra après au moins deux séances."
+    ));
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+
+  canvas.width = 600;
+  canvas.height = 260;
+  canvas.className = "exercise-graph-v31";
+
+  box.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d");
+
+  const weights = points.map(x=>x.weight);
+  const min = Math.max(0,Math.min(...weights)-2);
+  const max = Math.max(...weights)+2;
+
+  const left = 70;
+  const right = 575;
+  const top = 25;
+  const bottom = 205;
+
+  ctx.fillStyle = "#202420";
+  ctx.fillRect(0,0,600,260);
+
+  ctx.font = "16px Arial";
+
+  for(let i=0;i<=4;i++) {
+    const y = top+(bottom-top)*i/4;
+    const kg = max-(max-min)*i/4;
+
+    ctx.strokeStyle = "#414941";
+    ctx.beginPath();
+    ctx.moveTo(left,y);
+    ctx.lineTo(right,y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b4bdb4";
+    ctx.fillText(
+      Math.round(kg*10)/10+" kg",
+      4,y+5
+    );
+  }
+
+  const coordinates = points.map((p,i)=>({
+    x:left+(right-left)*i/(points.length-1),
+    y:bottom-(p.weight-min)/(max-min)*(bottom-top)
+  }));
+
+  ctx.strokeStyle = "#c1ed85";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+
+  coordinates.forEach((p,i)=>{
+    if(i===0) ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+  });
+
+  ctx.stroke();
+
+  coordinates.forEach(p=>{
+    ctx.fillStyle = "#c1ed85";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,5,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle = "#b4bdb4";
+
+  ctx.fillText(
+    new Date(points[0].date)
+      .toLocaleDateString("fr-FR"),
+    left,240
+  );
+
+  ctx.fillText(
+    new Date(points.at(-1).date)
+      .toLocaleDateString("fr-FR"),
+    465,240
+  );
+
+  const difference =
+    points.at(-1).weight-points[0].weight;
+
+  box.appendChild(el("p",
+    "Évolution de la charge maximale : "+
+    (difference>=0?"+":"")+
+    difference.toFixed(1)+" kg"
+  ));
+
+  box.appendChild(el("small",
+    "Charge maximale enregistrée par séance. "+
+    "Ce graphique ne mesure pas directement le gain musculaire."
+  ));
+}
+
+// CHARGES DANS LE PROGRAMME
+
+function statV31(parent,label,amount) {
+  const card = el("div",undefined,"exercise-stat-v31");
+
+  card.appendChild(el("small",label));
+  card.appendChild(el("strong",amount));
+
+  parent.appendChild(card);
+}
+
+async function decorateExerciseV31(card,ex) {
+  const type = resolveWeightTypeV31(ex);
+
+  const box = el("div",undefined,"exercise-stats-v31");
+
+  const title = card.querySelector("h3");
+  title.after(box);
+
+  if(!type) {
+    statV31(box,"Type de charge","À préciser");
+    return;
+  }
+
+  statV31(box,"Dernière charge","...");
+  statV31(box,"Charge conseillée","...");
+
+  try {
+    const [memory,sets] = await Promise.all([
+      getExerciseMemoryV3(ex.name,type),
+      getLastSessionV3(ex.name,type)
+    ]);
+
+    if(!card.isConnected) return;
+
+    box.replaceChildren();
+
+    const last = sets.length
+      ? Math.max(...sets.map(s=>Number(s.weight_kg)))
+      : null;
+
+    const safeMemory =
+      memory &&
+      memory.recommended_weight != null &&
+      !["stop","replace"].includes(memory.decision) &&
+      !sets.some(s=>s.pain);
+
+    statV31(
+      box,
+      "Dernière charge",
+      last===null?"—":last+" kg"
+    );
+
+    statV31(
+      box,
+      "Charge conseillée",
+      safeMemory?memory.recommended_weight+" kg":"—"
+    );
+
+    statV31(
+      box,
+      "Objectif",
+      (memory?.recommended_sets ?? ex.sets)+" × "+
+      (memory?.reps_min ?? ex.reps_min)+"–"+
+      (memory?.reps_max ?? ex.reps_max)
+    );
+
+    statV31(
+      box,
+      "Repos",
+      (memory?.rest_seconds ?? ex.rest_seconds ?? 90)+" s"
+    );
+
+    const caption = el("small",weightLabelsV3[type]);
+
+    box.after(caption);
+
+    if(sets.some(s=>s.pain)) {
+      box.after(el("p",
+        "Douleur signalée lors de la dernière séance."
+      ));
+    }
+
+    const graph = el("div");
+
+    addButton(card,"📈 Voir ma progression",async()=>{
+      if(graph.children.length) {
+        graph.replaceChildren();
+        return;
+      }
+
+      const history = await exerciseHistoryV31(ex.name,type);
+
+      drawExerciseGraphV31(history,graph);
+    });
+
+    card.appendChild(graph);
+
+    const start = [...card.querySelectorAll("button")]
+      .find(b=>b.textContent==="Enregistrer mes performances");
+
+    if(start) {
+      start.textContent = "Commencer mon exercice";
+      start.className = "";
+
+      start.onclick = ()=>task(start,async()=>{
+
+        const freshSets =
+          await getLastSessionV3(ex.name,type);
+
+        const freshMemory =
+          await getExerciseMemoryV3(ex.name,type);
+
+        $("exercise").value = ex.name;
+        $("weightType").value = type;
+        $("pain").checked = false;
+        $("difficulty").value = "normal";
+        $("trainingNotes").value = "";
+
+        $("progressionResult").replaceChildren();
+        $("setRows").replaceChildren();
+
+        const painful = freshSets.some(s=>s.pain);
+
+        const usableMemory =
+          freshMemory &&
+          freshMemory.recommended_weight != null &&
+          !["stop","replace"].includes(freshMemory.decision);
+
+        const count = Math.min(
+          usableMemory
+            ? freshMemory.recommended_sets || ex.sets
+            : ex.sets,
+          15
+        );
+
+        for(let i=0;i<count;i++) {
+          const weight = painful ? "" :
+            usableMemory
+              ? freshMemory.recommended_weight
+              : freshSets[i]?.weight_kg ?? ex.weight_kg ?? "";
+
+          addSetRow(weight);
+        }
+
+        await loadExerciseMemoryV3();
+
+        recommendedRestV3 =
+          freshMemory?.rest_seconds ??
+          ex.rest_seconds ?? 90;
+
+        if(painful) {
+          status("Douleur précédente : charge non préremplie.");
+        }
+
+        $("exercise").scrollIntoView({
+          behavior:"smooth"
+        });
+      });
+    }
+
+  }catch(e) {
+    box.replaceChildren(
+      el("p","Historique indisponible : "+e.message)
+    );
+  }
+}
+
+const originalRenderProgramV31 = renderProgram;
+
+renderProgram = function(box,data,active=false) {
+  originalRenderProgramV31(box,data,active);
+
+  if(!active) return;
+
+  const cards = box.querySelectorAll(".exercise");
+
+  const exercises = data.days.flatMap(
+    day=>day.exercises
+  );
+
+  cards.forEach((card,i)=>{
+    if(exercises[i]) {
+      decorateExerciseV31(card,exercises[i]);
+    }
+  });
+};
+
+// ACTUALISATION DU PROGRAMME
+
+const originalLoadSetsV31 = loadSets;
+
+loadSets = async function() {
+  await originalLoadSetsV31();
+
+  if(program) {
+    renderProgram(
+      $("activeProgram"),
+      program.program,
+      true
+    );
+  }
+};
+
+// SUBSTITUTIONS : VERIFICATION DU TYPE DE CHARGE
+
+const alternativeObserverV31 = new MutationObserver(()=>{
+  $("alternatives").querySelectorAll(".exercise")
+    .forEach(card=>{
+
+      if(card.dataset.v31) return;
+
+      card.dataset.v31 = "true";
+
+      const name = card.querySelector("h3")?.textContent;
+
+      if(!name) return;
+
+      const button = [...card.querySelectorAll("button")]
+        .find(b=>b.textContent==="Choisir cet exercice");
+
+      if(!button) return;
+
+      const oldHandler = button.onclick;
+
+      button.onclick = async()=>{
+        if(busy) return;
+
+        const oldExercise = value("exercise");
+
+        await oldHandler.call(button);
+
+        if(value("exercise")!==name ||
+           oldExercise===name) return;
+
+        const detected = detectWeightTypeV31(name);
+
+        if(detected) {
+          $("weightType").value = detected;
+        }
+
+        $("setRows").replaceChildren();
+        addSetRow();
+
+        $("pain").checked = false;
+        $("difficulty").value = "normal";
+        $("trainingNotes").value = "";
+
+        await loadExerciseMemoryV3().catch(
+          e=>status(e.message)
+        );
+
+        status(
+          "Exercice sélectionné. Vérifie le type de charge."
+        );
+      };
+    });
+});
+
+alternativeObserverV31.observe(
+  $("alternatives"),
+  {childList:true,subtree:true}
+);
+
+// ACTUALISER APRES ACCEPTATION D'UNE CHARGE
+
+$("progressionResult").addEventListener("click",event=>{
+  if(event.target.textContent===
+    "Accepter et mémoriser cette recommandation") {
+
+    const observer = new MutationObserver(()=>{
+      if($("progressionResult").textContent
+        .includes("Recommandation enregistrée")) {
+
+        observer.disconnect();
+
+        loadProgram().catch(e=>status(e.message));
+      }
+    });
+
+    observer.observe($("progressionResult"),{
+      childList:true,
+      subtree:true
+    });
+
+    setTimeout(()=>observer.disconnect(),30000);
+  }
+});
+
+// IDENTIFICATION DE LA VERSION
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V3.1";
+
+// FIN DE LA V3.1
+
 </script>
 </body>
 </html>
