@@ -7780,6 +7780,251 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.6 - PARTIE 3
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 4
+// REPORT DES EXERCICES
+// ==========================================
+
+function nextAvailableExerciseV564(session, index) {
+
+  const exercises = session.planned_exercises ?? [];
+
+  const states = session.exercise_states ?? {};
+
+  const order = [
+
+    ...exercises.map((_, i) => i).filter(i => i > index),
+
+    ...exercises.map((_, i) => i).filter(i => i < index)
+
+  ];
+
+  const available = order.find(i =>
+
+    states[i] !== "completed" &&
+
+    states[i] !== "deferred"
+
+  );
+
+  if (available !== undefined) {
+
+    return available;
+
+  }
+
+  return order.find(
+
+    i => states[i] === "deferred"
+
+  ) ?? -1;
+
+}
+
+// REPORTER UN EXERCICE
+
+async function deferExerciseV564(index) {
+
+  const session = activeSessionV55;
+
+  if (!session) return;
+
+  if (session.current_exercise_index !== index) {
+
+    throw Error("Cet exercice n'est plus actif.");
+
+  }
+
+  const exercises = session.planned_exercises ?? [];
+
+  const ex = exercises[index];
+
+  if (!ex) return;
+
+  const states = {
+
+    ...(session.exercise_states ?? {})
+
+  };
+
+  if (states[index] === "completed") return;
+
+  states[index] = "deferred";
+
+  const next = nextAvailableExerciseV564(
+
+    {
+
+      ...session,
+
+      exercise_states: states
+
+    },
+
+    index
+
+  );
+
+  if (next === -1) {
+
+    alert(
+
+      "C'est le dernier exercice restant. " +
+
+      "Tu peux attendre ou choisir une alternative."
+
+    );
+
+    return;
+
+  }
+
+  if (!confirm(
+
+    "Reporter " + ex.name + " ?\n\n" +
+
+    "Les séries non enregistrées seront effacées."
+
+  )) return;
+
+  await read(
+
+    db.from("training_sessions")
+
+      .update({
+
+        exercise_states: states,
+
+        current_exercise_index: next
+
+      })
+
+      .eq("user_id", user.id)
+
+      .eq("id", session.id)
+
+      .eq("status", "in_progress")
+
+      .eq("current_exercise_index", index)
+
+      .select("id")
+
+      .single()
+
+  );
+
+  openedExerciseV56 = "";
+
+  await refreshSessionV55();
+
+  status(
+
+    ex.name + " reporté. " +
+
+    "Passage à l'exercice suivant."
+
+  );
+
+  $("exercise").scrollIntoView({
+
+    behavior: "smooth",
+
+    block: "start"
+
+  });
+
+}
+
+// PRIORISER LES EXERCICES NON REPORTES
+
+nextExerciseV56 = function(session, index) {
+
+  return nextAvailableExerciseV564(session, index);
+
+};
+
+// AJOUT DES BOUTONS DANS LA SEANCE GUIDEE
+
+const previousRenderGuidedV564 =
+
+  renderGuidedWorkoutV56;
+
+renderGuidedWorkoutV56 = function() {
+
+  previousRenderGuidedV564();
+
+  const session = activeSessionV55;
+
+  if (!session?.planned_exercises?.length) return;
+
+  const cards = guidedBoxV56.querySelectorAll(
+
+    ".exercise"
+
+  );
+
+  cards.forEach((card, index) => {
+
+    const state = session.exercise_states?.[index];
+
+    if (state === "completed") return;
+
+    if (state === "deferred") {
+
+      const info = el(
+
+        "p",
+
+        "⏳ À reprendre avant la fin de la séance."
+
+      );
+
+      info.style.color = "#ffb66d";
+
+      card.appendChild(info);
+
+    }
+
+    if (index !== session.current_exercise_index) {
+
+      return;
+
+    }
+
+    const button = addButton(
+
+      card,
+
+      "⏳ Machine occupée — Reporter",
+
+      async () => {
+
+        await deferExerciseV564(index);
+
+      }
+
+    );
+
+    button.style.border = "1px solid #ffb66d";
+
+    button.style.color = "#ffb66d";
+
+  });
+
+};
+
+if (user && activeSessionV55) {
+
+  renderGuidedWorkoutV56();
+
+}
+
+document.querySelector("header h1").textContent =
+
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 4
+
 </script>
 </body>
 </html>
