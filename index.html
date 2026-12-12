@@ -8662,7 +8662,258 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.6";
 
 // FIN DE LA V5.6 - PARTIE 6
+// ==========================================
+// MAX COACH AI V5.7 - PARTIE 1
+// OBJECTIFS SPORTIFS PERSONNALISES
+// ==========================================
 
+const targetsBoxV57 = el("div", undefined, "exercise");
+
+targetsBoxV57.style.border = "1px solid #72dfb3";
+targetsBoxV57.hidden = true;
+
+$("setRows").before(targetsBoxV57);
+
+let targetRequestV57 = 0;
+
+const decisionLabelsV57 = {
+  increase: "⬆ Augmenter la charge",
+  maintain: "➡ Maintenir la charge",
+  decrease: "⬇ Diminuer la charge",
+  replace: "🔄 Remplacer cet exercice",
+  stop: "⛔ Interrompre cet exercice"
+};
+
+async function loadTargetsV57() {
+
+  const request = ++targetRequestV57;
+
+  const session = activeSessionV55;
+  const index = session?.current_exercise_index;
+  const ex = session?.planned_exercises?.[index];
+
+  targetsBoxV57.hidden = true;
+  targetsBoxV57.replaceChildren();
+
+  if (!user || !ex) return;
+
+  const type = resolveWeightTypeV31(ex);
+
+  const [memory, lastSets] = await Promise.all([
+    getExerciseMemoryV3(ex.name, type),
+    getLastSessionV3(ex.name, type)
+  ]);
+
+  if (
+    request !== targetRequestV57 ||
+    activeSessionV55?.id !== session.id ||
+    activeSessionV55?.current_exercise_index !== index ||
+    value("exercise") !== ex.name ||
+    value("weightType") !== type
+  ) return;
+
+  targetsBoxV57.hidden = false;
+
+  const blocked =
+    ["stop", "replace"].includes(memory?.decision) ||
+    lastSets.some(row => row.pain === true);
+
+  const title = el(
+    "h3",
+    blocked
+      ? "⚠️ Prudence avant de reprendre"
+      : "🎯 Objectifs de cet exercice"
+  );
+
+  title.style.color = blocked
+    ? "#ffb66d"
+    : "#72dfb3";
+
+  targetsBoxV57.appendChild(title);
+
+  if (blocked) {
+
+    targetsBoxV57.style.borderColor = "#ffb66d";
+
+    targetsBoxV57.appendChild(el(
+      "p",
+      "Une douleur ou une recommandation " +
+      "d'interruption a été enregistrée. " +
+      "Réévalue cet exercice avant de reprendre."
+    ));
+
+    if (memory?.explanation) {
+      targetsBoxV57.appendChild(
+        el("p", memory.explanation)
+      );
+    }
+
+    return;
+  }
+
+  targetsBoxV57.style.borderColor = "#72dfb3";
+
+  const sets =
+    memory?.recommended_sets ?? ex.sets;
+
+  const repsMin =
+    memory?.reps_min ?? ex.reps_min;
+
+  const repsMax =
+    memory?.reps_max ?? ex.reps_max;
+
+  const rir =
+    memory?.recommended_rir ?? ex.rir;
+
+  const rest =
+    memory?.rest_seconds ?? ex.rest_seconds ?? 90;
+
+  const weight =
+    memory?.recommended_weight ??
+    lastSets[0]?.weight_kg ??
+    ex.weight_kg ??
+    null;
+
+  const grid = el("div", undefined, "grid");
+
+  function addTarget(label, amount) {
+
+    const card = el("div", undefined, "metric");
+
+    card.appendChild(el("small", label));
+
+    const result = el("h3", amount);
+
+    result.style.color = "#60caff";
+
+    card.appendChild(result);
+    grid.appendChild(card);
+  }
+
+  addTarget(
+    "Charge de référence",
+    weight === null
+      ? "À déterminer"
+      : weight + " kg"
+  );
+
+  addTarget("Séries", sets);
+
+  addTarget(
+    "Répétitions cibles",
+    repsMin + "–" + repsMax
+  );
+
+  addTarget("RIR cible", rir ?? "—");
+
+  addTarget("Récupération", rest + " s");
+
+  targetsBoxV57.appendChild(grid);
+
+  if (memory) {
+
+    const decision = el(
+      "h3",
+      decisionLabelsV57[memory.decision] ??
+      "Recommandation mémorisée"
+    );
+
+    decision.style.color = "#72dfb3";
+
+    targetsBoxV57.appendChild(decision);
+
+    if (memory.explanation) {
+      targetsBoxV57.appendChild(
+        el("p", memory.explanation)
+      );
+    }
+
+    if (memory.recovery_advice) {
+      targetsBoxV57.appendChild(
+        el("p", memory.recovery_advice)
+      );
+    }
+
+    targetsBoxV57.appendChild(el(
+      "small",
+      "Objectifs issus de ta mémoire sportive IA, " +
+      "complétés par ton programme si nécessaire."
+    ));
+
+  } else {
+
+    targetsBoxV57.appendChild(el(
+      "small",
+      "Objectifs issus de ton programme et de tes " +
+      "performances disponibles. Aucune " +
+      "recommandation IA mémorisée."
+    ));
+
+  }
+
+  recommendedRestV3 = rest;
+
+  if (restTimerV3 === null) {
+
+    if (![...timerDurationV3.options].some(
+      option => Number(option.value) === rest
+    )) {
+
+      const option = el(
+        "option",
+        rest + " secondes"
+      );
+
+      option.value = String(rest);
+
+      timerDurationV3.appendChild(option);
+    }
+
+    timerDurationV3.value = String(rest);
+
+    displayTimerV3(rest);
+  }
+
+}
+
+const previousOpenGuidedV57 =
+  openGuidedExerciseV56;
+
+openGuidedExerciseV56 = async function(
+  index,
+  scroll = true
+) {
+
+  await previousOpenGuidedV57(index, scroll);
+
+  await loadTargetsV57().catch(console.error);
+
+};
+
+const previousLoadGuidedV57 =
+  loadGuidedWorkoutV56;
+
+loadGuidedWorkoutV56 = async function() {
+
+  await previousLoadGuidedV57();
+
+  if (
+    !activeSessionV55?.planned_exercises?.length ||
+    activeSessionV55.current_exercise_index < 0
+  ) {
+
+    ++targetRequestV57;
+    targetsBoxV57.hidden = true;
+    targetsBoxV57.replaceChildren();
+
+  }
+
+};
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.7";
+
+// FIN DE LA V5.7 - PARTIE 1
 </script>
 </body>
 </html>
