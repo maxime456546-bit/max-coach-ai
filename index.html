@@ -7021,6 +7021,281 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.6 - PARTIE 1
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 2
+// INTERFACE DE LA SEANCE GUIDEE
+// ==========================================
+
+const guidedBoxV56 = el("section");
+
+guidedBoxV56.hidden = true;
+
+sessionBoxV55.after(guidedBoxV56);
+
+const programSectionV56 =
+  $("activeProgram").closest("section");
+
+let guidedSetsV56 = [];
+
+let guidedRequestV56 = 0;
+
+// RECUPERATION DES SERIES DE LA SEANCE
+
+async function loadGuidedWorkoutV56() {
+
+  const request = ++guidedRequestV56;
+
+  const session = activeSessionV55;
+
+  const exercises =
+    session?.planned_exercises ?? [];
+
+  if (!user || !session || !exercises.length) {
+
+    guidedBoxV56.hidden = true;
+
+    programSectionV56.hidden = false;
+
+    guidedSetsV56 = [];
+
+    return;
+
+  }
+
+  guidedBoxV56.hidden = false;
+
+  programSectionV56.hidden = true;
+
+  const sets = await read(
+    db.from("training_sets")
+      .select(
+        "id,exercise,weight_type,planned_exercise_index"
+      )
+      .eq("user_id", user.id)
+      .eq("workout_session_id", session.id)
+  );
+
+  if (
+    request !== guidedRequestV56 ||
+    activeSessionV55?.id !== session.id
+  ) return;
+
+  guidedSetsV56 = sets;
+
+  renderGuidedWorkoutV56();
+
+}
+
+// AFFICHAGE DE LA SEANCE
+
+function renderGuidedWorkoutV56() {
+
+  guidedBoxV56.replaceChildren();
+
+  const session = activeSessionV55;
+
+  if (!session) return;
+
+  const exercises =
+    session.planned_exercises ?? [];
+
+  if (!exercises.length) return;
+
+  const states =
+    session.exercise_states ?? {};
+
+  const completed = exercises.filter(
+    (_, index) => states[index] === "completed"
+  ).length;
+
+  const percent = Math.round(
+    completed / exercises.length * 100
+  );
+
+  guidedBoxV56.appendChild(
+    el("h2", "🏋️ Ma séance guidée")
+  );
+
+  guidedBoxV56.appendChild(
+    el("h3", session.name)
+  );
+
+  const progress = el(
+    "p",
+    completed + " / " +
+    exercises.length +
+    " exercices terminés · " +
+    percent + " %"
+  );
+
+  progress.style.color = "#72dfb3";
+
+  guidedBoxV56.appendChild(progress);
+
+  const bar = el("div", undefined, "bar");
+
+  const fill = el("div", undefined, "fill");
+
+  fill.style.width = percent + "%";
+
+  fill.style.background = "#72dfb3";
+
+  bar.appendChild(fill);
+
+  guidedBoxV56.appendChild(bar);
+
+  exercises.forEach((ex, index) => {
+
+    const state = states[index];
+
+    const done = state === "completed";
+
+    const current =
+      index === session.current_exercise_index;
+
+    const card = el(
+      "div",
+      undefined,
+      "exercise"
+    );
+
+    if (done) {
+
+      card.style.border =
+        "1px solid #72dfb3";
+
+    } else if (current) {
+
+      card.style.border =
+        "2px solid #60caff";
+
+      card.style.background =
+        "rgba(96,202,255,0.10)";
+
+    }
+
+    const title = el(
+      "h3",
+      (done ? "✓ " : current ? "▶ " : "") +
+      (index + 1) + ". " + ex.name
+    );
+
+    title.style.color = done
+      ? "#72dfb3"
+      : current
+        ? "#60caff"
+        : "";
+
+    card.appendChild(title);
+
+    card.appendChild(
+      el("p", ex.muscle_group ?? "")
+    );
+
+    card.appendChild(
+      el(
+        "p",
+        ex.sets + " séries × " +
+        ex.reps_min + "–" +
+        ex.reps_max + " répétitions"
+      )
+    );
+
+    card.appendChild(
+      el(
+        "small",
+        "RIR : " + (ex.rir ?? "—") +
+        " · Repos : " +
+        (ex.rest_seconds ?? 90) +
+        " secondes"
+      )
+    );
+
+    const recorded = guidedSetsV56.filter(
+      row => row.planned_exercise_index === index
+    ).length;
+
+    const label = el(
+      "p",
+      done
+        ? "✅ Exercice terminé"
+        : state === "deferred"
+          ? "⏳ Exercice reporté"
+          : current
+            ? "🔵 Exercice actuel"
+            : "À faire"
+    );
+
+    label.style.color = done
+      ? "#72dfb3"
+      : current
+        ? "#60caff"
+        : "#aab2c5";
+
+    card.appendChild(label);
+
+    if (recorded > 0) {
+
+      card.appendChild(
+        el(
+          "small",
+          recorded + " séries enregistrées"
+        )
+      );
+
+    }
+
+    guidedBoxV56.appendChild(card);
+
+  });
+
+  if (completed === exercises.length) {
+
+    const message = el(
+      "h3",
+      "🎉 Tous les exercices sont terminés !"
+    );
+
+    message.style.color = "#72dfb3";
+
+    guidedBoxV56.appendChild(message);
+
+  }
+
+  const info = el(
+    "small",
+    "Ordre recommandé du programme actif. " +
+    "Aucune requête Gemini pendant la séance."
+  );
+
+  guidedBoxV56.appendChild(info);
+
+}
+
+// ACTUALISATION AUTOMATIQUE
+
+const previousRefreshSessionV56 =
+  refreshSessionV55;
+
+refreshSessionV55 = async function() {
+
+  await previousRefreshSessionV56();
+
+  await loadGuidedWorkoutV56();
+
+};
+
+if (user) {
+
+  refreshSessionV55().catch(console.error);
+
+}
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 2
+
 </script>
 </body>
 </html>
