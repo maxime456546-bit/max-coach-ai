@@ -6009,6 +6009,252 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.4 SMART WORKOUT
 
+// ==========================================
+// MAX COACH AI V5.5 - PARTIE 1
+// GESTION DES SEANCES COMPLETES
+// ==========================================
+
+let activeSessionV55 = null;
+
+const sessionBoxV55 = el("section");
+
+sessionBoxV55.appendChild(
+  el("h2", "🏋️ Ma séance de musculation")
+);
+
+const sessionNameV55 = el("input");
+sessionNameV55.placeholder = "Nom de la séance";
+sessionBoxV55.appendChild(sessionNameV55);
+
+const sessionStatusV55 = el(
+  "p",
+  "Aucune séance en cours"
+);
+
+sessionBoxV55.appendChild(sessionStatusV55);
+
+const startSessionV55 = el(
+  "button",
+  "▶ Commencer ma séance"
+);
+
+const finishSessionV55 = el(
+  "button",
+  "✓ Terminer ma séance"
+);
+
+sessionBoxV55.appendChild(startSessionV55);
+sessionBoxV55.appendChild(finishSessionV55);
+
+finishSessionV55.style.display = "none";
+
+$("exercise").closest("section").before(
+  sessionBoxV55
+);
+
+async function refreshSessionV55() {
+
+  if (!user) return;
+
+  activeSessionV55 = await read(
+    db.from("training_sessions")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("status", "in_progress")
+      .maybeSingle()
+  );
+
+  const active = Boolean(activeSessionV55);
+
+  startSessionV55.style.display =
+    active ? "none" : "";
+
+  finishSessionV55.style.display =
+    active ? "" : "none";
+
+  sessionNameV55.disabled = active;
+
+  if (active) {
+
+    sessionNameV55.value =
+      activeSessionV55.name;
+
+    sessionStatusV55.textContent =
+      "🟢 Séance en cours depuis " +
+      new Date(
+        activeSessionV55.started_at
+      ).toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+
+    sessionStatusV55.style.color = "#72dfb3";
+
+  } else {
+
+    sessionNameV55.value = "";
+
+    sessionStatusV55.textContent =
+      "Aucune séance en cours";
+
+    sessionStatusV55.style.color = "";
+
+  }
+
+}
+
+startSessionV55.onclick = () =>
+  task(startSessionV55, async () => {
+
+    await refreshSessionV55();
+
+    if (activeSessionV55) return;
+
+    await read(
+      db.from("training_sessions").insert({
+        user_id: user.id,
+        name: sessionNameV55.value.trim() ||
+          "Séance de musculation",
+        status: "in_progress",
+        analysis_status: "pending"
+      })
+    );
+
+    await refreshSessionV55();
+
+    status("Séance commencée.");
+
+  });
+
+finishSessionV55.onclick = () =>
+  task(finishSessionV55, async () => {
+
+    await refreshSessionV55();
+
+    if (!activeSessionV55) return;
+
+    const sets = await read(
+      db.from("training_sets")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq(
+          "workout_session_id",
+          activeSessionV55.id
+        )
+        .limit(1)
+    );
+
+    if (!sets.length) {
+      throw Error(
+        "Enregistre au moins une série."
+      );
+    }
+
+    if (!confirm(
+      "Terminer et sauvegarder cette séance ?"
+    )) return;
+
+    await read(
+      db.from("training_sessions")
+        .update({
+          status: "completed",
+          finished_at: new Date().toISOString(),
+          analysis_status: "pending"
+        })
+        .eq("user_id", user.id)
+        .eq("id", activeSessionV55.id)
+        .eq("status", "in_progress")
+    );
+
+    await refreshSessionV55();
+
+    status(
+      "Séance sauvegardée. Analyse IA en attente."
+    );
+
+  });
+
+// ENREGISTREMENT DES SERIES SANS GEMINI
+
+$("saveSets").onclick = () =>
+  task($("saveSets"), async () => {
+
+    if (!user) {
+      throw Error("Connexion requise.");
+    }
+
+    await refreshSessionV55();
+
+    if (!activeSessionV55) {
+      throw Error(
+        "Commence d'abord ta séance."
+      );
+    }
+
+    if (!value("exercise")) {
+      throw Error("Indique l'exercice.");
+    }
+
+    const exerciseBatchId = crypto.randomUUID();
+
+    const records = getSets().map(x => ({
+      ...x,
+      user_id: user.id,
+      session_id: exerciseBatchId,
+      workout_session_id: activeSessionV55.id,
+      exercise: value("exercise"),
+      weight_type: value("weightType"),
+      difficulty: value("difficulty"),
+      pain: $("pain").checked,
+      notes: value("trainingNotes")
+    }));
+
+    if (!records.length) {
+      throw Error("Aucune série à enregistrer.");
+    }
+
+    await read(
+      db.from("training_sets").insert(records)
+    );
+
+    $("setRows").replaceChildren();
+
+    addSetRow();
+
+    await loadSets();
+
+    status(
+      "Séries enregistrées. 0 requête Gemini."
+    );
+
+  });
+
+// DESACTIVATION DE L'ANALYSE INDIVIDUELLE
+
+$("adaptExercise").onclick = null;
+$("adaptExercise").style.display = "none";
+
+// RECUPERATION DE LA SEANCE APRES REOUVERTURE
+
+const originalLoadAllV55 = loadAll;
+
+loadAll = async function() {
+
+  await originalLoadAllV55();
+
+  await refreshSessionV55();
+
+};
+
+if (user) {
+  refreshSessionV55().catch(console.error);
+}
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.5";
+
+// FIN DE LA V5.5 - PARTIE 1
+
 </script>
 </body>
 </html>
