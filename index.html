@@ -3687,6 +3687,537 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V3.2.1";
 
 // FIN DE LA V3.2.1
+ // ==========================================
+// MAX COACH AI V4.0
+// STATISTIQUES NUTRITIONNELLES ET PHYSIQUES
+// ==========================================
+
+const nutritionBoxV4 = el("section");
+const physicalBoxV4 = el("section");
+
+$("page-home").children[0].after(nutritionBoxV4);
+$("page-physical").children[0].after(physicalBoxV4);
+
+nutritionBoxV4.appendChild(
+  el("h2","📊 Mes tendances nutritionnelles")
+);
+
+physicalBoxV4.appendChild(
+  el("h2","📈 Mes tendances physiques")
+);
+
+function periodSelectorV4(box) {
+
+  const select = el("select");
+
+  [7,14,30].forEach(days => {
+
+    const option = el("option",days+" derniers jours");
+    option.value = String(days);
+    select.appendChild(option);
+
+  });
+
+  box.appendChild(select);
+
+  return select;
+}
+
+const nutritionPeriodV4 =
+  periodSelectorV4(nutritionBoxV4);
+
+const physicalPeriodV4 =
+  periodSelectorV4(physicalBoxV4);
+
+const nutritionContentV4 = el("div");
+const physicalContentV4 = el("div");
+
+nutritionBoxV4.appendChild(nutritionContentV4);
+physicalBoxV4.appendChild(physicalContentV4);
+
+function boundsV4(days) {
+
+  const end = new Date();
+  end.setHours(0,0,0,0);
+
+  const start = new Date(end);
+  start.setDate(start.getDate()-days);
+
+  return {start,end};
+}
+
+function numericV4(x) {
+
+  if(x===null || x===undefined || x==="") return null;
+
+  const n = Number(x);
+
+  return Number.isFinite(n) ? n : null;
+}
+
+function meanV4(values) {
+
+  const valid = values.filter(
+    x => x!==null && Number.isFinite(x)
+  );
+
+  if(!valid.length) return null;
+
+  return valid.reduce((a,b)=>a+b,0)/valid.length;
+}
+
+function metricV4(box,title,amount,detail="") {
+
+  const card = el("div",undefined,"metric");
+
+  card.style.marginBottom="10px";
+
+  card.appendChild(el("small",title));
+  card.appendChild(el("h3",amount));
+
+  if(detail) card.appendChild(el("small",detail));
+
+  box.appendChild(card);
+}
+
+async function rowsV4(table,fields,start,end) {
+
+  const result = [];
+  const pageSize = 500;
+
+  for(let offset=0;;offset+=pageSize){
+
+    const page = await read(
+      db.from(table)
+        .select(fields)
+        .eq("user_id",user.id)
+        .gte("created_at",start.toISOString())
+        .lt("created_at",end.toISOString())
+        .order("created_at")
+        .order("id")
+        .range(offset,offset+pageSize-1)
+    );
+
+    result.push(...page);
+
+    if(page.length<pageSize) break;
+  }
+
+  return result;
+}
+
+function groupDaysV4(rows) {
+
+  const days = new Map();
+
+  for(const row of rows){
+
+    const date = localDate(new Date(row.created_at));
+
+    if(!days.has(date)) days.set(date,[]);
+
+    days.get(date).push(row);
+  }
+
+  return days;
+}
+
+let nutritionRequestV4 = 0;
+let physicalRequestV4 = 0;
+
+async function loadNutritionV4() {
+
+  if(!user) return;
+
+  const request = ++nutritionRequestV4;
+  const period = Number(nutritionPeriodV4.value);
+  const {start,end} = boundsV4(period);
+  const box = nutritionContentV4;
+
+  box.textContent = "Chargement...";
+
+  try {
+
+    const rows = await rowsV4(
+      "meals",
+      "id,created_at,calories,proteins,protein,carbs,fats,fat,fiber",
+      start,end
+    );
+
+    if(request!==nutritionRequestV4) return;
+
+    const days = groupDaysV4(rows);
+
+    box.replaceChildren();
+
+    box.appendChild(el("p",
+      days.size+" / "+period+" jours renseignés"
+    ));
+
+    box.appendChild(el("small",
+      "Aujourd'hui est exclu des moyennes."
+    ));
+
+    if(!days.size){
+
+      box.appendChild(el("p",
+        "Pas encore de données nutritionnelles."
+      ));
+
+      return;
+    }
+
+    const grid = el("div",undefined,"grid");
+    box.appendChild(grid);
+
+    nutrients.forEach((key,i)=>{
+
+      const totals = [];
+
+      for(const meals of days.values()){
+
+        const values = meals.map(meal=>{
+
+          if(key==="proteins"){
+            return numericV4(
+              meal.proteins ?? meal.protein
+            );
+          }
+
+          if(key==="fats"){
+            return numericV4(
+              meal.fats ?? meal.fat
+            );
+          }
+
+          return numericV4(meal[key]);
+
+        });
+
+        if(values.every(x=>x!==null)){
+
+          totals.push(
+            values.reduce((a,b)=>a+b,0)
+          );
+
+        }
+      }
+
+      const average = meanV4(totals);
+      const target = numericV4(goals?.[key]);
+
+      let detail = totals.length+" jours exploitables";
+
+      if(target!==null && target>0 &&
+         average!==null){
+
+        detail += " · "+
+          Math.round(average/target*100)+
+          "% de l'objectif actuel";
+
+      }
+
+      metricV4(
+        grid,
+        labels[i],
+        average===null
+          ?"—"
+          :Math.round(average)+" "+units[i]+"/j",
+        detail
+      );
+
+    });
+
+    box.appendChild(el("p",
+      "Les jours sans repas ne sont pas comptés. "+
+      "Les moyennes peuvent être sous-estimées "+
+      "si certains repas n'ont pas été enregistrés."
+    ));
+
+    if(days.size<period*0.7){
+
+      box.appendChild(el("p",
+        "⚠️ Historique encore insuffisant "+
+        "pour une adaptation fiable."
+      ));
+
+    }
+
+  }catch(e){
+
+    if(request===nutritionRequestV4){
+      box.textContent="Erreur : "+e.message;
+    }
+
+  }
+}
+
+function graphV4(box,title,data,key,unit,color){
+
+  const points = data.filter(
+    x=>numericV4(x[key])!==null
+  );
+
+  box.appendChild(el("h3",title));
+
+  if(points.length<2){
+
+    box.appendChild(el("small",
+      "Au moins deux mesures nécessaires."
+    ));
+
+    return;
+  }
+
+  const canvas = el("canvas");
+
+  canvas.width=600;
+  canvas.height=250;
+  canvas.style.width="100%";
+  canvas.style.borderRadius="12px";
+
+  box.appendChild(canvas);
+
+  const ctx=canvas.getContext("2d");
+
+  const values=points.map(x=>Number(x[key]));
+  const times=points.map(x=>
+    new Date(x.date+"T00:00:00").getTime()
+  );
+
+  const padding=Math.max(
+    0.3,
+    (Math.max(...values)-Math.min(...values))*0.15
+  );
+
+  const min=Math.min(...values)-padding;
+  const max=Math.max(...values)+padding;
+
+  ctx.fillStyle="#303630";
+  ctx.fillRect(0,0,600,250);
+
+  ctx.font="15px Arial";
+
+  for(let i=0;i<=4;i++){
+
+    const y=25+i*45;
+    const v=max-(max-min)*i/4;
+
+    ctx.strokeStyle="#485148";
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(75,y);
+    ctx.lineTo(580,y);
+    ctx.stroke();
+
+    ctx.fillStyle="#b4bdb4";
+    ctx.fillText(v.toFixed(1)+" "+unit,5,y+5);
+
+  }
+
+  const coords=values.map((v,i)=>({
+
+    x:75+500*(times[i]-times[0])/
+      Math.max(1,times[times.length-1]-times[0]),
+
+    y:25+180*(max-v)/(max-min)
+
+  }));
+
+  ctx.strokeStyle=color;
+  ctx.lineWidth=3;
+  ctx.beginPath();
+
+  coords.forEach((p,i)=>{
+
+    if(i===0) ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+
+  });
+
+  ctx.stroke();
+
+  ctx.fillStyle=color;
+
+  coords.forEach(p=>{
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,4,0,Math.PI*2);
+    ctx.fill();
+
+  });
+
+  ctx.fillStyle="#b4bdb4";
+
+  ctx.fillText(
+    new Date(points[0].date+"T12:00:00")
+      .toLocaleDateString("fr-FR"),75,238
+  );
+
+  ctx.fillText(
+    new Date(points[points.length-1].date+"T12:00:00")
+      .toLocaleDateString("fr-FR"),475,238
+  );
+}
+
+async function loadPhysicalV4(){
+
+  if(!user) return;
+
+  const request=++physicalRequestV4;
+  const period=Number(physicalPeriodV4.value);
+  const {start,end}=boundsV4(period);
+  const box=physicalContentV4;
+
+  // Inclure les mesures d'aujourd'hui.
+  start.setDate(start.getDate()+1);
+  end.setDate(end.getDate()+1);
+
+  box.textContent="Chargement...";
+
+  try{
+
+    const rows=await rowsV4(
+      "progress",
+      "id,created_at,weight,body_fat,waist",
+      start,end
+    );
+
+    if(request!==physicalRequestV4) return;
+
+    const days=groupDaysV4(rows);
+
+    const data=[...days.entries()].map(
+      ([date,measurements])=>{
+
+        const x=measurements[measurements.length-1];
+
+        const weight=numericV4(x.weight);
+        const fat=numericV4(x.body_fat);
+
+        return {
+          date,
+          weight,
+          fat,
+          waist:numericV4(x.waist),
+          lean:weight!==null && fat!==null
+            ?weight*(1-fat/100)
+            :null
+        };
+
+      }
+    );
+
+    box.replaceChildren();
+
+    if(!data.length){
+
+      box.textContent=
+        "Aucune mesure physique sur cette période.";
+
+      return;
+    }
+
+    const grid=el("div",undefined,"grid");
+    box.appendChild(grid);
+
+    const metrics=[
+      ["Poids moyen","weight","kg"],
+      ["Masse grasse moyenne","fat","%"],
+      ["Masse maigre estimée","lean","kg"],
+      ["Tour de taille moyen","waist","cm"]
+    ];
+
+    metrics.forEach(([title,key,unit])=>{
+
+      const average=meanV4(data.map(x=>x[key]));
+
+      metricV4(
+        grid,title,
+        average===null
+          ?"—"
+          :average.toFixed(1)+" "+unit
+      );
+
+    });
+
+    const weights=data.filter(x=>x.weight!==null);
+
+    if(weights.length>=2){
+
+      const change=weights[weights.length-1].weight
+        -weights[0].weight;
+
+      metricV4(
+        box,
+        "Variation entre les pesées extrêmes",
+        (change>=0?"+":"")+change.toFixed(2)+" kg",
+        weights.length+" jours de pesée"
+      );
+
+    }
+
+    graphV4(
+      box,"Évolution du poids",
+      data,"weight","kg","#c1ed85"
+    );
+
+    graphV4(
+      box,"Évolution de la masse grasse",
+      data,"fat","%","#e5ad68"
+    );
+
+    graphV4(
+      box,"Évolution de la masse maigre estimée",
+      data,"lean","kg","#8fc9ef"
+    );
+
+    graphV4(
+      box,"Évolution du tour de taille",
+      data,"waist","cm","#d5a5ef"
+    );
+
+    box.appendChild(el("p",
+      "La masse maigre inclut notamment l'eau "+
+      "corporelle. Elle ne correspond pas "+
+      "directement à la masse musculaire. "+
+      "Privilégie les tendances sur plusieurs semaines."
+    ));
+
+  }catch(e){
+
+    if(request===physicalRequestV4){
+      box.textContent="Erreur : "+e.message;
+    }
+
+  }
+}
+
+nutritionPeriodV4.onchange=loadNutritionV4;
+physicalPeriodV4.onchange=loadPhysicalV4;
+
+const originalLoadDailyV4=loadDaily;
+
+loadDaily=async function(){
+
+  await originalLoadDailyV4();
+  await loadNutritionV4();
+
+};
+
+const originalLoadProgressV4=loadProgress;
+
+loadProgress=async function(){
+
+  await originalLoadProgressV4();
+  await loadPhysicalV4();
+
+};
+
+document.querySelector("header h1").textContent=
+  "MAX COACH AI V4.0";
+
+// FIN DE LA V4.0
 </script>
 </body>
 </html>
