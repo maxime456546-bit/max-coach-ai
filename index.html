@@ -8914,6 +8914,342 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.7";
 
 // FIN DE LA V5.7 - PARTIE 1
+ // ==========================================
+// MAX COACH AI V5.7 - PARTIE 2
+// HARMONISATION DE LA SEANCE GUIDEE
+// ==========================================
+
+let guidedMemoryRequestV572 = 0;
+
+async function updateGuidedCardsV572() {
+
+  const request = ++guidedMemoryRequestV572;
+
+  const session = activeSessionV55;
+
+  if (!user || !session?.planned_exercises?.length) {
+    return;
+  }
+
+  const exercises = session.planned_exercises;
+
+  const cards = [
+    ...guidedBoxV56.querySelectorAll(".exercise")
+  ];
+
+  const memories = await read(
+    db.from("exercise_progression")
+      .select("*")
+      .eq("user_id", user.id)
+      .in(
+        "exercise",
+        [...new Set(exercises.map(ex => ex.name))]
+      )
+  );
+
+  if (
+    request !== guidedMemoryRequestV572 ||
+    activeSessionV55?.id !== session.id
+  ) return;
+
+  exercises.forEach((ex, index) => {
+
+    const card = cards[index];
+
+    if (!card || !card.isConnected) return;
+
+    const state = session.exercise_states?.[index];
+
+    const current =
+      index === session.current_exercise_index;
+
+    const paragraphs = card.querySelectorAll(":scope > p");
+
+    const smalls = card.querySelectorAll(":scope > small");
+
+    // CORRECTION DU STATUT DES EXERCICES REPORTES
+
+    if (current && state !== "completed") {
+
+      for (const paragraph of paragraphs) {
+
+        if (
+          paragraph.textContent === "⏳ Exercice reporté"
+        ) {
+
+          paragraph.textContent = "🔵 Exercice actuel";
+
+          paragraph.style.color = "#60caff";
+
+        }
+
+        if (
+          paragraph.textContent ===
+          "⏳ À reprendre avant la fin de la séance."
+        ) {
+
+          paragraph.remove();
+
+        }
+
+      }
+
+    }
+
+    // ESPACEMENT DES INFORMATIONS
+
+    for (const small of smalls) {
+
+      small.style.display = "block";
+
+      small.style.marginTop = "6px";
+
+    }
+
+    // NE PAS MODIFIER LES EXERCICES TERMINES
+
+    if (state === "completed") return;
+
+    const type = resolveWeightTypeV31(ex);
+
+    const memory = memories.find(
+      row =>
+        row.exercise === ex.name &&
+        row.weight_type === type
+    );
+
+    if (!memory) return;
+
+    const oldInfo = card.querySelector(".memory-info-v572");
+
+    if (oldInfo) oldInfo.remove();
+
+    const info = el("div", undefined, "memory-info-v572");
+
+    info.style.marginTop = "12px";
+
+    info.style.padding = "10px";
+
+    info.style.borderRadius = "10px";
+
+    if (["stop", "replace"].includes(memory.decision)) {
+
+      info.style.background = "rgba(255,182,109,0.12)";
+
+      info.appendChild(el(
+        "p",
+        "⚠️ Réévaluer cet exercice avant de reprendre."
+      ));
+
+      if (memory.explanation) {
+
+        info.appendChild(el("small", memory.explanation));
+
+      }
+
+      card.appendChild(info);
+
+      return;
+
+    }
+
+    const sets = memory.recommended_sets ?? ex.sets;
+
+    const repsMin = memory.reps_min ?? ex.reps_min;
+
+    const repsMax = memory.reps_max ?? ex.reps_max;
+
+    const rir = memory.recommended_rir ?? ex.rir;
+
+    const rest =
+      memory.rest_seconds ?? ex.rest_seconds ?? 90;
+
+    if (paragraphs[1]) {
+
+      paragraphs[1].textContent =
+        sets + " séries × " +
+        repsMin + "–" +
+        repsMax + " répétitions";
+
+    }
+
+    if (smalls[0]) {
+
+      smalls[0].textContent =
+        "RIR : " + (rir ?? "—") +
+        " · Repos : " + rest + " secondes";
+
+    }
+
+    info.style.background = "rgba(114,223,179,0.10)";
+
+    const title = el(
+      "small",
+      "🧠 Recommandation mémorisée"
+    );
+
+    title.style.color = "#72dfb3";
+
+    info.appendChild(title);
+
+    if (memory.recommended_weight != null) {
+
+      const weightLabel =
+        type === "bodyweight"
+          ? "Lest recommandé : "
+          : "Charge recommandée : ";
+
+      const weight = el(
+        "h3",
+        weightLabel +
+        memory.recommended_weight +
+        " kg" +
+        (type === "per_dumbbell" ? " par haltère" : "")
+      );
+
+      weight.style.color = "#60caff";
+
+      info.appendChild(weight);
+
+    }
+
+    info.appendChild(el(
+      "small",
+      decisionLabelsV57[memory.decision] ??
+      "Objectifs personnalisés"
+    ));
+
+    if (memory.source_session_date) {
+
+      const date = el(
+        "small",
+        "Séance source : " +
+        new Date(
+          memory.source_session_date
+        ).toLocaleDateString("fr-FR")
+      );
+
+      date.style.display = "block";
+
+      date.style.marginTop = "6px";
+
+      info.appendChild(date);
+
+    }
+
+    card.appendChild(info);
+
+  });
+
+}
+
+const previousRenderGuidedV572 =
+  renderGuidedWorkoutV56;
+
+renderGuidedWorkoutV56 = function() {
+
+  previousRenderGuidedV572();
+
+  updateGuidedCardsV572().catch(console.error);
+
+};
+
+// GESTION DES EXERCICES AU POIDS DU CORPS
+
+function updateBodyweightFieldsV572() {
+
+  const bodyweight =
+    value("weightType") === "bodyweight";
+
+  const blocked =
+    targetsBoxV57.textContent.includes(
+      "Prudence avant de reprendre"
+    );
+
+  const rows = $("setRows").querySelectorAll(".set-row");
+
+  rows.forEach(row => {
+
+    const input = row.querySelector(
+      '[data-field="weight"]'
+    );
+
+    if (!input) return;
+
+    const label = input.parentElement;
+
+    if (label.firstChild?.nodeType === 3) {
+
+      label.firstChild.textContent =
+        bodyweight ? "Lest (kg)" : "Charge (kg)";
+
+    }
+
+    input.placeholder = bodyweight ? "Lest (kg)" : "kg";
+
+    if (
+      bodyweight &&
+      !blocked &&
+      input.value === ""
+    ) {
+
+      input.value = "0";
+
+    }
+
+  });
+
+}
+
+const previousOpenGuidedV572 =
+  openGuidedExerciseV56;
+
+openGuidedExerciseV56 = async function(
+  index,
+  scroll = true
+) {
+
+  await previousOpenGuidedV572(index, scroll);
+
+  updateBodyweightFieldsV572();
+
+};
+
+const previousAddSetRowV572 = addSetRow;
+
+addSetRow = function(weight = "") {
+
+  previousAddSetRowV572(weight);
+
+  const row = $("setRows").lastElementChild;
+
+  const input = row?.querySelector(
+    '[data-field="weight"]'
+  );
+
+  if (
+    input &&
+    value("weightType") === "bodyweight"
+  ) {
+
+    input.placeholder = "Lest (kg)";
+
+    const label = input.parentElement;
+
+    if (label.firstChild?.nodeType === 3) {
+
+      label.firstChild.textContent = "Lest (kg)";
+
+    }
+
+  }
+
+};
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.7";
+
+// FIN DE LA V5.7 - PARTIE 2
 </script>
 </body>
 </html>
