@@ -1,40 +1,57 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Max Coach AI</title>
+<meta name="theme-color" content="#111311">
+<title>MAX COACH AI</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{box-sizing:border-box}
-body{background:#111311;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:24px}
-h1{color:#c1ed85;font-size:30px}
-h2{font-size:23px}
-small,p{color:#b4bdb4}
-section{background:#202420;padding:20px;border-radius:22px;margin-bottom:20px}
-input,textarea,select,button{width:100%;padding:15px;margin:7px 0;border-radius:12px;font-size:16px}
+body{background:#111311;color:white;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:0;padding:18px}
+main,header,#login{max-width:800px;margin:auto}
+h1{color:#c1ed85;font-size:30px;margin-bottom:8px}
+h2{font-size:22px;margin-top:0}
+h3{font-size:18px}
+small,p,label{color:#b4bdb4}
+section{background:#202420;padding:20px;border-radius:22px;margin-bottom:18px}
+input,textarea,select,button{width:100%;padding:13px;margin:6px 0;border-radius:12px;font-size:16px}
 input,textarea,select{background:#303630;color:white;border:1px solid #485148}
-textarea{min-height:110px}
-button{background:#c1ed85;color:#111;border:0;font-weight:bold}
+textarea{min-height:100px}
+button{background:#c1ed85;color:#111;border:0;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}
 .secondary{background:#303630;color:white}
+.danger{background:#543232;color:#ffbaba}
 .entry{border-bottom:1px solid #485148;padding:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 [hidden]{display:none!important}
-#status,#mealStatus,#assumptions{white-space:pre-wrap;overflow-wrap:anywhere}
-.macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.macros label{font-size:14px;color:#b4bdb4}
-.macros label:first-child{grid-column:1/-1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{background:#303630;padding:14px;border-radius:14px}
+.metric strong{font-size:23px;color:#c1ed85}
+.bar{height:9px;background:#414941;border-radius:20px;overflow:hidden;margin:10px 0}
+.fill{height:100%;background:#c1ed85;border-radius:20px}
+.exercise{background:#303630;border-radius:15px;padding:14px;margin:12px 0}
+.answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+nav{display:flex;gap:6px;overflow-x:auto;margin:15px 0;position:sticky;top:0;background:#111311;padding:8px 0;z-index:10}
+nav button{width:auto;white-space:nowrap;font-size:14px;background:#303630;color:white}
+nav button.selected{background:#c1ed85;color:#111}
+details{margin:12px 0}
+summary{cursor:pointer;color:#c1ed85;padding:8px 0}
+#status{white-space:pre-wrap}
 </style>
 </head>
 
 <body>
 
+<header>
 <small>PERSONAL FITNESS & NUTRITION</small>
 <h1>MAX COACH AI</h1>
-<p>Objectif : progression musculaire</p>
+<p>Ton coach personnel adaptatif</p>
 <p id="status" role="status"></p>
+</header>
 
 <section id="login">
 <h2>🔐 Connexion personnelle</h2>
@@ -45,8 +62,51 @@ button:disabled{opacity:.5}
 
 <main id="dashboard" hidden>
 
+<nav id="navigation">
+<button data-page="home">Accueil</button>
+<button data-page="nutrition">Nutrition</button>
+<button data-page="sport">Sport</button>
+<button data-page="physical">Physique</button>
+<button data-page="coach">Coach IA</button>
+<button data-page="profile">Profil</button>
+</nav>
+
+<!-- ACCUEIL -->
+
+<div id="page-home" class="page">
+
 <section>
-<h2>🥗 Nutrition</h2>
+<h2>🔥 Mon bilan nutritionnel</h2>
+<input id="selectedDate" type="date">
+<button id="today" class="secondary">Aujourd'hui</button>
+<div id="dailyTotals"></div>
+<p id="dailyWarning"></p>
+</section>
+
+<section>
+<h2>🎯 Mes objectifs actuels</h2>
+<div id="currentGoals"></div>
+<button id="editGoals" class="secondary">Modifier mes objectifs</button>
+<button id="generateGoals">✨ Calculer mes objectifs avec l'IA</button>
+<div id="goalProposal" class="answer"></div>
+</section>
+
+<section>
+<h2>🧠 Mon bilan adaptatif</h2>
+<p>Analyse nutritionnelle, physique et sportive des quatre dernières semaines.</p>
+<textarea id="weeklyFeedback" placeholder="Décris ton ressenti, ta récupération, ta faim, tes performances..."></textarea>
+<button id="weeklyReview">Analyser ma progression</button>
+<div id="weeklyResult" class="answer"></div>
+</section>
+
+</div>
+
+<!-- NUTRITION -->
+
+<div id="page-nutrition" class="page" hidden>
+
+<section>
+<h2>🥗 Ajouter un repas</h2>
 
 <select id="mealType">
 <option>Petit-déjeuner</option>
@@ -55,73 +115,58 @@ button:disabled{opacity:.5}
 <option>Dîner</option>
 </select>
 
-<textarea id="meal" placeholder="Dicte ton repas avec le microphone du clavier iPhone..."></textarea>
+<textarea id="meal" placeholder="Dicte ton repas avec le microphone de ton iPhone..."></textarea>
 
 <button id="analyzeMeal">✨ Analyser mon repas</button>
-
-<p id="mealStatus" role="status"></p>
+<p id="mealStatus"></p>
 
 <div id="nutritionResult" hidden>
-
 <p>Estimations modifiables avant enregistrement</p>
-
-<div class="macros">
-
+<div class="grid">
 <label>Calories (kcal)
 <input id="calories" type="number" min="0" step="any">
 </label>
-
 <label>Protéines (g)
 <input id="proteins" type="number" min="0" step="any">
 </label>
-
 <label>Glucides (g)
 <input id="carbs" type="number" min="0" step="any">
 </label>
-
 <label>Lipides (g)
 <input id="fats" type="number" min="0" step="any">
 </label>
-
 <label>Fibres (g)
 <input id="fiber" type="number" min="0" step="any">
 </label>
-
 </div>
-
-<p id="assumptions"></p>
-
+<p id="assumptions" class="answer"></p>
 </div>
 
 <button id="saveMeal">Enregistrer mon repas</button>
-
 </section>
 
 <section>
+<h2>⚙️ Objectifs nutritionnels</h2>
 
-<h2>🏋️ Musculation</h2>
+<div class="grid">
+<label>Calories (kcal)
+<input id="goalCalories" type="number" min="1">
+</label>
+<label>Protéines (g)
+<input id="goalProteins" type="number" min="0">
+</label>
+<label>Glucides (g)
+<input id="goalCarbs" type="number" min="0">
+</label>
+<label>Lipides (g)
+<input id="goalFats" type="number" min="0">
+</label>
+<label>Fibres (g)
+<input id="goalFiber" type="number" min="0">
+</label>
+</div>
 
-<input id="exercise" placeholder="Nom de l'exercice">
-<input id="weight" type="number" min="0" step="0.25" placeholder="Charge en kg">
-<input id="sets" type="number" min="1" step="1" placeholder="Nombre de séries">
-<input id="reps" type="number" min="1" step="1" placeholder="Répétitions par série">
-
-<button id="saveWorkout">Enregistrer mon exercice</button>
-
-</section>
-
-<section>
-
-<h2>📈 Progression physique</h2>
-
-<input id="bodyWeight" type="number" min="1" step="0.1" placeholder="Poids en kg">
-
-<input id="bodyFat" type="number" min="0" max="100" step="0.1" placeholder="Masse grasse en % (facultatif)">
-
-<input id="waist" type="number" min="1" step="0.1" placeholder="Tour de taille en cm (facultatif)">
-
-<button id="saveProgress">Enregistrer mes mesures</button>
-
+<button id="saveGoals">Enregistrer mes objectifs</button>
 </section>
 
 <section>
@@ -129,29 +174,237 @@ button:disabled{opacity:.5}
 <div id="mealHistory"></div>
 </section>
 
+</div>
+
+<!-- SPORT -->
+
+<div id="page-sport" class="page" hidden>
+
 <section>
-<h2>💪 Historique sportif</h2>
+<h2>🏋️ Mon programme sportif</h2>
+
+<textarea id="programRequest" placeholder="Précise tes priorités, tes disponibilités ou tes souhaits..."></textarea>
+
+<button id="generateProgram">✨ Générer mon programme IA</button>
+
+<div id="programProposal" class="answer"></div>
+
+<h3>Mon programme actif</h3>
+<div id="activeProgram"></div>
+</section>
+
+<section>
+<h2>💪 Enregistrer mes séries</h2>
+
+<input id="exercise" placeholder="Nom de l'exercice">
+
+<select id="weightType">
+<option value="total">Charge totale</option>
+<option value="per_dumbbell">Charge par haltère</option>
+<option value="machine">Machine</option>
+<option value="bodyweight">Poids du corps</option>
+</select>
+
+<div id="setRows"></div>
+
+<button id="addSet" class="secondary">+ Ajouter une série</button>
+
+<select id="difficulty">
+<option value="normal">Difficulté adaptée</option>
+<option value="easy">Trop facile</option>
+<option value="hard">Trop difficile</option>
+</select>
+
+<label>
+<input id="pain" type="checkbox" style="width:auto">
+Douleur pendant l'exercice
+</label>
+
+<textarea id="trainingNotes" placeholder="Décris tes sensations, ta fatigue ou tes difficultés..."></textarea>
+
+<button id="saveSets">Enregistrer mes séries</button>
+<button id="adaptExercise">✨ Adapter cet exercice avec l'IA</button>
+
+<div id="progressionResult" class="answer"></div>
+</section>
+
+<section>
+<h2>🔄 Remplacer un exercice</h2>
+
+<input id="replaceExercise" placeholder="Exercice à remplacer">
+
+<select id="replaceReason">
+<option value="temporary">Machine occupée temporairement</option>
+<option value="unavailable">Matériel indisponible dans ma salle</option>
+<option value="disliked">Je n'aime pas cet exercice</option>
+<option value="pain">Exercice douloureux</option>
+</select>
+
+<button id="findAlternatives">Trouver des alternatives</button>
+<div id="alternatives"></div>
+</section>
+
+<section>
+<h2>📋 Historique des séries</h2>
+<div id="setsHistory"></div>
+</section>
+
+<section>
+<h2>💪 Ancien historique sportif</h2>
 <div id="workoutHistory"></div>
 </section>
 
+</div>
+
+<!-- PHYSIQUE -->
+
+<div id="page-physical" class="page" hidden>
+
 <section>
-<h2>📊 Historique physique</h2>
+<h2>📈 Mes mesures physiques</h2>
+
+<input id="bodyWeight" type="number" min="1" step="0.1" placeholder="Poids en kg">
+<input id="bodyFat" type="number" min="0" max="100" step="0.1" placeholder="Masse grasse en % (facultatif)">
+<input id="waist" type="number" min="1" step="0.1" placeholder="Tour de taille en cm (facultatif)">
+
+<button id="saveProgress">Enregistrer mes mesures</button>
+</section>
+
+<section>
+<h2>📊 Évolution physique</h2>
+<div id="physicalSummary"></div>
+<div id="weightGraph"></div>
 <div id="progressHistory"></div>
 </section>
 
+</div>
+
+<!-- COACH -->
+
+<div id="page-coach" class="page" hidden>
+
 <section>
-
 <h2>🤖 Mon coach IA</h2>
-
-<p>Ton coach personnel en nutrition et musculation.</p>
-
+<p>Ton coach personnel avec mémoire.</p>
 <textarea id="coachMessage" placeholder="Pose une question à ton coach..."></textarea>
-
 <button id="askCoach">Interroger mon coach</button>
+<div id="coachAnswer" class="answer"></div>
+</section>
 
-<div id="coachAnswer" style="white-space:pre-wrap;line-height:1.6;margin-top:15px"></div>
+</div>
+
+<!-- PROFIL -->
+
+<div id="page-profile" class="page" hidden>
+
+<section>
+<h2>👤 Mon profil personnel</h2>
+
+<label>Date de naissance
+<input id="birthDate" type="date">
+</label>
+
+<label>Sexe utilisé pour le calcul énergétique
+<select id="sex">
+<option value="male">Homme</option>
+<option value="female">Femme</option>
+</select>
+</label>
+
+<div class="grid">
+
+<label>Taille (cm)
+<input id="height" type="number" min="1" step="0.1">
+</label>
+
+<label>Poids initial (kg)
+<input id="startingWeight" type="number" min="1" step="0.1">
+</label>
+
+<label>Masse grasse initiale (%)
+<input id="startingFat" type="number" min="0" max="100" step="0.1">
+</label>
+
+<label>Tour de taille initial (cm)
+<input id="startingWaist" type="number" min="1" step="0.1">
+</label>
+
+</div>
+
+<label>Activité physique quotidienne
+<select id="activity">
+<option value="sedentary">Sédentaire</option>
+<option value="light">Légèrement actif</option>
+<option value="moderate">Modérément actif</option>
+<option value="active">Actif</option>
+<option value="very_active">Très actif</option>
+</select>
+</label>
+
+<label>Expérience en musculation
+<select id="experience">
+<option>Débutant</option>
+<option>Intermédiaire</option>
+<option>Confirmé</option>
+<option>Plus de 10 ans</option>
+</select>
+</label>
+
+<label>Nombre de séances par semaine
+<input id="sessions" type="number" min="1" max="7">
+</label>
+
+<label>Durée moyenne d'une séance (minutes)
+<input id="sessionDuration" type="number" min="1">
+</label>
 
 </section>
+
+<section>
+<h2>🎯 Mon objectif physique</h2>
+
+<textarea id="mainGoal" placeholder="Décris précisément ton objectif physique..."></textarea>
+
+<label>Gain musculaire souhaité (kg)
+<input id="targetMuscle" type="number" min="0" step="0.1">
+</label>
+
+<label>Poids cible facultatif (kg)
+<input id="targetWeight" type="number" min="1" step="0.1">
+</label>
+
+<label>Date cible facultative
+<input id="targetDate" type="date">
+</label>
+
+<label>Muscles prioritaires
+<textarea id="priorityMuscles"></textarea>
+</label>
+
+<label>Matériel disponible dans ma salle
+<textarea id="equipment"></textarea>
+</label>
+
+<label>Douleurs et limitations physiques
+<textarea id="limitations"></textarea>
+</label>
+
+<label>
+<input id="adaptiveMode" type="checkbox" style="width:auto" checked>
+Activer le mode adaptatif
+</label>
+
+<button id="saveProfile">Enregistrer mon profil</button>
+<button id="startCoach">✨ Enregistrer et calculer mes objectifs</button>
+
+</section>
+
+<section>
+<h2>⚙️ Mes préférences sportives</h2>
+<div id="preferencesHistory"></div>
+</section>
+
+</div>
 
 <button id="logout" class="secondary">Se déconnecter</button>
 
@@ -165,538 +418,1324 @@ const db = supabase.createClient(
 );
 
 const $ = id => document.getElementById(id);
-
 const value = id => $(id).value.trim();
-
 const number = id => value(id)==="" ? null : Number(value(id));
-
 const status = msg => $("status").textContent=msg;
 
-const nutrients = [
-"calories",
-"proteins",
-"carbs",
-"fats",
-"fiber"
+const nutrients=["calories","proteins","carbs","fats","fiber"];
+const labels=["Calories","Protéines","Glucides","Lipides","Fibres"];
+const units=["kcal","g","g","g","g"];
+
+const goalFields=[
+"goalCalories","goalProteins","goalCarbs","goalFats","goalFiber"
 ];
 
-let analyzedDescription = null;
+let user=null;
+let profile=null;
+let goals=null;
+let program=null;
+let analyzedDescription=null;
+let replacementTarget=null;
+let busy=false;
+
+function el(tag,text,cls){
+ const node=document.createElement(tag);
+ if(text!==undefined)node.textContent=String(text);
+ if(cls)node.className=cls;
+ return node;
+}
+
+function addButton(parent,text,fn,cls="secondary"){
+ const b=el("button",text,cls);
+ b.onclick=()=>task(b,fn);
+ parent.appendChild(b);
+ return b;
+}
+
+function showPage(name){
+ document.querySelectorAll(".page").forEach(p=>{
+ p.hidden=p.id!=="page-"+name;
+ });
+ document.querySelectorAll("nav button").forEach(b=>{
+ b.classList.toggle("selected",b.dataset.page===name);
+ });
+ window.scrollTo(0,0);
+}
+
+document.querySelectorAll("nav button").forEach(b=>{
+ b.onclick=()=>showPage(b.dataset.page);
+});
+
+async function task(button,fn){
+ if(busy)return;
+ busy=true;
+ button.disabled=true;
+ $("logout").disabled=true;
+ try{
+ await fn();
+ }catch(e){
+ status("Erreur : "+(e.message||String(e)));
+ alert(e.message||String(e));
+ }finally{
+ busy=false;
+ button.disabled=false;
+ $("logout").disabled=false;
+ }
+}
+
+async function read(query){
+ const {data,error}=await query;
+ if(error)throw error;
+ return data;
+}
+
+async function invoke(name,body){
+ const {data:{session},error:sessionError}=await db.auth.getSession();
+ if(sessionError)throw sessionError;
+ if(!session)throw Error("Connexion requise.");
+
+ const {data,error}=await db.functions.invoke(name,{
+ headers:{Authorization:"Bearer "+session.access_token},
+ body
+ });
+
+ if(error){
+ let detail;
+ try{detail=await error.context?.json();}catch{}
+ throw Error(detail?.error||error.message);
+ }
+
+ if(!data)throw Error("Réponse vide.");
+ if(data.error)throw Error(data.error);
+ return data;
+}
+
+async function adaptive(action,details={}){
+ const data=await invoke("adaptive-coach-",{action,details});
+ if(!data.result)throw Error("Réponse adaptative invalide.");
+ return data.result;
+}
+
+function localDate(d=new Date()){
+ return [
+ d.getFullYear(),
+ String(d.getMonth()+1).padStart(2,"0"),
+ String(d.getDate()).padStart(2,"0")
+ ].join("-");
+}
+
+$("selectedDate").value=localDate();
+
+$("today").onclick=()=>{
+ $("selectedDate").value=localDate();
+ loadDaily().catch(e=>status(e.message));
+};
+
+$("selectedDate").onchange=()=>{
+ loadDaily().catch(e=>status(e.message));
+};
+
+// CONNEXION
+
+$("connect").onclick=()=>task($("connect"),async()=>{
+ const {error}=await db.auth.signInWithPassword({
+ email:value("email"),
+ password:$("password").value
+ });
+ if(error)throw error;
+ $("password").value="";
+ await refresh();
+});
+
+async function refresh(){
+ const {data,error}=await db.auth.getUser();
+ user=error?null:data.user;
+ $("login").hidden=!!user;
+ $("dashboard").hidden=!user;
+
+ if(user){
+ status("Connecté");
+ await loadAll();
+ showPage("home");
+ }
+}
+
+$("logout").onclick=()=>task($("logout"),async()=>{
+ const {error}=await db.auth.signOut();
+ if(error)throw error;
+ location.reload();
+});
+
+// PROFIL
+
+const profileFields={
+ birth_date:"birthDate",
+ sex:"sex",
+ height_cm:"height",
+ starting_weight:"startingWeight",
+ starting_body_fat:"startingFat",
+ starting_waist:"startingWaist",
+ activity_level:"activity",
+ training_experience:"experience",
+ sessions_per_week:"sessions",
+ session_duration_minutes:"sessionDuration",
+ main_goal:"mainGoal",
+ target_muscle_gain_kg:"targetMuscle",
+ target_weight:"targetWeight",
+ target_date:"targetDate",
+ priority_muscles:"priorityMuscles",
+ available_equipment:"equipment",
+ physical_limitations:"limitations"
+};
+
+const numericProfile=[
+"height_cm","starting_weight","starting_body_fat",
+"starting_waist","sessions_per_week",
+"session_duration_minutes","target_muscle_gain_kg",
+"target_weight"
+];
+
+async function loadProfile(){
+ profile=await read(
+ db.from("coach_profile").select("*")
+ .eq("user_id",user.id).maybeSingle()
+ );
+
+ const defaults={
+ height_cm:167,
+ starting_weight:65,
+ starting_body_fat:12.4,
+ sex:"male",
+ activity_level:"moderate",
+ training_experience:"Plus de 10 ans",
+ sessions_per_week:3,
+ session_duration_minutes:60,
+ target_muscle_gain_kg:3,
+ main_goal:"Gagner 3 kg de muscle progressivement tout en conservant mes abdominaux.",
+ priority_muscles:"Pectoraux et épaules"
+ };
+
+ const data=profile||defaults;
+
+ for(const [key,id] of Object.entries(profileFields)){
+ if(data[key]!=null)$(id).value=data[key];
+ }
+
+ $("adaptiveMode").checked=profile?.adaptive_mode??true;
+}
+
+async function saveProfile(){
+ const record={
+ user_id:user.id,
+ adaptive_mode:$("adaptiveMode").checked,
+ updated_at:new Date().toISOString()
+ };
+
+ for(const [key,id] of Object.entries(profileFields)){
+ record[key]=numericProfile.includes(key)
+ ?number(id):(value(id)||null);
+ }
+
+ if(!record.birth_date||!record.height_cm||
+ !record.starting_weight||!record.main_goal){
+ throw Error("Renseigne ta date de naissance, ta taille, ton poids et ton objectif.");
+ }
+
+ if(record.height_cm<=0||record.starting_weight<=0){
+ throw Error("Taille ou poids invalide.");
+ }
+
+ for(const id of Object.values(profileFields)){
+ if(!$(id).checkValidity())throw Error("Vérifie les champs du profil.");
+ }
+
+ await read(db.from("coach_profile").upsert(record,{
+ onConflict:"user_id"
+ }));
+
+ profile=record;
+ status("Profil enregistré.");
+}
+
+$("saveProfile").onclick=()=>task($("saveProfile"),saveProfile);
+
+$("startCoach").onclick=()=>task($("startCoach"),async()=>{
+ await saveProfile();
+ showPage("home");
+ await generateGoals();
+});
+
+// OBJECTIFS NUTRITIONNELS
+
+function validGoals(data){
+ for(const k of nutrients){
+ if(typeof data[k]!=="number"||
+ !Number.isFinite(data[k])||
+ data[k]<0){
+ throw Error("Objectif invalide : "+k);
+ }
+ }
+
+ if(data.calories<=0)throw Error("Calories invalides.");
+
+ const energy=4*data.proteins+4*data.carbs+
+ 9*data.fats+2*data.fiber;
+
+ if(Math.abs(energy-data.calories)>data.calories*0.15){
+ throw Error("Les calories et les macronutriments ne sont pas cohérents.");
+ }
+ return data;
+}
+
+async function loadGoals(){
+ goals=await read(
+ db.from("nutrition_goals").select("*")
+ .eq("user_id",user.id)
+ .eq("active",true).maybeSingle()
+ );
+
+ $("currentGoals").replaceChildren();
+
+ if(!goals){
+ $("currentGoals").textContent="Aucun objectif personnalisé enregistré.";
+ const defaults=[2300,140,280,65,30];
+ goalFields.forEach((id,i)=>$(id).value=defaults[i]);
+ return;
+ }
+
+ nutrients.forEach((k,i)=>{
+ $(goalFields[i]).value=goals[k];
+ $("currentGoals").appendChild(
+ el("p",labels[i]+" : "+goals[k]+" "+units[i])
+ );
+ });
+}
+
+async function activateRecord(table,record){
+ const old=await read(
+ db.from(table).select("id")
+ .eq("user_id",user.id)
+ .eq("active",true).maybeSingle()
+ );
+
+ const fresh=await read(
+ db.from(table).insert({
+ ...record,user_id:user.id,active:false
+ }).select("id").single()
+ );
+
+ try{
+ if(old){
+ await read(db.from(table).update({active:false})
+ .eq("id",old.id).eq("user_id",user.id));
+ }
+
+ await read(db.from(table).update({active:true})
+ .eq("id",fresh.id).eq("user_id",user.id));
+
+ }catch(e){
+ if(old){
+ try{
+ await read(db.from(table).update({active:true})
+ .eq("id",old.id).eq("user_id",user.id));
+ }catch{}
+ }
+ throw e;
+ }
+}
+
+async function saveNutrition(data,source){
+ validGoals(data);
+
+ const record={
+ calories:data.calories,
+ proteins:data.proteins,
+ carbs:data.carbs,
+ fats:data.fats,
+ fiber:data.fiber,
+ estimated_bmr:data.estimated_bmr??null,
+ estimated_tdee:data.estimated_tdee??null,
+ strategy:data.strategy??null,
+ explanation:data.explanation??null,
+ source
+ };
+
+ await activateRecord("nutrition_goals",record);
+ await loadGoals();
+ await loadDaily();
+ status("Objectifs nutritionnels enregistrés.");
+}
+
+$("editGoals").onclick=()=>showPage("nutrition");
+
+$("saveGoals").onclick=()=>task($("saveGoals"),async()=>{
+ const data={};
+ nutrients.forEach((k,i)=>data[k]=number(goalFields[i]));
+ await saveNutrition(data,"manual");
+});
+
+async function generateGoals(){
+ const box=$("goalProposal");
+ box.textContent="Calcul personnalisé en cours...";
+
+ try{
+ const result=await adaptive("nutrition");
+ validGoals(result);
+
+ box.replaceChildren();
+ box.appendChild(el("h3","Objectifs proposés"));
+
+ nutrients.forEach((k,i)=>{
+ box.appendChild(el("p",labels[i]+" : "+result[k]+" "+units[i]));
+ });
+
+ box.appendChild(el("p","Métabolisme de base estimé : "+
+ result.estimated_bmr+" kcal"));
+
+ box.appendChild(el("p","Dépense quotidienne estimée : "+
+ result.estimated_tdee+" kcal"));
+
+ box.appendChild(el("p",result.explanation||""));
+ box.appendChild(el("p",result.estimated_duration||""));
+
+ addButton(box,"Accepter ces objectifs",async()=>{
+ await saveNutrition(result,"ai");
+ box.textContent="Objectifs acceptés et enregistrés.";
+ },"");
+
+ addButton(box,"Modifier manuellement",async()=>{
+ nutrients.forEach((k,i)=>$(goalFields[i]).value=result[k]);
+ showPage("nutrition");
+ });
+
+ }catch(e){
+ box.textContent="Erreur : "+e.message;
+ throw e;
+ }
+}
+
+$("generateGoals").onclick=()=>task($("generateGoals"),generateGoals);
+
+// TABLEAU DE BORD JOURNALIER
+
+async function loadDaily(){
+ const day=value("selectedDate");
+ if(!day)return;
+
+ const start=new Date(day+"T00:00:00");
+ const end=new Date(start);
+ end.setDate(end.getDate()+1);
+
+ const data=await read(
+ db.from("meals").select(nutrients.join(","))
+ .eq("user_id",user.id)
+ .gte("created_at",start.toISOString())
+ .lt("created_at",end.toISOString())
+ );
+
+ const box=$("dailyTotals");
+ box.replaceChildren();
+
+ nutrients.forEach((k,i)=>{
+ const known=data.filter(x=>x[k]!=null);
+ const total=known.reduce((sum,x)=>sum+Number(x[k]),0);
+ const target=goals?Number(goals[k]):null;
+
+ const card=el("div",undefined,"metric");
+ card.style.marginBottom="10px";
+
+ card.appendChild(el("small",labels[i]));
+
+ const amount=known.length||!data.length
+ ?Math.round(total*10)/10:"Non renseigné";
+
+ card.appendChild(el("h3",
+ amount+" "+units[i]+(target!==null?" / "+target+" "+units[i]:"")
+ ));
+
+ if(target!==null&&target>0){
+ const bar=el("div",undefined,"bar");
+ const fill=el("div",undefined,"fill");
+ fill.style.width=Math.min(100,total/target*100)+"%";
+ bar.appendChild(fill);
+ card.appendChild(bar);
+
+ if(known.length===data.length){
+ card.appendChild(el("small",
+ total<=target
+ ?"Restant : "+Math.round((target-total)*10)/10+" "+units[i]
+ :"Objectif dépassé de "+Math.round((total-target)*10)/10+" "+units[i]
+ ));
+ }else{
+ card.appendChild(el("small","Total partiel"));
+ }
+ }
+
+ box.appendChild(card);
+ });
+
+ const missing=data.filter(x=>nutrients.some(k=>x[k]==null)).length;
+
+ $("dailyWarning").textContent=
+ data.length+" repas enregistrés. "+
+ (missing?missing+" repas incomplets : les totaux sont partiels.":"")+
+ (!goals?" Aucun objectif actif.":"")+
+ " Les objectifs affichés sont les objectifs actuels.";
+}
+
+// ANALYSE DES REPAS
 
 function resetAnalysis(){
-
-analyzedDescription = null;
-
-$("nutritionResult").hidden = true;
-
-nutrients.forEach(k => $(k).value="");
-
-$("assumptions").textContent="";
-
-$("mealStatus").textContent="";
-
+ analyzedDescription=null;
+ $("nutritionResult").hidden=true;
+ nutrients.forEach(k=>$(k).value="");
+ $("assumptions").textContent="";
+ $("mealStatus").textContent="";
 }
 
 $("meal").addEventListener("input",resetAnalysis);
 
-async function task(button,fn){
-
-button.disabled=true;
-
-try{
-
-await fn();
-
-}catch(e){
-
-status("Erreur : "+e.message);
-
-}finally{
-
-button.disabled=false;
-
+function validateMeal(data){
+ for(const k of nutrients){
+ if(typeof data[k]!=="number"||
+ !Number.isFinite(data[k])||data[k]<0){
+ throw Error("Estimation invalide : "+k);
+ }
+ }
+ return data;
 }
 
-}
+$("analyzeMeal").onclick=()=>task($("analyzeMeal"),async()=>{
+ const description=value("meal");
+ if(!description)throw Error("Décris ton repas.");
 
-async function invoke(name,body){
+ resetAnalysis();
+ $("meal").disabled=true;
+ $("mealStatus").textContent="Analyse en cours...";
 
-const {
-data:{session},
-error:sessionError
-}=await db.auth.getSession();
+ try{
+ const data=validateMeal(
+ await invoke("analyze-meal",{description})
+ );
 
-if(sessionError)throw sessionError;
+ nutrients.forEach(k=>$(k).value=data[k]);
+ analyzedDescription=description;
+ $("nutritionResult").hidden=false;
 
-if(!session)throw Error("Connexion requise");
+ $("assumptions").textContent=Array.isArray(data.assumptions)
+ ?data.assumptions.join("\n")
+ :String(data.assumptions||"");
 
-const {data,error}=await db.functions.invoke(name,{
-
-headers:{
-Authorization:"Bearer "+session.access_token
-},
-
-body
-
+ $("mealStatus").textContent="Vérifie les estimations avant enregistrement.";
+ }finally{
+ $("meal").disabled=false;
+ }
 });
-
-if(error){
-
-let detail;
-
-try{
-detail=await error.context?.json();
-}catch{}
-
-throw Error(
-detail?.error
-? String(detail.error)+(detail.status?" ("+detail.status+")":"")
-: error.message
-);
-
-}
-
-if(!data)throw Error("Réponse vide");
-
-if(data.error)throw Error(data.error);
-
-return data;
-
-}
-
-$("connect").onclick=()=>task($("connect"),async()=>{
-
-const {error}=await db.auth.signInWithPassword({
-
-email:value("email"),
-
-password:$("password").value
-
-});
-
-if(error)throw error;
-
-$("password").value="";
-
-status("Connexion réussie");
-
-await refresh();
-
-});
-
-async function refresh(){
-
-const {data,error}=await db.auth.getUser();
-
-const user=error?null:data.user;
-
-$("login").hidden=!!user;
-
-$("dashboard").hidden=!user;
-
-if(user){
-
-await loadHistory();
-
-}else{
-
-[
-"mealHistory",
-"workoutHistory",
-"progressHistory",
-"coachAnswer"
-].forEach(id=>$(id).replaceChildren());
-
-[
-"meal",
-"exercise",
-"weight",
-"sets",
-"reps",
-"bodyWeight",
-"bodyFat",
-"waist",
-"coachMessage"
-].forEach(id=>$(id).value="");
-
-resetAnalysis();
-
-}
-
-}
-
-async function save(table,record,fields){
-
-const {error}=await db.from(table).insert(record);
-
-if(error)throw error;
-
-fields.forEach(id=>$(id).value="");
-
-status("Enregistrement réussi !");
-
-try{
-
-await loadHistory();
-
-}catch(e){
-
-status("Enregistrement réussi, mais historique indisponible : "+e.message);
-
-}
-
-}
-
-$("analyzeMeal").onclick=async()=>{
-
-const description=value("meal");
-
-if(!description){
-
-$("mealStatus").textContent="Décris ton repas.";
-
-return;
-
-}
-
-resetAnalysis();
-
-$("analyzeMeal").disabled=true;
-$("saveMeal").disabled=true;
-$("meal").disabled=true;
-$("logout").disabled=true;
-
-$("mealStatus").textContent="Analyse nutritionnelle en cours…";
-
-try{
-
-const data=await invoke("analyze-meal",{description});
-
-for(const k of nutrients){
-
-if(
-typeof data[k]!=="number"||
-!Number.isFinite(data[k])||
-data[k]<0
-){
-
-throw Error("Estimation invalide : "+k);
-
-}
-
-}
-
-for(const k of nutrients){
-
-$(k).value=data[k];
-
-}
-
-analyzedDescription=description;
-
-$("nutritionResult").hidden=false;
-
-$("assumptions").textContent=data.assumptions
-? "Hypothèses : "+(
-Array.isArray(data.assumptions)
-? data.assumptions.join("\n")
-: String(data.assumptions)
-)
-: "";
-
-$("mealStatus").textContent="Analyse terminée. Vérifie les valeurs avant de les enregistrer.";
-
-}catch(e){
-
-$("mealStatus").textContent="Erreur : "+e.message;
-
-}finally{
-
-$("analyzeMeal").disabled=false;
-$("saveMeal").disabled=false;
-$("meal").disabled=false;
-$("logout").disabled=false;
-
-}
-
-};
 
 $("saveMeal").onclick=()=>task($("saveMeal"),async()=>{
+ const description=value("meal");
+ if(!description)throw Error("Décris ton repas.");
 
-const description=value("meal");
+ const record={
+ user_id:user.id,
+ meal_type:value("mealType"),
+ description
+ };
 
-if(!description)throw Error("Décris ton repas.");
+ if(analyzedDescription===description){
+ nutrients.forEach(k=>record[k]=number(k));
+ validateMeal(record);
+ }else if(!confirm("Enregistrer sans analyse nutritionnelle ?")){
+ return;
+ }
 
-const record={
+ await read(db.from("meals").insert(record));
 
-meal_type:value("mealType"),
-
-description
-
-};
-
-if(analyzedDescription===description){
-
-for(const k of nutrients){
-
-const n=number(k);
-
-if(
-n===null||
-!Number.isFinite(n)||
-n<0
-){
-
-throw Error("Vérifie la valeur : "+k);
-
-}
-
-record[k]=n;
-
-}
-
-}else if(!confirm("Enregistrer ce repas sans analyse nutritionnelle ?")){
-
-return;
-
-}
-
-$("meal").disabled=true;
-$("analyzeMeal").disabled=true;
-$("logout").disabled=true;
-
-try{
-
-await save("meals",record,["meal"]);
-
-resetAnalysis();
-
-$("mealStatus").textContent="Repas enregistré !";
-
-}finally{
-
-$("meal").disabled=false;
-$("analyzeMeal").disabled=false;
-$("logout").disabled=false;
-
-}
-
+ $("meal").value="";
+ resetAnalysis();
+ $("mealStatus").textContent="Repas enregistré !";
+ await loadMeals();
+ await loadDaily();
 });
 
-$("saveWorkout").onclick=()=>task($("saveWorkout"),async()=>{
+async function loadMeals(){
+ const data=await read(
+ db.from("meals").select("*")
+ .eq("user_id",user.id)
+ .order("created_at",{ascending:false}).limit(100)
+ );
 
-const w=number("weight");
+ const box=$("mealHistory");
+ box.replaceChildren();
 
-const s=number("sets");
+ if(!data.length)box.textContent="Aucun repas.";
 
-const r=number("reps");
+ for(const x of data){
+ const row=el("div",undefined,"entry");
 
-if(
-!value("exercise")||
-w===null||
-!Number.isFinite(w)||
-w<0||
-!Number.isInteger(s)||
-s<1||
-!Number.isInteger(r)||
-r<1
-){
+ row.appendChild(el("small",
+ new Date(x.created_at).toLocaleString("fr-FR")));
 
-throw Error("Vérifie les champs de ton exercice.");
+ row.appendChild(el("h3",x.meal_type));
+ row.appendChild(el("p",x.description));
 
+ row.appendChild(el("p",nutrients.map((k,i)=>
+ x[k]==null?labels[i]+" : ?":x[k]+" "+units[i]+" "+labels[i]
+ ).join(" · ")));
+
+ if(nutrients.some(k=>x[k]==null)){
+ addButton(row,"✨ Analyser cet ancien repas",async()=>{
+ const result=validateMeal(await invoke("analyze-meal",{
+ description:x.description
+ }));
+
+ const update={};
+ nutrients.forEach(k=>update[k]=result[k]);
+
+ if(!confirm(nutrients.map((k,i)=>
+ labels[i]+" : "+result[k]+" "+units[i]
+ ).join("\n")+"\n\nEnregistrer ces estimations ?"))return;
+
+ await read(db.from("meals").update(update)
+ .eq("id",x.id).eq("user_id",user.id));
+
+ await loadMeals();
+ await loadDaily();
+ });
+ }
+
+ addButton(row,"Supprimer ce repas",async()=>{
+ if(!confirm("Supprimer définitivement ce repas ?"))return;
+
+ await read(db.from("meals").delete()
+ .eq("id",x.id).eq("user_id",user.id));
+
+ await loadMeals();
+ await loadDaily();
+ },"danger");
+
+ box.appendChild(row);
+ }
 }
 
-await save("workouts",{
+// PROGRAMME SPORTIF
 
-exercise:value("exercise"),
+function validateProgram(data){
+ if(!data||typeof data.name!=="string"||
+ !Array.isArray(data.days)||!data.days.length){
+ throw Error("Programme IA invalide.");
+ }
 
-weight:w,
+ for(const day of data.days){
+ if(!Array.isArray(day.exercises)||!day.exercises.length){
+ throw Error("Séance invalide.");
+ }
 
-sets:s,
+ for(const ex of day.exercises){
+ if(typeof ex.name!=="string"||
+ !Number.isInteger(ex.sets)||ex.sets<1||ex.sets>15||
+ !Number.isInteger(ex.reps_min)||ex.reps_min<1||
+ !Number.isInteger(ex.reps_max)||ex.reps_max<ex.reps_min||
+ ex.reps_max>100||
+ (ex.weight_kg!=null&&
+ (typeof ex.weight_kg!=="number"||
+ !Number.isFinite(ex.weight_kg)||ex.weight_kg<0))){
+ throw Error("Exercice IA invalide.");
+ }
+ }
+ }
 
-reps:r
+ return data;
+}
 
-},["exercise","weight","sets","reps"]);
+function renderProgram(box,data,active=false){
+ box.replaceChildren();
+ box.appendChild(el("h3",data.name));
+ box.appendChild(el("p",data.explanation||""));
 
+ data.days.forEach((day,di)=>{
+ const details=el("details");
+ details.open=di===0;
+ details.appendChild(el("summary",day.name));
+
+ day.exercises.forEach((ex,ei)=>{
+ const card=el("div",undefined,"exercise");
+
+ card.appendChild(el("h3",ex.name));
+ card.appendChild(el("p",ex.muscle_group||""));
+
+ card.appendChild(el("p",
+ ex.sets+" séries × "+ex.reps_min+"–"+ex.reps_max+" répétitions"
+ ));
+
+ card.appendChild(el("p",
+ "Charge : "+(ex.weight_kg==null
+ ?"À déterminer":ex.weight_kg+" kg "+(ex.weight_type||""))
+ ));
+
+ card.appendChild(el("p",
+ "RIR : "+(ex.rir??"Non précisé")+
+ " · Repos : "+(ex.rest_seconds??"?")+" s"
+ ));
+
+ card.appendChild(el("p",ex.instructions||""));
+
+ if(active){
+ addButton(card,"Enregistrer mes performances",async()=>{
+ $("exercise").value=ex.name;
+
+ const allowed=["total","per_dumbbell","machine","bodyweight"];
+
+ $("weightType").value=allowed.includes(ex.weight_type)
+ ?ex.weight_type:"total";
+
+ $("setRows").replaceChildren();
+
+ for(let i=0;i<ex.sets;i++)addSetRow(ex.weight_kg??"");
+
+ $("exercise").scrollIntoView({behavior:"smooth"});
+ });
+
+ addButton(card,"Remplacer cet exercice",async()=>{
+ replacementTarget={di,ei,programId:program.id};
+ $("replaceExercise").value=ex.name;
+ $("alternatives").replaceChildren();
+ $("replaceExercise").scrollIntoView({behavior:"smooth"});
+ });
+ }
+
+ details.appendChild(card);
+ });
+
+ box.appendChild(details);
+ });
+}
+
+async function loadProgram(){
+ program=await read(
+ db.from("training_programs").select("*")
+ .eq("user_id",user.id)
+ .eq("active",true).maybeSingle()
+ );
+
+ if(!program){
+ $("activeProgram").textContent="Aucun programme actif.";
+ return;
+ }
+
+ renderProgram($("activeProgram"),program.program,true);
+}
+
+async function saveProgram(data){
+ validateProgram(data);
+
+ await activateRecord("training_programs",{
+ name:data.name,
+ objective:data.objective||null,
+ explanation:data.explanation||null,
+ program:data
+ });
+
+ await loadProgram();
+ status("Programme enregistré.");
+}
+
+$("generateProgram").onclick=()=>task($("generateProgram"),async()=>{
+ const box=$("programProposal");
+ box.textContent="Création du programme en cours...";
+
+ try{
+ const result=validateProgram(await adaptive("program",{
+ request:value("programRequest")
+ }));
+
+ renderProgram(box,result);
+
+ addButton(box,"Accepter ce programme",async()=>{
+ await saveProgram(result);
+ box.textContent="Programme accepté.";
+ },"");
+
+ }catch(e){
+ box.textContent=e.message;
+ throw e;
+ }
 });
+
+// SERIES DE MUSCULATION
+
+function addSetRow(weight=""){
+ const row=el("div",undefined,"exercise set-row");
+ row.appendChild(el("small","Série "+($("setRows").children.length+1)));
+
+ const fields=[
+ ["Charge (kg)","weight","0.25",weight],
+ ["Répétitions","reps","1",""],
+ ["RIR (répétitions en réserve)","rir","1",""]
+ ];
+
+ for(const [label,name,step,val] of fields){
+ const l=el("label",label);
+ const input=document.createElement("input");
+
+ input.type="number";
+ input.min="0";
+ input.step=step;
+ input.value=val;
+ input.dataset.field=name;
+
+ if(name==="rir")input.max="10";
+
+ l.appendChild(input);
+ row.appendChild(l);
+ }
+
+ $("setRows").appendChild(row);
+}
+
+addSetRow();
+
+$("addSet").onclick=()=>addSetRow();
+
+function getSets(){
+ return [...document.querySelectorAll(".set-row")].map((row,i)=>{
+ const n=key=>{
+ const input=row.querySelector('[data-field="'+key+'"]');
+ return input.value===""?null:Number(input.value);
+ };
+
+ const weight=n("weight");
+ const reps=n("reps");
+ const rir=n("rir");
+
+ if(weight===null||!Number.isFinite(weight)||weight<0||
+ !Number.isInteger(reps)||reps<1||
+ (rir!==null&&(!Number.isInteger(rir)||rir<0||rir>10))){
+ throw Error("Vérifie la série "+(i+1));
+ }
+
+ return {
+ set_number:i+1,
+ weight_kg:weight,
+ reps,
+ rir
+ };
+ });
+}
+
+$("saveSets").onclick=()=>task($("saveSets"),async()=>{
+ if(!value("exercise"))throw Error("Indique l'exercice.");
+
+ const sessionId=crypto.randomUUID();
+
+ const records=getSets().map(x=>({
+ ...x,
+ user_id:user.id,
+ session_id:sessionId,
+ exercise:value("exercise"),
+ weight_type:value("weightType"),
+ difficulty:value("difficulty"),
+ pain:$("pain").checked,
+ notes:value("trainingNotes")
+ }));
+
+ await read(db.from("training_sets").insert(records));
+
+ status("Séries enregistrées.");
+ $("setRows").replaceChildren();
+ addSetRow();
+ await loadSets();
+});
+
+$("adaptExercise").onclick=()=>task($("adaptExercise"),async()=>{
+ if(!value("exercise"))throw Error("Indique l'exercice.");
+
+ const box=$("progressionResult");
+ box.textContent="Analyse des performances...";
+
+ if($("pain").checked){
+ box.textContent="Interromps l'exercice douloureux et évalue la douleur avant de reprendre.";
+ return;
+ }
+
+ try{
+ const result=await adaptive("progression",{
+ exercise:value("exercise"),
+ difficulty:value("difficulty"),
+ feedback:value("trainingNotes"),
+ weight_type:value("weightType")
+ });
+
+ box.replaceChildren();
+
+ box.appendChild(el("h3",result.exercise||value("exercise")));
+ box.appendChild(el("p",result.explanation||""));
+ box.appendChild(el("p",result.recovery_advice||""));
+
+ if(result.data_sufficient===true&&
+ typeof result.recommended_weight==="number"&&
+ Number.isFinite(result.recommended_weight)&&
+ result.recommended_weight>=0&&
+ !["stop","replace"].includes(result.decision)){
+
+ box.appendChild(el("p",
+ "Charge proposée : "+result.recommended_weight+" kg"));
+
+ addButton(box,"Utiliser cette charge pour mes prochaines séries",async()=>{
+ document.querySelectorAll('.set-row [data-field="weight"]')
+ .forEach(input=>input.value=result.recommended_weight);
+
+ status("Charge proposée reportée dans le formulaire.");
+ });
+ }else{
+ box.appendChild(el("p","Pas de nouvelle charge chiffrée applicable."));
+ }
+
+ }catch(e){
+ box.textContent=e.message;
+ throw e;
+ }
+});
+
+async function loadSets(){
+ const data=await read(
+ db.from("training_sets").select("*")
+ .eq("user_id",user.id)
+ .order("created_at",{ascending:false}).limit(100)
+ );
+
+ const box=$("setsHistory");
+ box.replaceChildren();
+
+ if(!data.length)box.textContent="Aucune série enregistrée.";
+
+ for(const x of data){
+ box.appendChild(el("div",
+ new Date(x.created_at).toLocaleString("fr-FR")+
+ "\n"+x.exercise+
+ "\nSérie "+x.set_number+" : "+x.weight_kg+
+ " kg × "+x.reps+" répétitions"+
+ (x.rir!=null?" · RIR "+x.rir:""),
+ "entry"));
+ }
+}
+
+// SUBSTITUTIONS
+
+$("replaceExercise").addEventListener("input",()=>{
+ replacementTarget=null;
+});
+
+$("findAlternatives").onclick=()=>task($("findAlternatives"),async()=>{
+ const original=value("replaceExercise");
+ if(!original)throw Error("Indique l'exercice à remplacer.");
+
+ const reason=value("replaceReason");
+ const box=$("alternatives");
+
+ if(reason==="pain"){
+ box.textContent="Évalue la douleur avant de choisir un nouvel exercice.";
+ return;
+ }
+
+ box.textContent="Recherche d'alternatives...";
+
+ try{
+ const result=await adaptive("substitute",{
+ exercise:original,
+ reason
+ });
+
+ box.replaceChildren();
+
+ if(!Array.isArray(result.alternatives)){
+ throw Error("Alternatives invalides.");
+ }
+
+ for(const alt of result.alternatives){
+ if(typeof alt.name!=="string")continue;
+
+ const card=el("div",undefined,"exercise");
+
+ card.appendChild(el("h3",alt.name));
+ card.appendChild(el("p",alt.reason||""));
+ card.appendChild(el("p",alt.equipment||""));
+ card.appendChild(el("p",alt.instructions||""));
+
+ addButton(card,"Choisir cet exercice",async()=>{
+ if(["disliked","unavailable"].includes(reason)){
+ await read(db.from("exercise_preferences").upsert({
+ user_id:user.id,
+ exercise:original,
+ preference:reason,
+ preferred_alternative:alt.name
+ },{onConflict:"user_id,exercise"}));
+
+ await loadPreferences();
+ }
+
+ if(reason!=="temporary"&&replacementTarget&&
+ program&&replacementTarget.programId===program.id){
+
+ const {di,ei}=replacementTarget;
+ const updated=structuredClone(program.program);
+ const old=updated.days[di].exercises[ei];
+
+ if(old.name===original&&confirm("Remplacer cet exercice dans ton programme permanent ?")){
+ updated.days[di].exercises[ei]={
+ ...old,
+ name:alt.name,
+ muscle_group:alt.muscle_group||old.muscle_group,
+ sets:alt.sets??old.sets,
+ reps_min:alt.reps_min??old.reps_min,
+ reps_max:alt.reps_max??old.reps_max,
+ weight_kg:null,
+ weight_type:alt.weight_type||"",
+ instructions:alt.instructions||"",
+ alternatives:[]
+ };
+
+ await saveProgram(updated);
+ }
+ }
+
+ $("exercise").value=alt.name;
+ $("setRows").replaceChildren();
+ addSetRow();
+ replacementTarget=null;
+ $("exercise").scrollIntoView({behavior:"smooth"});
+ status("Exercice sélectionné. Charge à recalibrer.");
+ },"");
+
+ box.appendChild(card);
+ }
+
+ }catch(e){
+ box.textContent=e.message;
+ throw e;
+ }
+});
+
+async function loadPreferences(){
+ const data=await read(
+ db.from("exercise_preferences").select("*")
+ .eq("user_id",user.id)
+ );
+
+ const box=$("preferencesHistory");
+ box.replaceChildren();
+
+ if(!data.length)box.textContent="Aucune préférence enregistrée.";
+
+ for(const x of data){
+ const row=el("div",undefined,"entry");
+
+ row.appendChild(el("p",x.exercise+" : "+x.preference));
+ row.appendChild(el("p",x.preferred_alternative||""));
+
+ addButton(row,"Oublier cette préférence",async()=>{
+ await read(db.from("exercise_preferences").delete()
+ .eq("id",x.id).eq("user_id",user.id));
+ await loadPreferences();
+ });
+
+ box.appendChild(row);
+ }
+}
+
+// BILAN ADAPTATIF
+
+$("weeklyReview").onclick=()=>task($("weeklyReview"),async()=>{
+ if(profile?.adaptive_mode===false){
+ throw Error("Active le mode adaptatif dans ton profil.");
+ }
+
+ const box=$("weeklyResult");
+ box.textContent="Analyse globale en cours...";
+
+ try{
+ const result=await adaptive("weekly_review",{
+ feedback:value("weeklyFeedback")
+ });
+
+ box.replaceChildren();
+
+ const sections=[
+ ["Résumé","summary"],
+ ["Qualité des données","data_quality"],
+ ["Nutrition","nutrition_analysis"],
+ ["Musculation","training_analysis"],
+ ["Progression physique","physical_analysis"],
+ ["Récupération","recovery_analysis"]
+ ];
+
+ for(const [title,key] of sections){
+ box.appendChild(el("h3",title));
+ box.appendChild(el("p",result[key]||"Non renseigné"));
+ }
+
+ const adjustment=result.nutrition_adjustment;
+
+ if(result.data_sufficient===true&&adjustment?.recommended===true){
+ validGoals(adjustment);
+
+ box.appendChild(el("h3","Nouveaux objectifs proposés"));
+
+ nutrients.forEach((k,i)=>{
+ box.appendChild(el("p",
+ labels[i]+" : "+(goals?.[k]??"?")+" → "+
+ adjustment[k]+" "+units[i]));
+ });
+
+ box.appendChild(el("p",adjustment.reason||""));
+
+ const proposal=await read(
+ db.from("coach_adjustments").insert({
+ user_id:user.id,
+ category:"nutrition",
+ title:"Bilan adaptatif nutritionnel",
+ explanation:adjustment.reason||"",
+ previous_values:goals,
+ proposed_values:adjustment,
+ status:"pending"
+ }).select("id").single()
+ );
+
+ addButton(box,"Accepter les nouveaux objectifs",async()=>{
+ await saveNutrition(adjustment,"ai");
+
+ await read(db.from("coach_adjustments").update({
+ status:"accepted",
+ decided_at:new Date().toISOString()
+ }).eq("id",proposal.id).eq("user_id",user.id));
+
+ box.replaceChildren(el("p","Ajustement accepté."));
+ },"");
+
+ addButton(box,"Conserver mes objectifs actuels",async()=>{
+ await read(db.from("coach_adjustments").update({
+ status:"rejected",
+ decided_at:new Date().toISOString()
+ }).eq("id",proposal.id).eq("user_id",user.id));
+
+ box.replaceChildren(el("p","Objectifs conservés."));
+ });
+
+ }
+
+ if(Array.isArray(result.training_adjustments)){
+ box.appendChild(el("h3","Adaptations sportives proposées"));
+
+ for(const item of result.training_adjustments){
+ box.appendChild(el("p",
+ typeof item==="string"?item:JSON.stringify(item,null,2)
+ ));
+ }
+ }
+
+ if(Array.isArray(result.recommendations)){
+ for(const item of result.recommendations){
+ box.appendChild(el("p",
+ typeof item==="string"?item:JSON.stringify(item)
+ ));
+ }
+ }
+
+ if(result.data_sufficient!==true){
+ box.appendChild(el("p","Données insuffisantes pour appliquer un ajustement chiffré."));
+ }
+
+ }catch(e){
+ box.textContent=e.message;
+ throw e;
+ }
+});
+
+// PROGRESSION PHYSIQUE
 
 $("saveProgress").onclick=()=>task($("saveProgress"),async()=>{
+ const weight=number("bodyWeight");
+ const fat=number("bodyFat");
+ const waist=number("waist");
 
-const w=number("bodyWeight");
+ if(weight===null||!Number.isFinite(weight)||weight<=0||
+ (fat!==null&&(!Number.isFinite(fat)||fat<0||fat>100))||
+ (waist!==null&&(!Number.isFinite(waist)||waist<=0))){
+ throw Error("Vérifie tes mesures.");
+ }
 
-const f=number("bodyFat");
+ await read(db.from("progress").insert({
+ user_id:user.id,
+ weight,
+ body_fat:fat,
+ waist
+ }));
 
-const t=number("waist");
+ ["bodyWeight","bodyFat","waist"].forEach(id=>$(id).value="");
 
-if(
-w===null||
-!Number.isFinite(w)||
-w<=0||
-(f!==null&&(!Number.isFinite(f)||f<0||f>100))||
-(t!==null&&(!Number.isFinite(t)||t<=0))
-){
-
-throw Error("Vérifie tes mesures.");
-
-}
-
-await save("progress",{
-
-weight:w,
-
-body_fat:f,
-
-waist:t
-
-},["bodyWeight","bodyFat","waist"]);
-
+ await loadProgress();
+ status("Mesures enregistrées.");
 });
 
-async function history(table,id,format){
+async function loadProgress(){
+ const data=await read(
+ db.from("progress").select("*")
+ .eq("user_id",user.id)
+ .order("created_at",{ascending:false}).limit(100)
+ );
 
-const {data,error}=await db.from(table)
+ const box=$("progressHistory");
+ const summary=$("physicalSummary");
+ const graph=$("weightGraph");
 
-.select("*")
+ box.replaceChildren();
+ summary.replaceChildren();
+ graph.replaceChildren();
 
-.order("created_at",{ascending:false})
+ if(!data.length){
+ summary.textContent="Aucune mesure enregistrée.";
+ return;
+ }
 
-.limit(100);
+ const latest=data[0];
 
-if(error)throw error;
+ summary.appendChild(el("h3","Dernier poids : "+latest.weight+" kg"));
 
-$(id).replaceChildren();
+ if(profile?.starting_weight!=null){
+ const change=Number(latest.weight)-Number(profile.starting_weight);
 
-if(!data.length){
+ summary.appendChild(el("p",
+ "Variation depuis le poids initial : "+
+ (change>=0?"+":"")+change.toFixed(1)+" kg"));
+ }
 
-$(id).textContent="Aucun enregistrement.";
+ if(latest.body_fat!=null){
+ summary.appendChild(el("p","Masse grasse estimée : "+latest.body_fat+" %"));
+ }
 
+ if(latest.waist!=null){
+ summary.appendChild(el("p","Tour de taille : "+latest.waist+" cm"));
+ }
+
+ drawWeight(data.slice().reverse(),graph);
+
+ for(const x of data){
+ box.appendChild(el("div",
+ new Date(x.created_at).toLocaleString("fr-FR")+
+ "\n"+x.weight+" kg"+
+ (x.body_fat!=null?" · "+x.body_fat+" % MG":"")+
+ (x.waist!=null?" · "+x.waist+" cm":""),
+ "entry"));
+ }
 }
 
-for(const item of data){
+function drawWeight(data,box){
+ if(data.length<2)return;
 
-const div=document.createElement("div");
+ const canvas=document.createElement("canvas");
+ canvas.width=600;
+ canvas.height=250;
+ canvas.style.width="100%";
+ box.appendChild(canvas);
 
-div.className="entry";
+ const ctx=canvas.getContext("2d");
+ const values=data.map(x=>Number(x.weight));
+ const min=Math.min(...values)-0.5;
+ const max=Math.max(...values)+0.5;
+ const times=data.map(x=>new Date(x.created_at).getTime());
+ const first=times[0];
+ const last=times[times.length-1];
 
-div.textContent=
-new Date(item.created_at).toLocaleString("fr-FR")
-+"\n"
-+format(item);
+ ctx.fillStyle="#303630";
+ ctx.fillRect(0,0,600,250);
+ ctx.font="16px Arial";
+ ctx.fillStyle="#b4bdb4";
+ ctx.fillText(max.toFixed(1)+" kg",8,22);
+ ctx.fillText(min.toFixed(1)+" kg",8,220);
 
-$(id).appendChild(div);
+ ctx.strokeStyle="#c1ed85";
+ ctx.lineWidth=3;
+ ctx.beginPath();
 
+ values.forEach((v,i)=>{
+ const x=65+510*(times[i]-first)/Math.max(1,last-first);
+ const y=25+190*(max-v)/(max-min);
+ if(i===0)ctx.moveTo(x,y);
+ else ctx.lineTo(x,y);
+ });
+
+ ctx.stroke();
+
+ ctx.fillText(
+ new Date(first).toLocaleDateString("fr-FR"),
+ 65,242
+ );
+
+ ctx.fillText(
+ new Date(last).toLocaleDateString("fr-FR"),
+ 480,242
+ );
 }
 
+// ANCIEN HISTORIQUE SPORTIF
+
+async function loadWorkouts(){
+ const data=await read(
+ db.from("workouts").select("*")
+ .eq("user_id",user.id)
+ .order("created_at",{ascending:false}).limit(100)
+ );
+
+ const box=$("workoutHistory");
+ box.replaceChildren();
+
+ if(!data.length)box.textContent="Aucun ancien exercice.";
+
+ for(const x of data){
+ box.appendChild(el("div",
+ new Date(x.created_at).toLocaleString("fr-FR")+
+ "\n"+x.exercise+"\n"+x.weight+" kg · "+
+ x.sets+" séries × "+x.reps+" répétitions",
+ "entry"));
+ }
 }
 
-function mealFormat(x){
+// COACH IA AVEC MEMOIRE
 
-const labels=[
+$("askCoach").onclick=()=>task($("askCoach"),async()=>{
+ const message=value("coachMessage");
+ if(!message)return;
 
-"kcal",
+ $("coachAnswer").textContent="Analyse en cours...";
 
-"g protéines",
-
-"g glucides",
-
-"g lipides",
-
-"g fibres"
-
-];
-
-const details=nutrients.map(
-
-(k,i)=>x[k]==null?null:x[k]+" "+labels[i]
-
-).filter(x=>x!==null);
-
-return x.meal_type
-
-+"\n"
-
-+x.description
-
-+"\n"
-
-+(details.length
-
-? "Valeurs nutritionnelles : "+details.join(" · ")
-
-: "Non analysé");
-
-}
-
-async function loadHistory(){
-
-await Promise.all([
-
-history(
-"meals",
-"mealHistory",
-mealFormat
-),
-
-history(
-"workouts",
-"workoutHistory",
-x=>x.exercise+"\n"+x.weight+" kg · "+x.sets+" séries × "+x.reps+" répétitions"
-),
-
-history(
-"progress",
-"progressHistory",
-x=>x.weight+" kg"
-+(x.body_fat!=null?" · "+x.body_fat+" % MG":"")
-+(x.waist!=null?" · "+x.waist+" cm":"")
-)
-
-]);
-
-}
-
-$("logout").onclick=()=>task($("logout"),async()=>{
-
-const {error}=await db.auth.signOut();
-
-if(error)throw error;
-
-status("Déconnecté");
-
-await refresh();
-
+ try{
+ const data=await invoke("coach-ai",{message});
+ $("coachAnswer").textContent=data.answer||"Réponse vide.";
+ }catch(e){
+ $("coachAnswer").textContent="Erreur : "+e.message;
+ throw e;
+ }
 });
 
-$("askCoach").onclick=async()=>{
+// CHARGEMENT GENERAL
 
-const message=value("coachMessage");
+async function loadAll(){
+ await loadProfile();
+ await loadGoals();
 
-if(!message)return;
-
-$("askCoach").disabled=true;
-
-$("coachAnswer").textContent="Analyse en cours...";
-
-try{
-
-const data=await invoke("coach-ai",{message});
-
-$("coachAnswer").textContent=data.answer||"Réponse vide";
-
-}catch(e){
-
-$("coachAnswer").textContent="Erreur : "+e.message;
-
-}finally{
-
-$("askCoach").disabled=false;
-
+ await Promise.all([
+ loadDaily(),
+ loadMeals(),
+ loadProgram(),
+ loadSets(),
+ loadProgress(),
+ loadPreferences(),
+ loadWorkouts()
+ ]);
 }
 
-};
-
-refresh().catch(e=>status(e.message));
+refresh().catch(e=>status("Erreur : "+e.message));
 
 </script>
-
 </body>
 </html>
