@@ -6851,6 +6851,176 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.5 - PARTIE 2
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 1
+// SELECTION ET MEMORISATION DE LA JOURNEE
+// ==========================================
+
+refreshSessionDaysV55 = function() {
+
+  const previous = sessionDayV55.value;
+
+  sessionDayV55.replaceChildren();
+
+  const placeholder = el(
+    "option",
+    "Choisir ma journée d'entraînement"
+  );
+
+  placeholder.value = "";
+  sessionDayV55.appendChild(placeholder);
+
+  const days = program?.program?.days ?? [];
+
+  days.forEach((day, index) => {
+
+    const option = el(
+      "option",
+      day.name
+    );
+
+    option.value = "day-" + index;
+
+    sessionDayV55.appendChild(option);
+
+  });
+
+  const custom = el(
+    "option",
+    "Séance personnalisée"
+  );
+
+  custom.value = "custom";
+
+  sessionDayV55.appendChild(custom);
+
+  if (
+    [...sessionDayV55.options].some(
+      option => option.value === previous
+    )
+  ) {
+    sessionDayV55.value = previous;
+  }
+
+  const active = Boolean(activeSessionV55);
+
+  sessionDayV55.disabled = active;
+
+  sessionDayV55.style.display =
+    active ? "none" : "";
+
+  sessionNameV55.style.display =
+    active || sessionDayV55.value === "custom"
+      ? ""
+      : "none";
+
+};
+
+sessionDayV55.onchange = () => {
+
+  const custom = sessionDayV55.value === "custom";
+
+  sessionNameV55.style.display =
+    custom ? "" : "none";
+
+  sessionNameV55.value = "";
+
+};
+
+// DEMARRAGE DE LA SEANCE GUIDEE
+
+startSessionV55.onclick = () =>
+  task(startSessionV55, async () => {
+
+    if (!user) {
+      throw Error("Connexion requise.");
+    }
+
+    const selected = sessionDayV55.value;
+
+    if (!selected) {
+      throw Error("Choisis ta journée.");
+    }
+
+    let name;
+    let dayIndex = null;
+    let programId = null;
+    let exercises = [];
+
+    if (selected === "custom") {
+
+      name = sessionNameV55.value.trim();
+
+    } else {
+
+      dayIndex = Number(
+        selected.replace("day-", "")
+      );
+
+      const day =
+        program?.program?.days?.[dayIndex];
+
+      if (!day || !day.exercises?.length) {
+        throw Error("Journée indisponible.");
+      }
+
+      name = day.name;
+
+      programId = program.id;
+
+      exercises = structuredClone(
+        day.exercises
+      );
+
+    }
+
+    if (!name) {
+      throw Error("Indique le nom de ta séance.");
+    }
+
+    await refreshSessionV55();
+
+    if (activeSessionV55) return;
+
+    await read(
+      db.from("training_sessions").insert({
+
+        user_id: user.id,
+
+        name,
+
+        status: "in_progress",
+
+        analysis_status: "pending",
+
+        program_id: programId,
+
+        program_day_index: dayIndex,
+
+        planned_exercises: exercises,
+
+        exercise_states: {},
+
+        current_exercise_index: 0
+
+      })
+    );
+
+    await refreshSessionV55();
+
+    status("Séance commencée.");
+
+  });
+
+// INITIALISATION
+
+refreshSessionDaysV55();
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 1
+
 </script>
 </body>
 </html>
