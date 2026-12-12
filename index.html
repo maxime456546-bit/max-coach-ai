@@ -4679,6 +4679,78 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5";
 
 // FIN DE LA V5
+ // ==================================================
+// V5.1 - SYNCHRONISATION AUTOMATIQUE FITBIT
+// ==================================================
+
+let autoFitbitRunningV51 = false;
+
+async function autoFitbitSyncV51() {
+
+  if (!user || autoFitbitRunningV51) return;
+
+  if (document.visibilityState !== "visible") return;
+
+  autoFitbitRunningV51 = true;
+
+  try {
+
+    const status = await invoke(
+      "fitbit-sync",
+      { action: "status" }
+    );
+
+    if (!status.connected) return;
+
+    if (status.last_sync_at) {
+
+      const lastSync = new Date(status.last_sync_at);
+      const today = new Date();
+
+      if (
+        lastSync.toDateString() === today.toDateString()
+      ) {
+        return;
+      }
+    }
+
+    if (fitbitSyncV5.disabled) return;
+
+    fitbitSyncV5.click();
+
+  } catch (error) {
+
+    console.warn(
+      "Synchronisation automatique indisponible"
+    );
+
+  } finally {
+
+    autoFitbitRunningV51 = false;
+
+  }
+}
+
+const originalLoadAllV51 = loadAll;
+
+loadAll = async function() {
+
+  await originalLoadAllV51();
+
+  await autoFitbitSyncV51();
+
+};
+
+setTimeout(() => {
+
+  autoFitbitSyncV51();
+
+}, 3000);
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.1";
+
+// FIN DE LA V5.1
 </script>
 </body>
 </html>
