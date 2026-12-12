@@ -8491,6 +8491,178 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.6 - PARTIE 5
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 6
+// SAUVEGARDE ATOMIQUE SECURISEE
+// ==========================================
+
+const previousSaveSetsV566 = $("saveSets").onclick;
+
+$("saveSets").onclick = function() {
+
+  if (!activeSessionV55?.planned_exercises?.length) {
+
+    return previousSaveSetsV566();
+
+  }
+
+  return task($("saveSets"), async () => {
+
+    const session = activeSessionV55;
+
+    const index = session.current_exercise_index;
+
+    const ex = session.planned_exercises[index];
+
+    if (!ex) {
+
+      throw Error("Aucun exercice actif.");
+
+    }
+
+    if (session.exercise_states?.[index] === "completed") {
+
+      throw Error("Cet exercice est déjà terminé.");
+
+    }
+
+    if (
+
+      value("exercise") !== ex.name ||
+
+      value("weightType") !== resolveWeightTypeV31(ex)
+
+    ) {
+
+      throw Error(
+
+        "L'exercice sélectionné ne correspond pas " +
+
+        "à l'exercice guidé."
+
+      );
+
+    }
+
+    const records = getSets().map(row => ({
+
+      ...row,
+
+      exercise: ex.name,
+
+      weight_type: value("weightType"),
+
+      difficulty: value("difficulty"),
+
+      pain: $("pain").checked,
+
+      notes: value("trainingNotes")
+
+    }));
+
+    // TRANSACTION UNIQUE DANS SUPABASE
+
+    const { data: next, error } = await db.rpc(
+
+      "save_guided_exercise",
+
+      {
+
+        p_session_id: session.id,
+
+        p_exercise_index: index,
+
+        p_records: records
+
+      }
+
+    );
+
+    if (error) {
+
+      throw Error(error.message);
+
+    }
+
+    // EFFACER LE FORMULAIRE UNIQUEMENT
+    // APRES CONFIRMATION DE LA SAUVEGARDE
+
+    $("setRows").replaceChildren();
+
+    addSetRow();
+
+    openedExerciseV56 = "";
+
+    try {
+
+      await refreshSessionV55();
+
+      await loadSets();
+
+    } catch (refreshError) {
+
+      console.error(refreshError);
+
+      status(
+
+        "Performances enregistrées. " +
+
+        "Actualise l'application pour reprendre."
+
+      );
+
+      return;
+
+    }
+
+    if (next >= 0) {
+
+      status(
+
+        "Performances enregistrées. " +
+
+        "Passage à l'exercice suivant."
+
+      );
+
+      $("exercise").scrollIntoView({
+
+        behavior: "smooth",
+
+        block: "start"
+
+      });
+
+    } else {
+
+      status(
+
+        "Tous les exercices sont terminés. " +
+
+        "Tu peux terminer ta séance."
+
+      );
+
+      sessionBoxV55.scrollIntoView({
+
+        behavior: "smooth",
+
+        block: "start"
+
+      });
+
+    }
+
+  });
+
+};
+
+document.querySelector("header h1").textContent =
+
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 6
+
 </script>
 </body>
 </html>
