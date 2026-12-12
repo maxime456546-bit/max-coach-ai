@@ -4469,6 +4469,216 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V4.2";
 
 // FIN DE LA V4.2
+ // ==========================================
+// MAX COACH AI V5 - FITBIT ARIA 2
+// ==========================================
+
+const fitbitBoxV5 = el("section");
+
+fitbitBoxV5.appendChild(
+  el("h2", "⚖️ Ma balance Fitbit Aria 2")
+);
+
+const fitbitStatusV5 = el(
+  "p", "Vérification de la connexion..."
+);
+
+const fitbitLastSyncV5 = el(
+  "p", "Dernière synchronisation : aucune"
+);
+
+const fitbitResultV5 = el("p", "");
+
+fitbitBoxV5.appendChild(fitbitStatusV5);
+
+const fitbitConnectV5 = el(
+  "button", "Connecter ma balance Fitbit"
+);
+
+const fitbitSyncV5 = el(
+  "button", "🔄 Synchroniser mes pesées", "secondary"
+);
+
+fitbitSyncV5.disabled = true;
+
+fitbitBoxV5.appendChild(fitbitConnectV5);
+fitbitBoxV5.appendChild(fitbitSyncV5);
+fitbitBoxV5.appendChild(fitbitLastSyncV5);
+fitbitBoxV5.appendChild(fitbitResultV5);
+
+fitbitBoxV5.appendChild(
+  el(
+    "p",
+    "Importation du poids et de la masse grasse dans ton historique physique."
+  )
+);
+
+$("page-physical").prepend(fitbitBoxV5);
+
+function displayFitbitStatusV5(data) {
+
+  const connected = data.connected === true;
+
+  fitbitStatusV5.textContent = connected
+    ? "🟢 Compte Google connecté"
+    : "⚪ Compte Google non connecté";
+
+  fitbitConnectV5.textContent = connected
+    ? "Reconnecter mon compte Google"
+    : "Connecter ma balance Fitbit";
+
+  fitbitSyncV5.disabled = !connected;
+
+  fitbitLastSyncV5.textContent =
+    "Dernière synchronisation : " +
+    (
+      data.last_sync_at
+        ? new Date(data.last_sync_at)
+            .toLocaleString("fr-FR")
+        : "aucune"
+    );
+}
+
+async function loadFitbitStatusV5() {
+
+  if (!user) return;
+
+  try {
+
+    const data = await invoke(
+      "fitbit-sync",
+      { action: "status" }
+    );
+
+    displayFitbitStatusV5(data);
+
+  } catch (error) {
+
+    fitbitStatusV5.textContent =
+      "Connexion indisponible : " + error.message;
+
+    fitbitSyncV5.disabled = true;
+  }
+}
+
+fitbitConnectV5.onclick = () =>
+  task(fitbitConnectV5, async () => {
+
+    const data = await invoke(
+      "fitbit-connect",
+      { action: "connect" }
+    );
+
+    if (!data.authorization_url) {
+      throw Error("Autorisation Google indisponible");
+    }
+
+    const url = new URL(data.authorization_url);
+
+    if (url.origin !== "https://accounts.google.com") {
+      throw Error("Adresse Google invalide");
+    }
+
+    window.location.assign(url.toString());
+  });
+
+fitbitSyncV5.onclick = () =>
+  task(fitbitSyncV5, async () => {
+
+    fitbitResultV5.textContent =
+      "⏳ Synchronisation en cours...";
+
+    try {
+
+      const data = await invoke(
+        "fitbit-sync",
+        { action: "sync" }
+      );
+
+      if (!data.success) {
+        throw Error("Synchronisation impossible");
+      }
+
+      displayFitbitStatusV5(data);
+
+      fitbitResultV5.textContent =
+        "✅ " + data.synchronized +
+        " pesées synchronisées, dont " +
+        data.paired_measurements +
+        " avec masse grasse.";
+
+      await loadProgress();
+
+    } catch (error) {
+
+      fitbitResultV5.textContent =
+        "❌ " + error.message;
+
+      throw error;
+    }
+  });
+
+const originalLoadAllV5 = loadAll;
+
+loadAll = async function() {
+
+  await originalLoadAllV5();
+
+  await loadFitbitStatusV5();
+};
+
+let fitbitInitializedV5 = false;
+
+setInterval(() => {
+
+  if (!user) {
+
+    fitbitInitializedV5 = false;
+    fitbitSyncV5.disabled = true;
+    fitbitStatusV5.textContent =
+      "Compte Google non vérifié";
+
+    return;
+  }
+
+  if (fitbitInitializedV5) return;
+
+  fitbitInitializedV5 = true;
+
+  loadFitbitStatusV5();
+
+  const url = new URL(window.location.href);
+
+  const result = url.searchParams.get("fitbit");
+
+  if (result === "connected") {
+
+    fitbitResultV5.textContent =
+      "✅ Autorisation Google enregistrée. Tu peux synchroniser tes pesées.";
+
+  } else if (result === "error") {
+
+    fitbitResultV5.textContent =
+      "❌ La connexion Google a échoué. Réessaie.";
+  }
+
+  if (result) {
+
+    url.searchParams.delete("fitbit");
+
+    window.history.replaceState(
+      {},
+      "",
+      url.toString()
+    );
+  }
+
+}, 1000);
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5";
+
+// FIN DE LA V5
 </script>
 </body>
 </html>
