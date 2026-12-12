@@ -1736,6 +1736,686 @@ async function loadAll(){
 
 refresh().catch(e=>status("Erreur : "+e.message));
 
+// ==========================================
+// MAX COACH AI V3
+// MEMOIRE SPORTIVE ET GESTION DES DONNEES
+// ==========================================
+
+const weightLabelsV3 = {
+  total: "charge totale",
+  per_dumbbell: "par haltère",
+  machine: "machine",
+  bodyweight: "poids du corps"
+};
+
+function validWeightTypeV3(type) {
+  return Object.keys(weightLabelsV3).includes(type);
+}
+
+const memoryBoxV3 = el("div", undefined, "exercise");
+$("weightType").after(memoryBoxV3);
+
+let memoryRequestV3 = 0;
+let restTimerV3 = null;
+let restEndV3 = 0;
+let recommendedRestV3 = 90;
+
+async function getExerciseMemoryV3(exercise, type) {
+  return await read(
+    db.from("exercise_progression")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("exercise", exercise)
+      .eq("weight_type", type)
+      .maybeSingle()
+  );
+}
+
+async function getLastSessionV3(exercise, type) {
+  const latest = await read(
+    db.from("training_sets")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("exercise", exercise)
+      .eq("weight_type", type)
+      .order("created_at", {ascending:false})
+      .limit(1)
+  );
+
+  if (!latest.length) return [];
+
+  return await read(
+    db.from("training_sets")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("exercise", exercise)
+      .eq("weight_type", type)
+      .eq("session_id", latest[0].session_id)
+      .order("set_number")
+  );
+}
+
+async function loadExerciseMemoryV3() {
+  const request = ++memoryRequestV3;
+  const exercise = value("exercise");
+  const type = value("weightType");
+
+  memoryBoxV3.replaceChildren();
+  recommendedRestV3 = 90;
+
+  if (!exercise || !user) {
+    memoryBoxV3.textContent =
+      "Sélectionne un exercice pour retrouver tes performances.";
+    return;
+  }
+
+  memoryBoxV3.textContent = "Chargement de ta mémoire sportive...";
+
+  const [memory, sets] = await Promise.all([
+    getExerciseMemoryV3(exercise, type),
+    getLastSessionV3(exercise, type)
+  ]);
+
+  if (request !== memoryRequestV3) return;
+
+  memoryBoxV3.replaceChildren();
+
+  memoryBoxV3.appendChild(
+    el("h3", "🧠 Mémoire sportive")
+  );
+
+  if (sets.length) {
+    memoryBoxV3.appendChild(el("p",
+      "Dernière séance : " +
+      new Date(sets[0].created_at).toLocaleDateString("fr-FR")
+    ));
+
+    for (const s of sets) {
+      memoryBoxV3.appendChild(el("p",
+        "Série " + s.set_number + " : " +
+        s.weight_kg + " kg × " + s.reps +
+        (s.rir != null ? " · RIR " + s.rir : "")
+      ));
+    }
+
+    addButton(memoryBoxV3,
+      "Reprendre les dernières charges",
+      async () => {
+        if (value("exercise") !== exercise ||
+            value("weightType") !== type) return;
+
+        if (sets.some(s => s.pain)) {
+          throw Error("Douleur signalée lors de cette séance.");
+        }
+
+        $("setRows").replaceChildren();
+
+        sets.forEach(s => addSetRow(s.weight_kg));
+      }
+    );
+
+  } else {
+    memoryBoxV3.appendChild(
+      el("p", "Aucune performance précédente.")
+    );
+  }
+
+  if (memory) {
+    memoryBoxV3.appendChild(
+      el("h3", "✨ Recommandation mémorisée")
+    );
+
+    memoryBoxV3.appendChild(el("p",
+      "Charge : " + memory.recommended_weight +
+      " kg · " + weightLabelsV3[type]
+    ));
+
+    memoryBoxV3.appendChild(el("p",
+      "Enregistrée le " +
+      new Date(memory.updated_at).toLocaleString("fr-FR")
+    ));
+
+    if (memory.reps_min != null &&
+        memory.reps_max != null) {
+      memoryBoxV3.appendChild(el("p",
+        "Répétitions : " +
+        memory.reps_min + "–" + memory.reps_max
+      ));
+    }
+
+    if (memory.recommended_rir != null) {
+      memoryBoxV3.appendChild(el("p",
+        "RIR cible : " + memory.recommended_rir
+      ));
+    }
+
+    if (memory.rest_seconds != null) {
+      recommendedRestV3 = memory.rest_seconds;
+
+      memoryBoxV3.appendChild(el("p",
+        "Repos : " + recommendedRestV3 + " secondes"
+      ));
+    }
+
+    memoryBoxV3.appendChild(
+      el("p", memory.explanation || "")
+    );
+
+    memoryBoxV3.appendChild(
+      el("p", memory.recovery_advice || "")
+    );
+
+    addButton(memoryBoxV3,
+      "Utiliser la charge mémorisée",
+      async () => {
+        if (value("exercise") !== exercise ||
+            value("weightType") !== type) return;
+
+        if ($("pain").checked || sets.some(s => s.pain)) {
+          throw Error("Évalue la douleur avant de reprendre.");
+        }
+
+        if (memory.recommended_weight == null ||
+            ["stop","replace"].includes(memory.decision)) {
+          throw Error("Aucune charge applicable.");
+        }
+
+        $("setRows").replaceChildren();
+
+        const count =
+          memory.recommended_sets || sets.length || 4;
+
+        for (let i = 0; i < Math.min(count, 15); i++) {
+          addSetRow(memory.recommended_weight);
+        }
+      }, ""
+    );
+
+    addButton(memoryBoxV3,
+      "Effacer cette recommandation",
+      async () => {
+        if (!confirm("Effacer la recommandation mémorisée ?")) return;
+
+        await read(
+          db.from("exercise_progression")
+            .delete()
+            .eq("id", memory.id)
+            .eq("user_id", user.id)
+        );
+
+        await loadExerciseMemoryV3();
+      }, "danger"
+    );
+
+  } else {
+    memoryBoxV3.appendChild(
+      el("p", "Aucune recommandation IA mémorisée.")
+    );
+  }
+}
+
+function refreshMemoryV3() {
+  loadExerciseMemoryV3().catch(e => {
+    memoryBoxV3.textContent = "Erreur : " + e.message;
+  });
+}
+
+$("exercise").addEventListener("change", refreshMemoryV3);
+$("weightType").addEventListener("change", refreshMemoryV3);
+
+// ADAPTATION INTELLIGENTE
+
+function optionalIntegerV3(n, min, max) {
+  return Number.isInteger(n) && n >= min && n <= max
+    ? n : null;
+}
+
+$("adaptExercise").onclick = () =>
+  task($("adaptExercise"), async () => {
+
+    const exercise = value("exercise");
+    const type = value("weightType");
+    const box = $("progressionResult");
+
+    if (!exercise) throw Error("Indique un exercice.");
+
+    box.textContent = "Analyse des performances...";
+
+    if ($("pain").checked) {
+      box.textContent =
+        "Interromps l'exercice douloureux avant toute progression.";
+      return;
+    }
+
+    const lastSets = await getLastSessionV3(exercise, type);
+
+    if (!lastSets.length) {
+      box.textContent =
+        "Enregistre d'abord tes performances pour cet exercice.";
+      return;
+    }
+
+    if (lastSets.some(s => s.pain)) {
+      box.textContent =
+        "Douleur signalée lors de la dernière séance. Pas d'augmentation automatique.";
+      return;
+    }
+
+    const result = await adaptive("progression", {
+      exercise,
+      weight_type: type,
+      difficulty: value("difficulty"),
+      feedback: value("trainingNotes"),
+      latest_sets: lastSets
+    });
+
+    box.replaceChildren();
+
+    box.appendChild(el("h3", exercise));
+    box.appendChild(el("p", result.explanation || ""));
+    box.appendChild(el("p", result.recovery_advice || ""));
+
+    const proposed = result.recommended_weight;
+
+    if (
+      result.data_sufficient !== true ||
+      typeof proposed !== "number" ||
+      !Number.isFinite(proposed) ||
+      proposed < 0 ||
+      !["increase","maintain","decrease"].includes(result.decision)
+    ) {
+      box.appendChild(el("p",
+        "Pas de nouvelle charge chiffrée applicable."
+      ));
+      return;
+    }
+
+    const lastWeight = Math.max(
+      ...lastSets.map(s => Number(s.weight_kg))
+    );
+
+    if (proposed > lastWeight) {
+      if (
+        lastWeight === 0 ||
+        proposed > lastWeight * 1.10 ||
+        lastSets.some(s => s.rir == null || s.rir < 1) ||
+        value("difficulty") === "hard"
+      ) {
+        box.appendChild(el("p",
+          "Augmentation non appliquée : progression trop importante ou récupération insuffisamment documentée."
+        ));
+        return;
+      }
+    }
+
+    const repsMin = optionalIntegerV3(result.reps_min, 1, 100);
+    const repsMax = optionalIntegerV3(result.reps_max, 1, 100);
+
+    const record = {
+      user_id: user.id,
+      exercise,
+      weight_type: type,
+      recommended_weight: proposed,
+      recommended_sets: optionalIntegerV3(
+        result.recommended_sets, 1, 15
+      ),
+      reps_min: repsMin,
+      reps_max: repsMin !== null &&
+        repsMax !== null && repsMax >= repsMin
+        ? repsMax : null,
+      recommended_rir: optionalIntegerV3(
+        result.recommended_rir ?? result.rir, 0, 10
+      ),
+      rest_seconds: optionalIntegerV3(
+        result.rest_seconds, 15, 600
+      ),
+      decision: result.decision,
+      explanation: String(result.explanation || ""),
+      recovery_advice: String(result.recovery_advice || ""),
+      updated_at: new Date().toISOString()
+    };
+
+    box.appendChild(el("h3",
+      "Charge proposée : " + proposed +
+      " kg · " + weightLabelsV3[type]
+    ));
+
+    addButton(box,
+      "Accepter et mémoriser cette recommandation",
+      async () => {
+        if ($("pain").checked ||
+            value("exercise") !== exercise ||
+            value("weightType") !== type) {
+          throw Error("Le contexte de l'exercice a changé.");
+        }
+
+        await read(
+          db.from("exercise_progression")
+            .upsert(record, {
+              onConflict: "user_id,exercise,weight_type"
+            })
+        );
+
+        status("Recommandation mémorisée définitivement.");
+
+        box.replaceChildren(el("p",
+          "✓ Recommandation enregistrée : " +
+          proposed + " kg"
+        ));
+
+        await loadExerciseMemoryV3();
+      }, ""
+    );
+  });
+
+// CHRONOMETRE DE RECUPERATION
+
+const timerBoxV3 = el("div", undefined, "exercise");
+$("addSet").after(timerBoxV3);
+
+timerBoxV3.appendChild(
+  el("h3", "⏱️ Chronomètre de récupération")
+);
+
+const timerDisplayV3 = el("h2", "01:30");
+timerDisplayV3.style.textAlign = "center";
+timerDisplayV3.style.color = "#c1ed85";
+timerBoxV3.appendChild(timerDisplayV3);
+
+const timerDurationV3 = document.createElement("select");
+
+[30,45,60,75,90,120,150,180,240,300].forEach(s => {
+  const option = el("option", s + " secondes");
+  option.value = s;
+  timerDurationV3.appendChild(option);
+});
+
+timerDurationV3.value = "90";
+timerBoxV3.appendChild(timerDurationV3);
+
+function stopTimerV3() {
+  clearInterval(restTimerV3);
+  restTimerV3 = null;
+}
+
+function displayTimerV3(seconds) {
+  timerDisplayV3.textContent =
+    String(Math.floor(seconds / 60)).padStart(2,"0") +
+    ":" +
+    String(seconds % 60).padStart(2,"0");
+}
+
+function startTimerV3(seconds) {
+  stopTimerV3();
+
+  restEndV3 = Date.now() + seconds * 1000;
+
+  const tick = () => {
+    const remaining = Math.max(
+      0, Math.ceil((restEndV3 - Date.now()) / 1000)
+    );
+
+    displayTimerV3(remaining);
+
+    if (remaining === 0) {
+      stopTimerV3();
+      timerDisplayV3.textContent = "✓ Repos terminé";
+      if (navigator.vibrate) navigator.vibrate(300);
+    }
+  };
+
+  restTimerV3 = setInterval(tick, 250);
+  tick();
+}
+
+addButton(timerBoxV3, "Démarrer le repos", async () => {
+  startTimerV3(Number(timerDurationV3.value));
+}, "");
+
+addButton(timerBoxV3, "Utiliser le repos recommandé", async () => {
+  startTimerV3(recommendedRestV3);
+});
+
+addButton(timerBoxV3, "Arrêter / Réinitialiser", async () => {
+  stopTimerV3();
+  displayTimerV3(Number(timerDurationV3.value));
+});
+
+// MODIFICATION ET SUPPRESSION DES DONNEES
+
+function editNumberV3(label, old, min, max, integer=false, optional=false) {
+  const answer = prompt(label, old ?? "");
+
+  if (answer === null) throw Error("Modification annulée.");
+
+  if (answer.trim() === "") {
+    if (optional) return null;
+    throw Error("Valeur obligatoire.");
+  }
+
+  const n = Number(answer.replace(",", "."));
+
+  if (!Number.isFinite(n) ||
+      n < min || n > max ||
+      (integer && !Number.isInteger(n))) {
+    throw Error("Valeur invalide : " + label);
+  }
+
+  return n;
+}
+
+const originalLoadMealsV3 = loadMeals;
+
+loadMeals = async function() {
+  await originalLoadMealsV3();
+
+  const data = await read(
+    db.from("meals").select("*")
+      .eq("user_id", user.id)
+      .order("created_at", {ascending:false})
+      .limit(100)
+  );
+
+  const rows = $("mealHistory").querySelectorAll(".entry");
+
+  data.forEach((x,i) => {
+    if (!rows[i]) return;
+
+    addButton(rows[i], "Modifier les valeurs nutritionnelles",
+      async () => {
+        const update = {};
+
+        nutrients.forEach((k,j) => {
+          update[k] = editNumberV3(
+            labels[j] + " (" + units[j] + ")",
+            x[k], 0, 100000, false, true
+          );
+        });
+
+        await read(
+          db.from("meals").update(update)
+            .eq("id", x.id)
+            .eq("user_id", user.id)
+        );
+
+        await loadMeals();
+        await loadDaily();
+      }
+    );
+  });
+};
+
+async function invalidateMemoryV3(exercise, type) {
+  await read(
+    db.from("exercise_progression")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("exercise", exercise)
+      .eq("weight_type", type)
+  );
+}
+
+loadSets = async function() {
+  const data = await read(
+    db.from("training_sets").select("*")
+      .eq("user_id", user.id)
+      .order("created_at", {ascending:false})
+      .limit(100)
+  );
+
+  const box = $("setsHistory");
+  box.replaceChildren();
+
+  if (!data.length) box.textContent = "Aucune série enregistrée.";
+
+  for (const x of data) {
+    const row = el("div", undefined, "entry");
+
+    row.appendChild(el("small",
+      new Date(x.created_at).toLocaleString("fr-FR")
+    ));
+
+    row.appendChild(el("h3", x.exercise));
+
+    row.appendChild(el("p",
+      "Série " + x.set_number + " : " +
+      x.weight_kg + " kg × " + x.reps +
+      " · " + (weightLabelsV3[x.weight_type] || x.weight_type) +
+      (x.rir != null ? " · RIR " + x.rir : "")
+    ));
+
+    addButton(row, "Modifier cette série", async () => {
+      const update = {
+        weight_kg: editNumberV3(
+          "Charge (kg)", x.weight_kg, 0, 2000
+        ),
+        reps: editNumberV3(
+          "Répétitions", x.reps, 1, 1000, true
+        ),
+        rir: editNumberV3(
+          "RIR", x.rir, 0, 10, true, true
+        )
+      };
+
+      await invalidateMemoryV3(x.exercise, x.weight_type);
+
+      await read(
+        db.from("training_sets").update(update)
+          .eq("id", x.id)
+          .eq("user_id", user.id)
+      );
+
+      await loadSets();
+    });
+
+    addButton(row, "Supprimer cette série", async () => {
+      if (!confirm("Supprimer définitivement cette série ?")) return;
+
+      await invalidateMemoryV3(x.exercise, x.weight_type);
+
+      await read(
+        db.from("training_sets").delete()
+          .eq("id", x.id)
+          .eq("user_id", user.id)
+      );
+
+      await loadSets();
+    }, "danger");
+
+    box.appendChild(row);
+  }
+
+  refreshMemoryV3();
+};
+
+const originalLoadProgressV3 = loadProgress;
+
+loadProgress = async function() {
+  await originalLoadProgressV3();
+
+  const data = await read(
+    db.from("progress").select("*")
+      .eq("user_id", user.id)
+      .order("created_at", {ascending:false})
+      .limit(100)
+  );
+
+  const rows = $("progressHistory").querySelectorAll(".entry");
+
+  data.forEach((x,i) => {
+    if (!rows[i]) return;
+
+    addButton(rows[i], "Modifier cette mesure", async () => {
+      const update = {
+        weight: editNumberV3(
+          "Poids (kg)", x.weight, 1, 500
+        ),
+        body_fat: editNumberV3(
+          "Masse grasse (%)", x.body_fat, 0, 100, false, true
+        ),
+        waist: editNumberV3(
+          "Tour de taille (cm)", x.waist, 1, 300, false, true
+        )
+      };
+
+      await read(
+        db.from("progress").update(update)
+          .eq("id", x.id)
+          .eq("user_id", user.id)
+      );
+
+      await loadProgress();
+    });
+
+    addButton(rows[i], "Supprimer cette mesure", async () => {
+      if (!confirm("Supprimer définitivement cette mesure ?")) return;
+
+      await read(
+        db.from("progress").delete()
+          .eq("id", x.id)
+          .eq("user_id", user.id)
+      );
+
+      await loadProgress();
+    }, "danger");
+  });
+};
+
+// DETECTION DES EXERCICES SELECTIONNES
+
+$("activeProgram").addEventListener("click", event => {
+  if (event.target.textContent === "Enregistrer mes performances") {
+    $("progressionResult").replaceChildren();
+    refreshMemoryV3();
+  }
+});
+
+$("alternatives").addEventListener("click", event => {
+  if (event.target.textContent === "Choisir cet exercice") {
+    $("progressionResult").replaceChildren();
+  }
+});
+
+let previousExerciseV3 = "";
+
+setInterval(() => {
+  if (!user) return;
+
+  const key = value("exercise") + "|" + value("weightType");
+
+  if (key !== previousExerciseV3) {
+    previousExerciseV3 = key;
+    refreshMemoryV3();
+  }
+}, 750);
+
+// IDENTIFICATION DE LA VERSION
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V3";
+
+// FIN DE LA V3
+
 </script>
 </body>
 </html>
