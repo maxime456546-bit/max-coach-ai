@@ -6255,6 +6255,602 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.5 - PARTIE 1
 
+// ==========================================
+// MAX COACH AI V5.5 - PARTIE 2
+// INTERFACE SPORT ET ANALYSES DIFFEREES
+// ==========================================
+
+// PLACER LA SEANCE TOUT EN HAUT
+
+const sportContainerV55 = sessionBoxV55.parentElement;
+
+sportContainerV55.prepend(sessionBoxV55);
+
+// MENU DES JOURNEES DU PROGRAMME
+
+const sessionDayV55 = el("select");
+
+sessionNameV55.before(sessionDayV55);
+
+function refreshSessionDaysV55() {
+
+  const previous = sessionDayV55.value;
+
+  sessionDayV55.replaceChildren();
+
+  const placeholder = el(
+    "option",
+    "Choisir ma journée d'entraînement"
+  );
+
+  placeholder.value = "";
+
+  sessionDayV55.appendChild(placeholder);
+
+  for (const day of program?.program?.days ?? []) {
+
+    const option = el("option", day.name);
+
+    option.value = day.name;
+
+    sessionDayV55.appendChild(option);
+
+  }
+
+  const custom = el(
+    "option",
+    "Séance personnalisée"
+  );
+
+  custom.value = "custom";
+
+  sessionDayV55.appendChild(custom);
+
+  if (
+    [...sessionDayV55.options].some(
+      option => option.value === previous
+    )
+  ) {
+
+    sessionDayV55.value = previous;
+
+  }
+
+  const active = Boolean(activeSessionV55);
+
+  sessionDayV55.disabled = active;
+
+  sessionDayV55.style.display =
+    active ? "none" : "";
+
+  sessionNameV55.style.display =
+    active || sessionDayV55.value === "custom"
+      ? ""
+      : "none";
+
+}
+
+sessionDayV55.onchange = () => {
+
+  sessionNameV55.style.display =
+    sessionDayV55.value === "custom"
+      ? ""
+      : "none";
+
+  sessionNameV55.value =
+    sessionDayV55.value === "custom"
+      ? ""
+      : sessionDayV55.value;
+
+};
+
+// CORRECTION DU NOM DE LA SEANCE
+
+startSessionV55.onclick = () =>
+  task(startSessionV55, async () => {
+
+    if (!user) {
+      throw Error("Connexion requise.");
+    }
+
+    const selected = sessionDayV55.value;
+
+    if (!selected) {
+
+      throw Error(
+        "Choisis ta journée d'entraînement."
+      );
+
+    }
+
+    const name = selected === "custom"
+      ? sessionNameV55.value.trim()
+      : selected;
+
+    if (!name) {
+
+      throw Error(
+        "Indique le nom de ta séance."
+      );
+
+    }
+
+    await refreshSessionV55();
+
+    if (activeSessionV55) return;
+
+    await read(
+      db.from("training_sessions").insert({
+        user_id: user.id,
+        name,
+        status: "in_progress",
+        analysis_status: "pending"
+      })
+    );
+
+    await refreshSessionV55();
+
+    status("Séance commencée.");
+
+  });
+
+// HISTORIQUE DES ANALYSES
+
+const historyBoxV55 = el("section");
+
+historyBoxV55.appendChild(
+  el("h2", "🧠 Analyses de mes séances")
+);
+
+historyBoxV55.appendChild(
+  el(
+    "p",
+    "Analyse tes séances quand tu le souhaites. " +
+    "Une seule requête Gemini par tentative."
+  )
+);
+
+const historyListV55 = el("div");
+
+historyBoxV55.appendChild(historyListV55);
+
+// PLACER LES ANALYSES TOUT EN BAS
+
+sportContainerV55.appendChild(historyBoxV55);
+
+const decisionsV55 = {
+
+  increase: "⬆ Augmenter la charge",
+  maintain: "→ Maintenir la charge",
+  decrease: "⬇ Diminuer la charge",
+  replace: "🔄 Remplacer l'exercice",
+  stop: "⛔ Interrompre l'exercice"
+
+};
+
+// AFFICHAGE DES RESULTATS GEMINI
+
+function showSessionAnalysisV55(box, result) {
+
+  box.replaceChildren();
+
+  if (!result) return;
+
+  for (const [label, key] of [
+
+    ["Bilan général", "summary"],
+    ["Performances", "training_analysis"],
+    ["Fatigue", "fatigue_analysis"],
+    ["Récupération", "recovery_advice"]
+
+  ]) {
+
+    if (result[key]) {
+
+      box.appendChild(el("h3", label));
+
+      box.appendChild(
+        el("p", String(result[key]))
+      );
+
+    }
+
+  }
+
+  for (const rec of result.recommendations ?? []) {
+
+    const card = el(
+      "div",
+      undefined,
+      "exercise"
+    );
+
+    card.appendChild(
+      el("h3", rec.exercise)
+    );
+
+    const decision = el(
+      "p",
+      decisionsV55[rec.decision] ??
+      rec.decision
+    );
+
+    decision.style.color =
+      rec.decision === "increase"
+        ? "#72dfb3"
+        : rec.decision === "stop"
+          ? "#f58da8"
+          : rec.decision === "decrease"
+            ? "#ffb66d"
+            : "#60caff";
+
+    card.appendChild(decision);
+
+    if (rec.recommended_weight != null) {
+
+      card.appendChild(
+        el(
+          "p",
+          "Charge conseillée : " +
+          rec.recommended_weight + " kg"
+        )
+      );
+
+      card.appendChild(
+        el(
+          "small",
+          weightLabelsV3[rec.weight_type] ??
+          rec.weight_type
+        )
+      );
+
+    }
+
+    if (rec.sets != null) {
+
+      card.appendChild(
+        el("p", "Séries : " + rec.sets)
+      );
+
+    }
+
+    if (
+      rec.reps_min != null &&
+      rec.reps_max != null
+    ) {
+
+      card.appendChild(
+        el(
+          "p",
+          "Répétitions : " +
+          rec.reps_min + " à " +
+          rec.reps_max
+        )
+      );
+
+    }
+
+    if (rec.rir != null) {
+
+      card.appendChild(
+        el("p", "RIR : " + rec.rir)
+      );
+
+    }
+
+    if (rec.rest_seconds != null) {
+
+      card.appendChild(
+        el(
+          "p",
+          "Repos : " +
+          rec.rest_seconds + " secondes"
+        )
+      );
+
+    }
+
+    if (rec.explanation) {
+
+      card.appendChild(
+        el("p", rec.explanation)
+      );
+
+    }
+
+    if (rec.recovery_advice) {
+
+      card.appendChild(
+        el("small", rec.recovery_advice)
+      );
+
+    }
+
+    box.appendChild(card);
+
+  }
+
+}
+
+// CHARGEMENT DE L'HISTORIQUE
+
+let historyLimitV55 = 30;
+
+async function loadSessionHistoryV55() {
+
+  if (!user) return;
+
+  const sessions = await read(
+    db.from("training_sessions")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("status", "completed")
+      .order("started_at", {
+        ascending: false
+      })
+      .limit(historyLimitV55)
+  );
+
+  historyListV55.replaceChildren();
+
+  if (!sessions.length) {
+
+    historyListV55.appendChild(
+      el("p", "Aucune séance terminée.")
+    );
+
+    return;
+
+  }
+
+  for (const session of sessions) {
+
+    const card = el(
+      "div",
+      undefined,
+      "exercise"
+    );
+
+    card.appendChild(
+      el("h3", session.name)
+    );
+
+    card.appendChild(
+      el(
+        "small",
+        new Date(
+          session.started_at
+        ).toLocaleString("fr-FR")
+      )
+    );
+
+    const analyzed =
+      session.analysis_status === "analyzed";
+
+    const analyzing =
+      session.analysis_status === "analyzing";
+
+    const stale = analyzing &&
+      Date.now() -
+      new Date(
+        session.analysis_started_at
+      ).getTime() > 600000;
+
+    const label = el(
+      "p",
+      analyzed
+        ? "✅ Analyse terminée"
+        : analyzing && !stale
+          ? "⏳ Analyse en cours"
+          : session.analysis_status === "failed"
+            ? "⚠ Analyse à réessayer"
+            : "⏳ En attente d'analyse"
+    );
+
+    label.style.color = analyzed
+      ? "#72dfb3"
+      : "#ffb66d";
+
+    card.appendChild(label);
+
+    if (session.analysis_error && !analyzed) {
+
+      card.appendChild(
+        el("small", session.analysis_error)
+      );
+
+    }
+
+    const resultBox = el("div");
+
+    resultBox.style.display = "none";
+
+    // CONSULTATION SANS REQUETE GEMINI
+
+    if (analyzed && session.analysis_result) {
+
+      const consult = el(
+        "button",
+        "Consulter les recommandations"
+      );
+
+      consult.onclick = () => {
+
+        const hidden =
+          resultBox.style.display === "none";
+
+        resultBox.style.display =
+          hidden ? "" : "none";
+
+        consult.textContent = hidden
+          ? "Masquer les recommandations"
+          : "Consulter les recommandations";
+
+        if (hidden) {
+
+          showSessionAnalysisV55(
+            resultBox,
+            session.analysis_result
+          );
+
+        }
+
+      };
+
+      card.appendChild(consult);
+
+    } else if (!analyzed && (!analyzing || stale)) {
+
+      // ANALYSE UNIQUEMENT SUR DEMANDE
+
+      const analyze = el(
+        "button",
+        session.analysis_status === "failed"
+          ? "Réessayer l'analyse Gemini"
+          : "Analyser avec Gemini"
+      );
+
+      analyze.onclick = () =>
+        task(analyze, async () => {
+
+          if (!navigator.onLine) {
+
+            throw Error(
+              "Pas de connexion Internet. " +
+              "Ta séance reste sauvegardée."
+            );
+
+          }
+
+          if (!confirm(
+            "Utiliser une requête Gemini " +
+            "pour analyser cette séance ?"
+          )) return;
+
+          try {
+
+            await adaptive("session_analysis", {
+              session_id: session.id
+            });
+
+            status("Analyse terminée.");
+
+          } finally {
+
+            await loadSessionHistoryV55();
+
+          }
+
+        });
+
+      card.appendChild(analyze);
+
+    }
+
+    card.appendChild(resultBox);
+
+    historyListV55.appendChild(card);
+
+  }
+
+  if (sessions.length === historyLimitV55) {
+
+    addButton(
+      historyListV55,
+      "Afficher les séances plus anciennes",
+      async () => {
+
+        historyLimitV55 += 30;
+
+        await loadSessionHistoryV55();
+
+      }
+    );
+
+  }
+
+}
+
+// ACTUALISATION SANS GEMINI
+
+addButton(
+  historyBoxV55,
+  "Actualiser mes séances",
+  async () => {
+
+    await loadSessionHistoryV55();
+
+  }
+);
+
+// ACTUALISATION DU MENU
+
+const originalRefreshSessionV552 =
+  refreshSessionV55;
+
+refreshSessionV55 = async function() {
+
+  await originalRefreshSessionV552();
+
+  refreshSessionDaysV55();
+
+};
+
+const originalLoadProgramV552 = loadProgram;
+
+loadProgram = async function() {
+
+  await originalLoadProgramV552();
+
+  refreshSessionDaysV55();
+
+};
+
+// ACTUALISATION APRES UNE SEANCE
+
+const originalFinishSessionV552 =
+  finishSessionV55.onclick;
+
+finishSessionV55.onclick = async function() {
+
+  await originalFinishSessionV552();
+
+  if (user) {
+
+    await loadSessionHistoryV55()
+      .catch(console.error);
+
+  }
+
+};
+
+// ACTUALISATION A LA CONNEXION
+
+const originalLoadAllV552 = loadAll;
+
+loadAll = async function() {
+
+  await originalLoadAllV552();
+
+  await loadSessionHistoryV55();
+
+};
+
+refreshSessionDaysV55();
+
+if (user) {
+
+  refreshSessionV55().catch(console.error);
+
+  loadSessionHistoryV55().catch(console.error);
+
+}
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.5";
+
+// FIN DE LA V5.5 - PARTIE 2
+
 </script>
 </body>
 </html>
