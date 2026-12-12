@@ -7296,6 +7296,490 @@ document.querySelector("header h1").textContent =
 
 // FIN DE LA V5.6 - PARTIE 2
 
+// ==========================================
+// MAX COACH AI V5.6 - PARTIE 3
+// PROGRESSION AUTOMATIQUE
+// ==========================================
+
+let openedExerciseV56 = "";
+
+// RECHERCHER LE PROCHAIN EXERCICE
+
+function nextExerciseV56(session, index) {
+
+  const exercises = session.planned_exercises;
+  const states = session.exercise_states ?? {};
+
+  for (let i = index + 1; i < exercises.length; i++) {
+
+    if (states[i] !== "completed") return i;
+
+  }
+
+  return exercises.findIndex(
+    (_, i) => states[i] !== "completed"
+  );
+
+}
+
+// OUVRIR UN EXERCICE
+
+async function openGuidedExerciseV56(index, scroll = true) {
+
+  const session = activeSessionV55;
+
+  const ex = session?.planned_exercises?.[index];
+
+  if (!ex) return;
+
+  const type = resolveWeightTypeV31(ex);
+
+  const [memory, lastSets] = await Promise.all([
+
+    getExerciseMemoryV3(ex.name, type),
+
+    getLastSessionV3(ex.name, type)
+
+  ]);
+
+  if (activeSessionV55?.id !== session.id) return;
+
+  if (activeSessionV55.current_exercise_index !== index) return;
+
+  $("exercise").value = ex.name;
+
+  $("weightType").value = type;
+
+  $("pain").checked = false;
+
+  $("difficulty").value = "normal";
+
+  $("trainingNotes").value = "";
+
+  $("progressionResult").replaceChildren();
+
+  $("setRows").replaceChildren();
+
+  const blocked =
+
+    ["stop", "replace"].includes(memory?.decision) ||
+
+    lastSets.some(row => row.pain === true);
+
+  const count = blocked
+
+    ? ex.sets
+
+    : memory?.recommended_sets ?? ex.sets;
+
+  for (let i = 0; i < count; i++) {
+
+    const weight = blocked
+
+      ? ""
+
+      : memory?.recommended_weight ??
+
+        lastSets[i]?.weight_kg ??
+
+        lastSets[0]?.weight_kg ??
+
+        ex.weight_kg ??
+
+        "";
+
+    addSetRow(weight);
+
+  }
+
+  if (blocked) {
+
+    $("progressionResult").textContent =
+
+      "Attention : douleur ou recommandation " +
+
+      "d'interruption antérieure. Réévalue " +
+
+      "cet exercice avant de reprendre.";
+
+  }
+
+  await loadExerciseMemoryV3();
+
+  recommendedRestV3 =
+
+    memory?.rest_seconds ??
+
+    ex.rest_seconds ??
+
+    90;
+
+  if (restTimerV3 === null) {
+
+    const seconds = recommendedRestV3;
+
+    if (![...timerDurationV3.options].some(
+
+      option => Number(option.value) === seconds
+
+    )) {
+
+      const option = el(
+
+        "option",
+
+        seconds + " secondes"
+
+      );
+
+      option.value = String(seconds);
+
+      timerDurationV3.appendChild(option);
+
+    }
+
+    timerDurationV3.value = String(seconds);
+
+    displayTimerV3(seconds);
+
+  }
+
+  openedExerciseV56 = session.id + "|" + index;
+
+  if (scroll) {
+
+    $("exercise").scrollIntoView({
+
+      behavior: "smooth",
+
+      block: "start"
+
+    });
+
+  }
+
+}
+
+// OUVERTURE AUTOMATIQUE
+
+const previousLoadGuidedV563 =
+
+  loadGuidedWorkoutV56;
+
+loadGuidedWorkoutV56 = async function() {
+
+  await previousLoadGuidedV563();
+
+  const session = activeSessionV55;
+
+  const index = session?.current_exercise_index;
+
+  if (!session?.planned_exercises?.length) {
+
+    openedExerciseV56 = "";
+
+    return;
+
+  }
+
+  if (index < 0) return;
+
+  const key = session.id + "|" + index;
+
+  if (openedExerciseV56 !== key) {
+
+    await openGuidedExerciseV56(index, false);
+
+  }
+
+};
+
+// BOUTONS DES EXERCICES
+
+const previousRenderGuidedV563 =
+
+  renderGuidedWorkoutV56;
+
+renderGuidedWorkoutV56 = function() {
+
+  previousRenderGuidedV563();
+
+  const session = activeSessionV55;
+
+  if (!session?.planned_exercises?.length) return;
+
+  const cards = guidedBoxV56.querySelectorAll(
+
+    ".exercise"
+
+  );
+
+  cards.forEach((card, index) => {
+
+    const state = session.exercise_states?.[index];
+
+    if (state === "completed") return;
+
+    addButton(
+
+      card,
+
+      index === session.current_exercise_index
+
+        ? "Continuer cet exercice"
+
+        : "Sélectionner cet exercice",
+
+      async () => {
+
+        if (!confirm(
+
+          "Ouvrir cet exercice ? Les séries " +
+
+          "non enregistrées seront effacées."
+
+        )) return;
+
+        await read(
+
+          db.from("training_sessions")
+
+            .update({
+
+              current_exercise_index: index
+
+            })
+
+            .eq("user_id", user.id)
+
+            .eq("id", session.id)
+
+            .eq("status", "in_progress")
+
+            .select("id")
+
+            .single()
+
+        );
+
+        openedExerciseV56 =
+
+          session.id + "|" + index;
+
+        await refreshSessionV55();
+
+        await openGuidedExerciseV56(index);
+
+      }
+
+    );
+
+  });
+
+};
+
+// ENREGISTREMENT DES PERFORMANCES
+
+const previousSaveSetsV563 = $("saveSets").onclick;
+
+$("saveSets").onclick = function() {
+
+  if (!activeSessionV55?.planned_exercises?.length) {
+
+    return previousSaveSetsV563();
+
+  }
+
+  return task($("saveSets"), async () => {
+
+    const session = activeSessionV55;
+
+    const index = session.current_exercise_index;
+
+    const ex = session.planned_exercises[index];
+
+    if (!ex) {
+
+      throw Error("Aucun exercice actif.");
+
+    }
+
+    if (session.exercise_states?.[index] === "completed") {
+
+      throw Error("Cet exercice est déjà terminé.");
+
+    }
+
+    if (
+
+      value("exercise") !== ex.name ||
+
+      value("weightType") !== resolveWeightTypeV31(ex)
+
+    ) {
+
+      throw Error(
+
+        "L'exercice sélectionné ne correspond pas " +
+
+        "à l'exercice guidé."
+
+      );
+
+    }
+
+    const existing = await read(
+
+      db.from("training_sets")
+
+        .select("id")
+
+        .eq("user_id", user.id)
+
+        .eq("workout_session_id", session.id)
+
+        .eq("planned_exercise_index", index)
+
+        .limit(1)
+
+    );
+
+    if (!existing.length) {
+
+      const batchId = crypto.randomUUID();
+
+      const records = getSets().map(row => ({
+
+        ...row,
+
+        user_id: user.id,
+
+        session_id: batchId,
+
+        workout_session_id: session.id,
+
+        planned_exercise_index: index,
+
+        exercise: value("exercise"),
+
+        weight_type: value("weightType"),
+
+        difficulty: value("difficulty"),
+
+        pain: $("pain").checked,
+
+        notes: value("trainingNotes")
+
+      }));
+
+      await read(
+
+        db.from("training_sets").insert(records)
+
+      );
+
+    }
+
+    const states = {
+
+      ...(session.exercise_states ?? {}),
+
+      [index]: "completed"
+
+    };
+
+    const next = nextExerciseV56(
+
+      {
+
+        ...session,
+
+        exercise_states: states
+
+      },
+
+      index
+
+    );
+
+    await read(
+
+      db.from("training_sessions")
+
+        .update({
+
+          exercise_states: states,
+
+          current_exercise_index: next
+
+        })
+
+        .eq("user_id", user.id)
+
+        .eq("id", session.id)
+
+        .eq("status", "in_progress")
+
+        .select("id")
+
+        .single()
+
+    );
+
+    $("setRows").replaceChildren();
+
+    addSetRow();
+
+    openedExerciseV56 = "";
+
+    await refreshSessionV55();
+
+    await loadSets();
+
+    if (next >= 0) {
+
+      status(
+
+        "Exercice enregistré. " +
+
+        "Passage à l'exercice suivant."
+
+      );
+
+      $("exercise").scrollIntoView({
+
+        behavior: "smooth"
+
+      });
+
+    } else {
+
+      status(
+
+        "Tous les exercices sont enregistrés. " +
+
+        "Tu peux terminer ta séance."
+
+      );
+
+      sessionBoxV55.scrollIntoView({
+
+        behavior: "smooth"
+
+      });
+
+    }
+
+  });
+
+};
+
+document.querySelector("header h1").textContent =
+
+  "MAX COACH AI V5.6";
+
+// FIN DE LA V5.6 - PARTIE 3
+
 </script>
 </body>
 </html>
