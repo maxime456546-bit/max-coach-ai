@@ -3596,7 +3596,97 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V3.2";
 
 // FIN DE LA V3.2
+// ==========================================
+// MAX COACH AI V3.2.1
+// CORRECTION DU CHRONOMETRE
+// ==========================================
 
+function applyRestV321(seconds) {
+
+  seconds = Number(seconds);
+
+  if (!Number.isFinite(seconds) ||
+      seconds < 15 || seconds > 600) return;
+
+  recommendedRestV3 = seconds;
+
+  if (restTimerV3 !== null) return;
+
+  const exists = [...timerDurationV3.options]
+    .some(o => Number(o.value) === seconds);
+
+  if (!exists) {
+    const option = document.createElement("option");
+    option.value = String(seconds);
+    option.textContent = seconds + " secondes";
+    timerDurationV3.appendChild(option);
+  }
+
+  timerDurationV3.value = String(seconds);
+  displayTimerV3(seconds);
+}
+
+document.addEventListener("click", async event => {
+
+  const button = event.target.closest("button");
+
+  if (!button) return;
+
+  if (button.textContent.trim() !==
+      "Commencer mon exercice") return;
+
+  const card = button.closest(".exercise");
+
+  if (!card) return;
+
+  const name = card.querySelector("h3")?.textContent;
+
+  const exercises = program?.program?.days
+    ?.flatMap(day => day.exercises) || [];
+
+  const exercise = exercises.find(
+    ex => ex.name === name
+  );
+
+  if (!exercise) return;
+
+  const type = resolveWeightTypeV31(exercise);
+
+  let seconds = exercise.rest_seconds ?? 90;
+
+  try {
+
+    if (type) {
+      const memory = await getExerciseMemoryV3(
+        name, type
+      );
+
+      seconds = memory?.rest_seconds ?? seconds;
+    }
+
+  } catch (e) {
+    console.warn(e);
+  }
+
+  for (let i = 1; i <= 30; i++) {
+
+    setTimeout(() => {
+
+      if (value("exercise") === name &&
+          restTimerV3 === null) {
+
+        applyRestV321(seconds);
+      }
+
+    }, i * 100);
+  }
+
+}, true);
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V3.2.1";
+
+// FIN DE LA V3.2.1
 </script>
 </body>
 </html>
