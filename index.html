@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Max Coach AI</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{background:#111311;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:24px}
@@ -21,9 +22,13 @@ button:disabled{opacity:.5}
 .secondary{background:#303630;color:white}
 .entry{border-bottom:1px solid #485148;padding:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 [hidden]{display:none!important}
-#status{white-space:pre-wrap}
+#status,#mealStatus,#assumptions{white-space:pre-wrap;overflow-wrap:anywhere}
+.macros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.macros label{font-size:14px;color:#b4bdb4}
+.macros label:first-child{grid-column:1/-1}
 </style>
 </head>
+
 <body>
 
 <small>PERSONAL FITNESS & NUTRITION</small>
@@ -42,31 +47,81 @@ button:disabled{opacity:.5}
 
 <section>
 <h2>🥗 Nutrition</h2>
+
 <select id="mealType">
 <option>Petit-déjeuner</option>
 <option>Déjeuner</option>
 <option>Collation</option>
 <option>Dîner</option>
 </select>
+
 <textarea id="meal" placeholder="Dicte ton repas avec le microphone du clavier iPhone..."></textarea>
+
+<button id="analyzeMeal">✨ Analyser mon repas</button>
+
+<p id="mealStatus" role="status"></p>
+
+<div id="nutritionResult" hidden>
+
+<p>Estimations modifiables avant enregistrement</p>
+
+<div class="macros">
+
+<label>Calories (kcal)
+<input id="calories" type="number" min="0" step="any">
+</label>
+
+<label>Protéines (g)
+<input id="proteins" type="number" min="0" step="any">
+</label>
+
+<label>Glucides (g)
+<input id="carbs" type="number" min="0" step="any">
+</label>
+
+<label>Lipides (g)
+<input id="fats" type="number" min="0" step="any">
+</label>
+
+<label>Fibres (g)
+<input id="fiber" type="number" min="0" step="any">
+</label>
+
+</div>
+
+<p id="assumptions"></p>
+
+</div>
+
 <button id="saveMeal">Enregistrer mon repas</button>
+
 </section>
 
 <section>
+
 <h2>🏋️ Musculation</h2>
+
 <input id="exercise" placeholder="Nom de l'exercice">
 <input id="weight" type="number" min="0" step="0.25" placeholder="Charge en kg">
 <input id="sets" type="number" min="1" step="1" placeholder="Nombre de séries">
 <input id="reps" type="number" min="1" step="1" placeholder="Répétitions par série">
+
 <button id="saveWorkout">Enregistrer mon exercice</button>
+
 </section>
 
 <section>
+
 <h2>📈 Progression physique</h2>
+
 <input id="bodyWeight" type="number" min="1" step="0.1" placeholder="Poids en kg">
+
 <input id="bodyFat" type="number" min="0" max="100" step="0.1" placeholder="Masse grasse en % (facultatif)">
+
 <input id="waist" type="number" min="1" step="0.1" placeholder="Tour de taille en cm (facultatif)">
+
 <button id="saveProgress">Enregistrer mes mesures</button>
+
 </section>
 
 <section>
@@ -84,155 +139,564 @@ button:disabled{opacity:.5}
 <div id="progressHistory"></div>
 </section>
 
+<section>
+
+<h2>🤖 Mon coach IA</h2>
+
+<p>Ton coach personnel en nutrition et musculation.</p>
+
+<textarea id="coachMessage" placeholder="Pose une question à ton coach..."></textarea>
+
+<button id="askCoach">Interroger mon coach</button>
+
+<div id="coachAnswer" style="white-space:pre-wrap;line-height:1.6;margin-top:15px"></div>
+
+</section>
+
 <button id="logout" class="secondary">Se déconnecter</button>
+
 </main>
 
 <script>
+
 const db = supabase.createClient(
 "https://arhxgshjqdgbhzfzxnlp.supabase.co",
 "sb_publishable_CQaH8v_DB7VWqm3Y08D4EQ_xS_Xa9d1"
 );
 
 const $ = id => document.getElementById(id);
+
 const value = id => $(id).value.trim();
+
 const number = id => value(id)==="" ? null : Number(value(id));
+
 const status = msg => $("status").textContent=msg;
 
+const nutrients = [
+"calories",
+"proteins",
+"carbs",
+"fats",
+"fiber"
+];
+
+let analyzedDescription = null;
+
+function resetAnalysis(){
+
+analyzedDescription = null;
+
+$("nutritionResult").hidden = true;
+
+nutrients.forEach(k => $(k).value="");
+
+$("assumptions").textContent="";
+
+$("mealStatus").textContent="";
+
+}
+
+$("meal").addEventListener("input",resetAnalysis);
+
 async function task(button,fn){
+
 button.disabled=true;
-try{await fn()}
-catch(e){status("Erreur : "+e.message)}
-finally{button.disabled=false}
+
+try{
+
+await fn();
+
+}catch(e){
+
+status("Erreur : "+e.message);
+
+}finally{
+
+button.disabled=false;
+
+}
+
+}
+
+async function invoke(name,body){
+
+const {
+data:{session},
+error:sessionError
+}=await db.auth.getSession();
+
+if(sessionError)throw sessionError;
+
+if(!session)throw Error("Connexion requise");
+
+const {data,error}=await db.functions.invoke(name,{
+
+headers:{
+Authorization:"Bearer "+session.access_token
+},
+
+body
+
+});
+
+if(error){
+
+let detail;
+
+try{
+detail=await error.context?.json();
+}catch{}
+
+throw Error(
+detail?.error
+? String(detail.error)+(detail.status?" ("+detail.status+")":"")
+: error.message
+);
+
+}
+
+if(!data)throw Error("Réponse vide");
+
+if(data.error)throw Error(data.error);
+
+return data;
+
 }
 
 $("connect").onclick=()=>task($("connect"),async()=>{
+
 const {error}=await db.auth.signInWithPassword({
+
 email:value("email"),
-password:value("password")
+
+password:$("password").value
+
 });
+
 if(error)throw error;
+
 $("password").value="";
+
 status("Connexion réussie");
+
 await refresh();
+
 });
 
 async function refresh(){
+
 const {data,error}=await db.auth.getUser();
+
 const user=error?null:data.user;
+
 $("login").hidden=!!user;
+
 $("dashboard").hidden=!user;
-if(user)await loadHistory();
-else{
-["mealHistory","workoutHistory","progressHistory"].forEach(id=>$(id).replaceChildren());
+
+if(user){
+
+await loadHistory();
+
+}else{
+
+[
+"mealHistory",
+"workoutHistory",
+"progressHistory",
+"coachAnswer"
+].forEach(id=>$(id).replaceChildren());
+
+[
+"meal",
+"exercise",
+"weight",
+"sets",
+"reps",
+"bodyWeight",
+"bodyFat",
+"waist",
+"coachMessage"
+].forEach(id=>$(id).value="");
+
+resetAnalysis();
+
 }
+
 }
 
 async function save(table,record,fields){
+
 const {error}=await db.from(table).insert(record);
+
 if(error)throw error;
+
 fields.forEach(id=>$(id).value="");
+
 status("Enregistrement réussi !");
+
+try{
+
 await loadHistory();
+
+}catch(e){
+
+status("Enregistrement réussi, mais historique indisponible : "+e.message);
+
 }
 
+}
+
+$("analyzeMeal").onclick=async()=>{
+
+const description=value("meal");
+
+if(!description){
+
+$("mealStatus").textContent="Décris ton repas.";
+
+return;
+
+}
+
+resetAnalysis();
+
+$("analyzeMeal").disabled=true;
+$("saveMeal").disabled=true;
+$("meal").disabled=true;
+$("logout").disabled=true;
+
+$("mealStatus").textContent="Analyse nutritionnelle en cours…";
+
+try{
+
+const data=await invoke("analyze-meal",{description});
+
+for(const k of nutrients){
+
+if(
+typeof data[k]!=="number"||
+!Number.isFinite(data[k])||
+data[k]<0
+){
+
+throw Error("Estimation invalide : "+k);
+
+}
+
+}
+
+for(const k of nutrients){
+
+$(k).value=data[k];
+
+}
+
+analyzedDescription=description;
+
+$("nutritionResult").hidden=false;
+
+$("assumptions").textContent=data.assumptions
+? "Hypothèses : "+(
+Array.isArray(data.assumptions)
+? data.assumptions.join("\n")
+: String(data.assumptions)
+)
+: "";
+
+$("mealStatus").textContent="Analyse terminée. Vérifie les valeurs avant de les enregistrer.";
+
+}catch(e){
+
+$("mealStatus").textContent="Erreur : "+e.message;
+
+}finally{
+
+$("analyzeMeal").disabled=false;
+$("saveMeal").disabled=false;
+$("meal").disabled=false;
+$("logout").disabled=false;
+
+}
+
+};
+
 $("saveMeal").onclick=()=>task($("saveMeal"),async()=>{
-if(!value("meal"))throw Error("Décris ton repas.");
-await save("meals",{
+
+const description=value("meal");
+
+if(!description)throw Error("Décris ton repas.");
+
+const record={
+
 meal_type:value("mealType"),
-description:value("meal")
-},["meal"]);
+
+description
+
+};
+
+if(analyzedDescription===description){
+
+for(const k of nutrients){
+
+const n=number(k);
+
+if(
+n===null||
+!Number.isFinite(n)||
+n<0
+){
+
+throw Error("Vérifie la valeur : "+k);
+
+}
+
+record[k]=n;
+
+}
+
+}else if(!confirm("Enregistrer ce repas sans analyse nutritionnelle ?")){
+
+return;
+
+}
+
+$("meal").disabled=true;
+$("analyzeMeal").disabled=true;
+$("logout").disabled=true;
+
+try{
+
+await save("meals",record,["meal"]);
+
+resetAnalysis();
+
+$("mealStatus").textContent="Repas enregistré !";
+
+}finally{
+
+$("meal").disabled=false;
+$("analyzeMeal").disabled=false;
+$("logout").disabled=false;
+
+}
+
 });
 
 $("saveWorkout").onclick=()=>task($("saveWorkout"),async()=>{
-const w=number("weight"),s=number("sets"),r=number("reps");
-if(!value("exercise")||w===null||w<0||!Number.isInteger(s)||s<1||!Number.isInteger(r)||r<1)
+
+const w=number("weight");
+
+const s=number("sets");
+
+const r=number("reps");
+
+if(
+!value("exercise")||
+w===null||
+!Number.isFinite(w)||
+w<0||
+!Number.isInteger(s)||
+s<1||
+!Number.isInteger(r)||
+r<1
+){
+
 throw Error("Vérifie les champs de ton exercice.");
+
+}
+
 await save("workouts",{
+
 exercise:value("exercise"),
-weight:w,sets:s,reps:r
+
+weight:w,
+
+sets:s,
+
+reps:r
+
 },["exercise","weight","sets","reps"]);
+
 });
 
 $("saveProgress").onclick=()=>task($("saveProgress"),async()=>{
-const w=number("bodyWeight"),f=number("bodyFat"),t=number("waist");
-if(w===null||w<=0||(f!==null&&(f<0||f>100))||(t!==null&&t<=0))
+
+const w=number("bodyWeight");
+
+const f=number("bodyFat");
+
+const t=number("waist");
+
+if(
+w===null||
+!Number.isFinite(w)||
+w<=0||
+(f!==null&&(!Number.isFinite(f)||f<0||f>100))||
+(t!==null&&(!Number.isFinite(t)||t<=0))
+){
+
 throw Error("Vérifie tes mesures.");
+
+}
+
 await save("progress",{
-weight:w,body_fat:f,waist:t
+
+weight:w,
+
+body_fat:f,
+
+waist:t
+
 },["bodyWeight","bodyFat","waist"]);
+
 });
 
 async function history(table,id,format){
+
 const {data,error}=await db.from(table)
-.select("*").order("created_at",{ascending:false}).limit(100);
+
+.select("*")
+
+.order("created_at",{ascending:false})
+
+.limit(100);
+
 if(error)throw error;
+
 $(id).replaceChildren();
-if(!data.length)$(id).textContent="Aucun enregistrement.";
-for(const item of data){
-const div=document.createElement("div");
-div.className="entry";
-div.textContent=new Date(item.created_at).toLocaleString("fr-FR")+"\n"+format(item);
-$(id).appendChild(div);
+
+if(!data.length){
+
+$(id).textContent="Aucun enregistrement.";
+
 }
+
+for(const item of data){
+
+const div=document.createElement("div");
+
+div.className="entry";
+
+div.textContent=
+new Date(item.created_at).toLocaleString("fr-FR")
++"\n"
++format(item);
+
+$(id).appendChild(div);
+
+}
+
+}
+
+function mealFormat(x){
+
+const labels=[
+
+"kcal",
+
+"g protéines",
+
+"g glucides",
+
+"g lipides",
+
+"g fibres"
+
+];
+
+const details=nutrients.map(
+
+(k,i)=>x[k]==null?null:x[k]+" "+labels[i]
+
+).filter(x=>x!==null);
+
+return x.meal_type
+
++"\n"
+
++x.description
+
++"\n"
+
++(details.length
+
+? "Valeurs nutritionnelles : "+details.join(" · ")
+
+: "Non analysé");
+
 }
 
 async function loadHistory(){
+
 await Promise.all([
-history("meals","mealHistory",x=>x.meal_type+"\n"+x.description),
-history("workouts","workoutHistory",x=>x.exercise+"\n"+x.weight+" kg · "+x.sets+" séries × "+x.reps+" répétitions"),
-history("progress","progressHistory",x=>x.weight+" kg"+(x.body_fat!==null?" · "+x.body_fat+" % MG":"")+(x.waist!==null?" · "+x.waist+" cm":""))
+
+history(
+"meals",
+"mealHistory",
+mealFormat
+),
+
+history(
+"workouts",
+"workoutHistory",
+x=>x.exercise+"\n"+x.weight+" kg · "+x.sets+" séries × "+x.reps+" répétitions"
+),
+
+history(
+"progress",
+"progressHistory",
+x=>x.weight+" kg"
++(x.body_fat!=null?" · "+x.body_fat+" % MG":"")
++(x.waist!=null?" · "+x.waist+" cm":"")
+)
+
 ]);
+
 }
 
 $("logout").onclick=()=>task($("logout"),async()=>{
+
 const {error}=await db.auth.signOut();
+
 if(error)throw error;
+
 status("Déconnecté");
+
 await refresh();
+
 });
-const coachSection = document.createElement("section");
 
-coachSection.innerHTML = `
-<h2>🤖 Mon coach IA</h2>
-<p>Ton coach personnel en nutrition et musculation.</p>
-<textarea id="coachMessage"
-placeholder="Pose une question à ton coach..."></textarea>
-<button id="askCoach">Interroger mon coach</button>
-<div id="coachAnswer" style="white-space:pre-wrap;line-height:1.6;margin-top:15px"></div>
-`;
+$("askCoach").onclick=async()=>{
 
-$("logout").before(coachSection);
+const message=value("coachMessage");
 
-$("askCoach").onclick = async () => {
-  const message = $("coachMessage").value.trim();
-  if (!message) return;
+if(!message)return;
 
-  $("askCoach").disabled = true;
-  $("coachAnswer").textContent = "Analyse en cours...";
+$("askCoach").disabled=true;
 
-  try {
-    const { data: { session } } = await db.auth.getSession();
+$("coachAnswer").textContent="Analyse en cours...";
 
-    if (!session) throw new Error("Connexion requise");
+try{
 
-    const { data, error } = await db.functions.invoke("coach-ai", {
-      headers: {
-        Authorization: "Bearer " + session.access_token
-      },
-      body: { message }
-    });
+const data=await invoke("coach-ai",{message});
 
-    if (error) throw error;
-    if (data.error) throw new Error(data.error);
+$("coachAnswer").textContent=data.answer||"Réponse vide";
 
-    $("coachAnswer").textContent = data.answer || "Réponse vide";
-  } catch (e) {
-    $("coachAnswer").textContent = "Erreur : " + e.message;
-  } finally {
-    $("askCoach").disabled = false;
-  }
+}catch(e){
+
+$("coachAnswer").textContent="Erreur : "+e.message;
+
+}finally{
+
+$("askCoach").disabled=false;
+
+}
+
 };
+
 refresh().catch(e=>status(e.message));
+
 </script>
+
 </body>
 </html>
