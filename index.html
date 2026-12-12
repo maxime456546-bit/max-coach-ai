@@ -9250,6 +9250,110 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.7";
 
 // FIN DE LA V5.7 - PARTIE 2
+ // ==========================================
+// MAX COACH AI V5.8 - PARTIE 1
+// ACTIVATION DU SERVICE WORKER
+// ==========================================
+
+const offlineStatusV58 = el("div");
+
+offlineStatusV58.style.padding = "10px";
+offlineStatusV58.style.borderRadius = "12px";
+offlineStatusV58.style.marginBottom = "12px";
+offlineStatusV58.style.fontSize = "13px";
+offlineStatusV58.style.textAlign = "center";
+
+document.querySelector("header").appendChild(
+  offlineStatusV58
+);
+
+let offlineReadyV58 = false;
+
+function updateConnectionV58() {
+
+  if (!navigator.onLine) {
+
+    offlineStatusV58.textContent =
+      "📴 Hors connexion";
+
+    offlineStatusV58.style.background =
+      "rgba(255,182,109,0.12)";
+
+    offlineStatusV58.style.color = "#ffb66d";
+
+  } else {
+
+    offlineStatusV58.textContent =
+      offlineReadyV58
+        ? "🟢 Connecté · Cache application prêt"
+        : "🟢 Connecté";
+
+    offlineStatusV58.style.background =
+      "rgba(114,223,179,0.10)";
+
+    offlineStatusV58.style.color = "#72dfb3";
+
+  }
+
+}
+
+window.addEventListener(
+  "online",
+  updateConnectionV58
+);
+
+window.addEventListener(
+  "offline",
+  updateConnectionV58
+);
+
+async function registerServiceWorkerV58() {
+
+  if (!("serviceWorker" in navigator)) {
+
+    offlineStatusV58.textContent =
+      "Mode hors connexion non compatible";
+
+    return;
+
+  }
+
+  try {
+
+    await navigator.serviceWorker.register(
+      "./sw.js",
+      { scope: "./" }
+    );
+
+    await navigator.serviceWorker.ready;
+
+    offlineReadyV58 = true;
+
+    updateConnectionV58();
+
+    console.log("V5.8 - Service Worker actif");
+
+  } catch (error) {
+
+    offlineStatusV58.textContent =
+      "⚠️ Cache hors connexion indisponible";
+
+    offlineStatusV58.style.color = "#ffb66d";
+
+    console.error(error);
+
+  }
+
+}
+
+updateConnectionV58();
+
+registerServiceWorkerV58();
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.8";
+
+// FIN DE LA V5.8 - PARTIE 1
 </script>
 </body>
 </html>
