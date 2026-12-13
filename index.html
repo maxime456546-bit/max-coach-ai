@@ -19709,6 +19709,204 @@ document.title = "Max coach IA";
 
 // FIN DE LA V5.12.1
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 1
+// SAUVEGARDE DES REPAS EN ATTENTE
+// ==========================================
+
+let pendingMealV5123 = null;
+
+function mealErrorMessageV5123(error){
+
+  switch(error.code){
+
+    case "GEMINI_QUOTA":
+      return "Quota Gemini atteint.";
+
+    case "GEMINI_UNAVAILABLE":
+    case "SERVICE_UNAVAILABLE":
+      return "Gemini temporairement indisponible.";
+
+    case "OFFLINE":
+      return "Tu es hors connexion.";
+
+    case "NETWORK_ERROR":
+      return "Connexion au service IA indisponible.";
+
+    default:
+      return error.message ||
+        "Analyse temporairement indisponible.";
+  }
+}
+
+async function savePendingMealV5123(record){
+
+  if(!user || user.id !== record.user_id){
+    throw Error("Connexion requise.");
+  }
+
+  await read(
+    db.from("meals").upsert(record,{
+      onConflict:"id",
+      ignoreDuplicates:true
+    })
+  );
+}
+
+$("meal").addEventListener("input",()=>{
+  pendingMealV5123 = null;
+});
+
+$("mealType").addEventListener("change",()=>{
+  pendingMealV5123 = null;
+});
+
+$("analyzeMeal").onclick=()=>task(
+  $("analyzeMeal"),
+  async()=>{
+
+    const description = value("meal");
+
+    if(!description){
+      throw Error("Décris ton repas.");
+    }
+
+    if(!user){
+      throw Error("Connexion requise.");
+    }
+
+    resetAnalysis();
+
+    $("meal").disabled = true;
+    $("mealType").disabled = true;
+    $("saveMeal").disabled = true;
+
+    $("mealStatus").style.color = "#ffb66d";
+
+    $("mealStatus").textContent =
+      "Analyse nutritionnelle en cours…";
+
+    try{
+
+      let data;
+
+      try{
+
+        data = validateMeal(
+          await invoke("analyze-meal",{
+            description
+          })
+        );
+
+      }catch(error){
+
+        const message =
+          mealErrorMessageV5123(error);
+
+        if(error.retryable !== true){
+
+          $("mealStatus").textContent =
+            message +
+            " Tu peux enregistrer sans IA.";
+
+          return;
+        }
+
+        if(!pendingMealV5123){
+
+          pendingMealV5123 = {
+            id:crypto.randomUUID(),
+            user_id:user.id,
+            meal_type:value("mealType"),
+            description:description,
+            created_at:new Date().toISOString(),
+            calories:null,
+            proteins:null,
+            carbs:null,
+            fats:null,
+            fiber:null
+          };
+        }
+
+        try{
+
+          await savePendingMealV5123(
+            pendingMealV5123
+          );
+
+        }catch(saveError){
+
+          $("mealStatus").textContent =
+            message +
+            " Repas non enregistré. " +
+            "Ta description est conservée " +
+            "dans le formulaire.";
+
+          return;
+        }
+
+        pendingMealV5123 = null;
+
+        $("meal").value = "";
+
+        resetAnalysis();
+
+        $("mealStatus").style.color =
+          "#ffb66d";
+
+        $("mealStatus").textContent =
+          "⏳ " + message +
+          " Repas enregistré. " +
+          "Analyse en attente dans ton journal.";
+
+        try{
+
+          await loadMeals();
+          await loadDaily();
+
+        }catch(refreshError){
+
+          status(
+            "Repas enregistré. " +
+            "Actualisation du journal indisponible."
+          );
+        }
+
+        return;
+      }
+
+      nutrients.forEach(k=>{
+        $(k).value = data[k];
+      });
+
+      analyzedDescription = description;
+
+      $("nutritionResult").hidden = false;
+
+      $("assumptions").textContent =
+        Array.isArray(data.assumptions)
+        ? data.assumptions.join("\n")
+        : String(data.assumptions || "");
+
+      $("mealStatus").style.color =
+        "#72dfb3";
+
+      $("mealStatus").textContent =
+        "✓ Analyse terminée. " +
+        "Vérifie les estimations avant enregistrement.";
+
+    }finally{
+
+      $("meal").disabled = false;
+      $("mealType").disabled = false;
+      $("saveMeal").disabled = false;
+
+    }
+  }
+);
+
+// FIN DE LA V5.12.3 - PARTIE 1
+
 
 
 </script>
