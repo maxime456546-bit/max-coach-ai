@@ -21440,6 +21440,40 @@ document.title = "Max coach IA";
 
 // FIN DE LA V5.12.4
 
+      // MAX COACH IA V5.12.4.1
+// CORRECTION DES LIBELLES NUTRITION
+
+const mealButtonObserverV51241 =
+  new MutationObserver(()=>{
+
+    const expected =
+      analyzedDescription !== null &&
+      analyzedDescription === value("meal")
+
+      ? "✓ Enregistrer mon repas analysé"
+
+      : "Enregistrer et analyser plus tard";
+
+    if($("saveMeal").textContent !== expected){
+
+      $("saveMeal").textContent = expected;
+
+    }
+
+  });
+
+mealButtonObserverV51241.observe(
+  $("saveMeal"),
+  {
+    childList:true,
+    characterData:true,
+    subtree:true
+  }
+);
+
+updateMealButtonsV5124();
+
+// FIN DE LA V5.12.4.1
 
 </script>
 </body>
