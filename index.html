@@ -13134,6 +13134,447 @@ loadDaily = async function () {
 renderNutritionRingsV5102();
 
 // FIN DE LA V5.10 - PARTIE 2
+ // ==========================================
+// MAX COACH IA V5.10 - PARTIE 3
+// PREMIUM WORKOUT EXPERIENCE
+// ==========================================
+
+const workoutStyleV5103 = document.createElement("style");
+
+workoutStyleV5103.textContent = `
+
+/* COULEURS NUTRITIONNELLES */
+
+#dailyTotals > .metric:nth-of-type(3) {
+  --nutrient-color: #60caff;
+}
+
+#dailyTotals > .metric:nth-of-type(4) {
+  --nutrient-color: #b6a0ff;
+}
+
+#dailyTotals > .metric:nth-of-type(5) {
+  --nutrient-color: #f58da8;
+}
+
+#dailyTotals > .metric:nth-of-type(6) {
+  --nutrient-color: #72dfb3;
+}
+
+#dailyTotals > .metric {
+  border-left-color: var(--nutrient-color, #ffb66d) !important;
+}
+
+#dailyTotals > .metric h3,
+#dailyTotals > .metric > small:first-child {
+  color: var(--nutrient-color, #ffb66d) !important;
+}
+
+#dailyTotals > .metric .fill {
+  background: var(--nutrient-color, #ffb66d) !important;
+}
+
+
+/* SERIES COMPACTES */
+
+.compactSetsV5103 {
+  display: grid;
+  gap: 7px;
+  margin: 18px 0 8px;
+}
+
+.compactSetsV5103 > .exercise {
+  display: grid !important;
+
+  grid-template-columns:
+    34px
+    repeat(3, minmax(0, 1fr));
+
+  align-items: end;
+  gap: 7px;
+
+  padding: 9px;
+  margin: 0 !important;
+
+  background: #141d2e;
+  border: 1px solid #ffffff0d;
+  border-radius: 13px;
+}
+
+.compactSetsV5103 > .exercise > small {
+  align-self: center;
+  text-align: center;
+  font-size: 11px;
+  color: #a4afc4;
+  font-weight: 700;
+}
+
+.compactSetsV5103 label {
+  display: block;
+  min-width: 0;
+  font-size: 11px;
+  color: #a4afc4;
+  text-align: center;
+}
+
+.compactSetsV5103 input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0 0;
+  padding: 11px 3px;
+  text-align: center;
+
+  font-size: 17px;
+  font-weight: 700;
+
+  color: #f5f7fc;
+  background: #273247;
+
+  border: 1px solid #ffffff12;
+  border-radius: 10px;
+}
+
+.compactSetsV5103 input:focus {
+  outline: 2px solid #60caff;
+  outline-offset: 0;
+}
+
+.compactSetsV5103 input[data-local-field="weight"] {
+  color: #60caff;
+}
+
+.compactSetsV5103 input[data-local-field="rir"] {
+  color: #b6a0ff;
+}
+
+
+/* CHRONOMETRE PREMIUM */
+
+.premiumTimerV5103 {
+  background: linear-gradient(
+    145deg,
+    #14243a,
+    #101827
+  ) !important;
+
+  border: 1px solid #60caff25 !important;
+  border-radius: 22px !important;
+  padding: 16px !important;
+  margin: 16px 0 !important;
+}
+
+.premiumTimerV5103 h3 {
+  font-size: 14px;
+  color: #a4afc4;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.premiumTimerV5103 select {
+  font-size: 13px;
+  text-align: center;
+}
+
+.premiumTimerV5103 button {
+  font-size: 13px;
+  min-height: 44px;
+}
+
+.timerControlsV5103 {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  gap: 8px;
+}
+
+.timerControlsV5103 button:first-child {
+  background: #60caff !important;
+  color: #101827 !important;
+}
+
+.timerControlsV5103 button:last-child {
+  background: #273247 !important;
+  color: white !important;
+}
+
+
+/* VALIDATION DES SERIES */
+
+.saveWorkoutV5103 {
+  background: linear-gradient(
+    135deg,
+    #72dfb3,
+    #4ecfa0
+  ) !important;
+
+  color: #10251b !important;
+  font-size: 16px !important;
+  min-height: 54px !important;
+  box-shadow: 0 5px 18px #72dfb320;
+}
+
+.premiumWorkoutV5103 h3 {
+  line-height: 1.3;
+}
+
+.premiumWorkoutV5103 textarea {
+  min-height: 70px;
+}
+
+.premiumWorkoutV5103 button svg {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+.premiumWorkoutV5103 .bar {
+  height: 8px;
+  background: #303b50;
+}
+
+.premiumWorkoutV5103 .fill {
+  border-radius: 20px;
+}
+
+@media (max-width: 380px) {
+
+  .compactSetsV5103 > .exercise {
+    grid-template-columns:
+      26px repeat(3, minmax(0, 1fr));
+
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .compactSetsV5103 label {
+    font-size: 10px;
+  }
+
+}
+
+`;
+
+document.head.appendChild(workoutStyleV5103);
+
+
+// ==========================================
+// HABILLAGE DE L'ENTRAINEMENT LOCAL
+// ==========================================
+
+function styleWorkoutV5103() {
+
+  offlineViewV58.classList.add(
+    "premiumWorkoutV5103"
+  );
+
+  const inputs = offlineViewV58.querySelectorAll(
+    'input[data-local-field="weight"]'
+  );
+
+  inputs.forEach(input => {
+
+    const row = input.closest(".exercise");
+
+    if (!row) return;
+
+    row.parentElement.classList.add(
+      "compactSetsV5103"
+    );
+
+    const series = row.querySelector("small");
+
+    if (series) {
+
+      series.textContent =
+        series.textContent.replace(
+          /^Série\s+/,
+          ""
+        );
+
+    }
+
+    row.querySelectorAll(
+      "label"
+    ).forEach(label => {
+
+      const field = label.querySelector("input");
+
+      if (!field) return;
+
+      const key = field.dataset.localField;
+
+      if (!field.hasAttribute("aria-label")) {
+
+        field.setAttribute(
+          "aria-label",
+          label.textContent.trim() +
+          " · Série " +
+          (series?.textContent || "")
+        );
+
+      }
+
+      const textNode = [...label.childNodes].find(
+        node => node.nodeType === 3
+      );
+
+      if (!textNode) return;
+
+      if (key === "weight") {
+
+        const original = textNode.textContent;
+
+        textNode.textContent =
+          original.includes("haltère")
+            ? "kg / halt."
+            : original.includes("Lest")
+              ? "Lest kg"
+              : "kg";
+
+      }
+
+      if (key === "reps") {
+        textNode.textContent = "Rép.";
+      }
+
+      if (key === "rir") {
+        textNode.textContent = "RIR";
+      }
+
+    });
+
+  });
+
+  offlineViewV58.querySelectorAll(
+    "button"
+  ).forEach(button => {
+
+    if (
+      button.textContent.includes(
+        "Enregistrer mes séries"
+      )
+    ) {
+
+      button.classList.add(
+        "saveWorkoutV5103"
+      );
+
+    }
+
+  });
+
+}
+
+
+// ==========================================
+// HABILLAGE DU CHRONOMETRE EXISTANT
+// ==========================================
+
+const previousTimerV5103 =
+  addOfflineTimerV587;
+
+addOfflineTimerV587 = function(
+  card, seconds, context
+) {
+
+  previousTimerV5103(
+    card, seconds, context
+  );
+
+  const timer = card.lastElementChild;
+
+  if (!timer) return;
+
+  timer.classList.add(
+    "premiumTimerV5103"
+  );
+
+  const buttons = [
+    ...timer.querySelectorAll("button")
+  ];
+
+  if (buttons.length !== 3) return;
+
+  const [start, recommended, reset] =
+    buttons;
+
+  const controls = el(
+    "div",
+    undefined,
+    "timerControlsV5103"
+  );
+
+  start.textContent = "▶ Démarrer";
+
+  reset.textContent = "↺";
+
+  reset.setAttribute(
+    "aria-label",
+    "Réinitialiser le chronomètre"
+  );
+
+  recommended.textContent =
+    "Utiliser le repos recommandé";
+
+  timer.appendChild(controls);
+
+  controls.append(start, reset);
+
+  timer.appendChild(recommended);
+
+};
+
+
+// ==========================================
+// ACTUALISATION DE L'INTERFACE
+// ==========================================
+
+const previousWorkoutRenderV5103 =
+  renderOfflineTrainingV58;
+
+renderOfflineTrainingV58 = async function() {
+
+  await previousWorkoutRenderV5103();
+
+  styleWorkoutV5103();
+
+};
+
+const workoutObserverV5103 =
+  new MutationObserver(records => {
+
+    const newFields = records.some(record =>
+      [...record.addedNodes].some(node =>
+        node.nodeType === 1 &&
+        (
+          node.matches?.(
+            "input[data-local-field]"
+          ) ||
+          node.querySelector?.(
+            "input[data-local-field]"
+          )
+        )
+      )
+    );
+
+    if (newFields) {
+      styleWorkoutV5103();
+    }
+
+  });
+
+workoutObserverV5103.observe(
+  offlineViewV58,
+  {
+    childList: true,
+    subtree: true
+  }
+);
+
+styleWorkoutV5103();
+
+// FIN DE LA V5.10 - PARTIE 3
 </script>
 </body>
 </html>
