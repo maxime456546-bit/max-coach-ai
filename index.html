@@ -19907,6 +19907,122 @@ $("analyzeMeal").onclick=()=>task(
 
 // FIN DE LA V5.12.3 - PARTIE 1
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 2
+// JOURNAL NUTRITIONNEL - ANALYSE EN ATTENTE
+// ==========================================
+
+const previousJournalCardV5123 =
+  journalCardV5112;
+
+journalCardV5112 = function(x){
+
+  const card = previousJournalCardV5123(x);
+
+  const incomplete = nutrients.some(
+    k => x[k] == null
+  );
+
+  if(!incomplete){
+    return card;
+  }
+
+  const header = card.querySelector(
+    ".journalMealHeaderV5112"
+  );
+
+  const badge = el(
+    "span",
+    "⏳ En attente",
+    "pendingMealBadgeV5123"
+  );
+
+  if(header){
+    header.after(badge);
+  }
+
+  const notice = card.querySelector(
+    ".journalNoticeV5112"
+  );
+
+  if(notice){
+
+    notice.textContent =
+      "Analyse nutritionnelle en attente. " +
+      "Les valeurs manquantes ne sont pas comptabilisées.";
+
+    notice.style.color = "#ffb66d";
+
+  }
+
+  const analyzeButton = [
+    ...card.querySelectorAll("button")
+  ].find(b =>
+    b.textContent.includes("Analyser ce repas")
+  );
+
+  if(analyzeButton){
+
+    analyzeButton.textContent =
+      "✨ Analyser mon repas";
+
+    analyzeButton.style.background =
+      "rgba(182,160,255,.12)";
+
+    analyzeButton.style.color =
+      "#b6a0ff";
+
+    analyzeButton.style.border =
+      "1px solid rgba(182,160,255,.25)";
+
+    const previousClick = analyzeButton.onclick;
+
+    analyzeButton.onclick = function(){
+
+      if(!navigator.onLine){
+
+        if(notice){
+          notice.textContent =
+            "Hors connexion. Analyse à relancer plus tard.";
+        }
+
+        return;
+      }
+
+      return previousClick.call(this);
+
+    };
+  }
+
+  return card;
+};
+
+const mealStyleV5123 = document.createElement("style");
+
+mealStyleV5123.textContent = `
+
+.pendingMealBadgeV5123 {
+
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 8px 0;
+  padding: 6px 11px;
+  border-radius: 20px;
+  background: rgba(255,182,109,.12);
+  border: 1px solid rgba(255,182,109,.22);
+  color: #ffb66d;
+  font-size: 11px;
+  font-weight: 700;
+
+}
+
+`;
+
+document.head.appendChild(mealStyleV5123);
+
+// FIN DE LA V5.12.3 - PARTIE 2
+
 
 
 </script>
