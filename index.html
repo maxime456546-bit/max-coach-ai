@@ -17396,6 +17396,659 @@ if (user) {
 
 
 // FIN DE LA V5.11 - PARTIE 2
+      
+// ==========================================
+// MAX COACH IA V5.11 - PARTIE 3
+// NUTRITION DASHBOARD PREMIUM
+// ==========================================
+
+const dashboardNutritionStyleV5113 = el("style");
+
+dashboardNutritionStyleV5113.textContent = `
+
+.nutritionDashboardV5113 {
+  background: linear-gradient(
+    145deg, #202a3a, #171d2b
+  ) !important;
+  border: 1px solid #ffb66d20 !important;
+}
+
+.nutritionHeadingV5113 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffb66d !important;
+  font-size: 19px;
+  margin: 0 0 16px;
+}
+
+.nutritionHeadingV5113 svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nutritionHeroV5113 {
+  display: grid;
+  grid-template-columns: 115px minmax(0,1fr);
+  align-items: center;
+  gap: 15px;
+  margin: 15px 0 22px;
+}
+
+.nutritionHeroV5113 svg {
+  width: 100%;
+  height: auto;
+}
+
+.nutritionCaloriesV5113 {
+  color: #ffb66d;
+  font-size: 32px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -1px;
+}
+
+.nutritionSubV5113 {
+  color: #aab6c9;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 5px;
+}
+
+.nutritionMacroRowV5113 {
+  margin: 15px 0;
+}
+
+.nutritionMacroLabelV5113 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--macro);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+.nutritionTrackV5113 {
+  height: 6px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: color-mix(
+    in srgb, var(--macro) 15%, transparent
+  );
+}
+
+.nutritionFillV5113 {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--macro);
+  transition: width .4s ease;
+}
+
+.nutritionDateV5113 {
+  font-size: 11px;
+  color: #aab6c9;
+  margin-left: auto;
+  font-weight: 400;
+  text-transform: capitalize;
+}
+
+#page-nutrition .mealChoicesV511 {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 6px;
+}
+
+#page-nutrition .mealChoiceV511 {
+  min-height: 76px;
+  padding: 10px 2px;
+  font-size: 11px;
+  border-radius: 13px;
+  gap: 8px;
+}
+
+#page-nutrition .mealChoiceV511 svg {
+  width: 23px;
+  height: 23px;
+}
+
+#page-nutrition #meal {
+  min-height: 95px;
+}
+
+#page-nutrition section {
+  scroll-margin-top: 25px;
+}
+
+.nutritionJournalFoldV5113 > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  color: #ffb66d;
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.nutritionJournalFoldV5113 > summary
+::-webkit-details-marker {
+  display: none;
+}
+
+.nutritionJournalFoldV5113 > summary svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.nutritionJournalFoldV5113 > summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 24px;
+}
+
+.nutritionJournalFoldV5113[open]
+> summary::after {
+  content: "−";
+}
+
+`;
+
+document.head.appendChild(
+  dashboardNutritionStyleV5113
+);
+
+
+// ICONES ET TITRES
+
+function nutritionHeadingV5113(
+  heading, title, icon
+) {
+
+  heading.classList.add(
+    "nutritionHeadingV5113"
+  );
+
+  heading.replaceChildren();
+
+  const symbol = el("span");
+
+  symbol.innerHTML = icon;
+
+  symbol.style.display = "inline-flex";
+  symbol.style.flexShrink = "0";
+
+  heading.append(
+    symbol,
+    el("span", title)
+  );
+
+}
+
+const calendarIconV5113 =
+  '<svg viewBox="0 0 24 24" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.7" ' +
+  'stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="3" y="5" width="18" height="16" rx="3"/>' +
+  '<path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/>' +
+  '</svg>';
+
+nutritionHeadingV5113(
+  mealTitleV511,
+  "Ajouter un repas",
+  nutritionIconV511("utensils")
+);
+
+
+// BOUTONS REPAS PLUS COMPACTS
+
+const shortMealNamesV5113 = {
+
+  "Petit-déjeuner": "Matin",
+  "Déjeuner": "Midi",
+  "Collation": "Collation",
+  "Dîner": "Soir"
+
+};
+
+mealChoicesV511
+  .querySelectorAll("button")
+  .forEach(button => {
+
+    const name = button.dataset.meal;
+    const label = button.querySelector("span");
+
+    if (label) {
+      label.textContent =
+        shortMealNamesV5113[name] || name;
+    }
+
+    button.setAttribute("aria-label", name);
+    button.title = name;
+
+  });
+
+
+// NOUVEAU TABLEAU DE BORD
+
+const nutritionDashboardV5113 = el(
+  "section", undefined,
+  "nutritionDashboardV5113"
+);
+
+mealSectionV511.before(
+  nutritionDashboardV5113
+);
+
+const nutritionDashboardTitleV5113 =
+  el("h2");
+
+nutritionHeadingV5113(
+  nutritionDashboardTitleV5113,
+  "Ma journée",
+  nutritionIconV511("target")
+);
+
+const nutritionDashboardDateV5113 = el(
+  "span", undefined, "nutritionDateV5113"
+);
+
+nutritionDashboardTitleV5113.appendChild(
+  nutritionDashboardDateV5113
+);
+
+const nutritionDashboardContentV5113 =
+  el("div");
+
+nutritionDashboardContentV5113.appendChild(
+  el("p", "Chargement de ta journée...")
+);
+
+nutritionDashboardV5113.append(
+  nutritionDashboardTitleV5113,
+  nutritionDashboardContentV5113
+);
+
+
+// CALCUL DES TOTAUX DU JOUR
+
+function renderNutritionDashboardV5113() {
+
+  const today = localDate();
+
+  nutritionDashboardDateV5113.textContent =
+    new Date().toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "long"
+    });
+
+  const meals = journalDataV5112.filter(
+    x => localDate(
+      new Date(x.created_at)
+    ) === today
+  );
+
+  const totals = nutrients.map(k => {
+
+    const values = meals.map(x => {
+
+      if (k === "proteins") {
+        return x.proteins ?? x.protein;
+      }
+
+      if (k === "fats") {
+        return x.fats ?? x.fat;
+      }
+
+      return x[k];
+
+    });
+
+    const known = values.filter(
+      x => x != null &&
+      Number.isFinite(Number(x))
+    );
+
+    return {
+
+      total: known.reduce(
+        (sum,x) => sum + Number(x), 0
+      ),
+
+      complete: known.length === meals.length,
+
+      available:
+        known.length > 0 || meals.length === 0
+
+    };
+
+  });
+
+  const targets = nutrients.map(k => {
+
+    const n = Number(goals?.[k]);
+
+    return Number.isFinite(n) && n > 0
+      ? n : null;
+
+  });
+
+  const colors = [
+
+    "#ffb66d",
+    "#60caff",
+    "#b6a0ff",
+    "#f58da8",
+    "#72dfb3"
+
+  ];
+
+  const percentages = totals.map((x,i) => {
+
+    if (!targets[i]) return 0;
+
+    return Math.max(
+      0, x.total / targets[i] * 100
+    );
+
+  });
+
+  const content =
+    nutritionDashboardContentV5113;
+
+  content.replaceChildren();
+
+  const hero = el(
+    "div", undefined, "nutritionHeroV5113"
+  );
+
+  const rings = el("div");
+
+  let svg =
+    '<svg viewBox="0 0 120 120">';
+
+  colors.forEach((color,i) => {
+
+    const radius = 53 - i * 9;
+    const circumference = 2 * Math.PI * radius;
+
+    const progress =
+      Math.min(100, percentages[i]) / 100;
+
+    svg +=
+      '<circle cx="60" cy="60" r="' +
+      radius + '" fill="none" stroke="' +
+      color + '" stroke-opacity=".25" ' +
+      'stroke-width="6"/>';
+
+    if (progress > 0) {
+
+      svg +=
+        '<circle cx="60" cy="60" r="' +
+        radius + '" fill="none" stroke="' +
+        color + '" stroke-width="6" ' +
+        'stroke-linecap="round" ' +
+        'stroke-dasharray="' +
+        (circumference * progress) + ' ' +
+        circumference + '" ' +
+        'transform="rotate(-90 60 60)"/>';
+
+    }
+
+  });
+
+  const percentLabel =
+    targets[0] && totals[0].available
+    ? Math.round(percentages[0]) + "%"
+    : "—";
+
+  svg +=
+    '<text x="60" y="59" fill="#ffffff" ' +
+    'font-size="17" font-weight="700" ' +
+    'text-anchor="middle">' +
+    percentLabel + '</text>';
+
+  svg +=
+    '<text x="60" y="71" fill="#aab6c9" ' +
+    'font-size="7" text-anchor="middle">' +
+    'CALORIES</text></svg>';
+
+  rings.innerHTML = svg;
+
+  const calorieBox = el("div");
+
+  const remaining = targets[0] === null
+    ? null
+    : targets[0] - totals[0].total;
+
+  const calorieValue =
+    !totals[0].available
+    ? "—"
+    : remaining === null
+      ? journalNumberV5112(totals[0].total)
+      : journalNumberV5112(Math.abs(remaining));
+
+  const calorieLabel =
+    remaining === null
+    ? "kcal enregistrées"
+    : remaining < 0
+      ? "kcal au-dessus de l'objectif"
+      : "kcal restantes";
+
+  calorieBox.append(
+
+    el("div", calorieValue,
+      "nutritionCaloriesV5113"),
+
+    el("div",
+      calorieLabel +
+      (!totals[0].complete ? " · estimation partielle" : ""),
+      "nutritionSubV5113"),
+
+    el("div",
+      journalNumberV5112(totals[0].total) +
+      (targets[0]
+        ? " / " + journalNumberV5112(targets[0])
+        : "") + " kcal",
+      "nutritionSubV5113"),
+
+    el("div",
+      meals.length +
+      (meals.length > 1
+        ? " repas enregistrés"
+        : " repas enregistré"),
+      "nutritionSubV5113")
+
+  );
+
+  hero.append(rings, calorieBox);
+  content.appendChild(hero);
+
+
+  // BARRES DES MACRONUTRIMENTS
+
+  for (let i = 1; i < nutrients.length; i++) {
+
+    const row = el(
+      "div", undefined,
+      "nutritionMacroRowV5113"
+    );
+
+    row.style.setProperty(
+      "--macro", colors[i]
+    );
+
+    const label = el(
+      "div", undefined,
+      "nutritionMacroLabelV5113"
+    );
+
+    const amount = totals[i].available
+      ? journalNumberV5112(totals[i].total)
+      : "—";
+
+    label.append(
+
+      el("span", labels[i]),
+
+      el("span",
+        amount +
+        (targets[i]
+          ? " / " + journalNumberV5112(targets[i])
+          : "") + " g" +
+        (!totals[i].complete ? " *" : "")
+      )
+
+    );
+
+    const track = el(
+      "div", undefined,
+      "nutritionTrackV5113"
+    );
+
+    const fill = el(
+      "div", undefined,
+      "nutritionFillV5113"
+    );
+
+    fill.style.width =
+      Math.min(100, percentages[i]) + "%";
+
+    track.appendChild(fill);
+
+    row.append(label, track);
+
+    content.appendChild(row);
+
+  }
+
+  if (totals.some(x => !x.complete)) {
+
+    content.appendChild(
+      el("p",
+        "* Certains repas ont des valeurs " +
+        "nutritionnelles manquantes. " +
+        "Les totaux sont partiels.",
+        "nutritionSubV5113"
+      )
+    );
+
+  }
+
+  if (!goals) {
+
+    content.appendChild(
+      el("p",
+        "Aucun objectif nutritionnel actif.",
+        "nutritionSubV5113"
+      )
+    );
+
+  }
+
+}
+
+
+// JOURNAL ALIMENTAIRE REPLIABLE
+
+const journalFoldV5113 = el(
+  "details", undefined,
+  "nutritionJournalFoldV5113"
+);
+
+const journalSummaryV5113 = el("summary");
+
+journalSummaryV5113.innerHTML =
+  calendarIconV5113;
+
+journalSummaryV5113.appendChild(
+  el("span", "Mon journal alimentaire")
+);
+
+const journalBodyV5113 = el("div");
+
+journalBodyV5113.style.paddingTop = "15px";
+
+Array.from(journalSectionV5112.children)
+  .forEach(node => {
+
+    if (node !== journalTitleV5112) {
+      journalBodyV5113.appendChild(node);
+    }
+
+  });
+
+journalFoldV5113.append(
+  journalSummaryV5113,
+  journalBodyV5113
+);
+
+journalSectionV5112.replaceChildren(
+  journalFoldV5113
+);
+
+goalsSectionV511.before(
+  journalSectionV5112
+);
+
+
+// ACTUALISATION AUTOMATIQUE
+
+const previousRenderJournalV5113 =
+  renderJournalV5112;
+
+renderJournalV5112 = function() {
+
+  previousRenderJournalV5113();
+
+  renderNutritionDashboardV5113();
+
+};
+
+const previousLoadGoalsV5113 = loadGoals;
+
+loadGoals = async function(...args) {
+
+  const result =
+    await previousLoadGoalsV5113(...args);
+
+  renderNutritionDashboardV5113();
+
+  return result;
+
+};
+
+document.addEventListener(
+  "visibilitychange",
+  () => {
+
+    if (!document.hidden && user) {
+      renderNutritionDashboardV5113();
+    }
+
+  }
+);
+
+if (user) {
+
+  loadMeals().catch(error => {
+
+    nutritionDashboardContentV5113
+      .replaceChildren(
+        el("p",
+          "Bilan indisponible : " +
+          error.message
+        )
+      );
+
+  });
+
+}
+
+
+// FIN DE LA V5.11 - PARTIE 3
+
 
 </script>
 </body>
