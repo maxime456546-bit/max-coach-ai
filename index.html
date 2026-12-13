@@ -21539,7 +21539,99 @@ loadSets = async function (...args) {
 };
 
 // FIN ACTUALISATION MEMOIRE SPORTIVE V5.12.2
+// V5.12.2 - NETTOYAGE DES SEANCES SUPPRIMEES
 
+async function cleanDeletedSessionsV5122() {
+
+  if (!user?.id || !navigator.onLine) return;
+
+  const userId = user.id;
+
+  const database = await openOfflineDatabaseV58();
+
+  const rows = await new Promise((resolve, reject) => {
+
+    const transaction =
+      database.transaction("sessions", "readonly");
+
+    const request =
+      transaction.objectStore("sessions").getAll();
+
+    request.onsuccess = () => resolve(request.result);
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+  const archived = rows.filter(row =>
+    row.user_id === userId &&
+    row.sync_status === "synced" &&
+    row.server_id
+  );
+
+  for (const row of archived) {
+
+    const { data, error } = await db
+      .from("deleted_training_sessions")
+      .select("offline_sync_id")
+      .eq("user_id", userId)
+      .eq("offline_sync_id", row.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data || user?.id !== userId) continue;
+
+    await new Promise((resolve, reject) => {
+
+      const transaction = database.transaction(
+        ["sessions", "outbox"],
+        "readwrite"
+      );
+
+      transaction.objectStore("sessions")
+        .delete([userId, row.id]);
+
+      transaction.objectStore("outbox")
+        .delete([userId, row.id]);
+
+      transaction.oncomplete = () => resolve();
+
+      transaction.onerror = () =>
+        reject(transaction.error);
+
+      transaction.onabort = () =>
+        reject(transaction.error ||
+          new Error("Nettoyage annulé"));
+
+    });
+
+  }
+
+}
+
+const previousDownloadV5122 = downloadTrainingDataV58;
+
+downloadTrainingDataV58 = async function (...args) {
+
+  const result =
+    await previousDownloadV5122.apply(this, args);
+
+  try {
+
+    await cleanDeletedSessionsV5122();
+
+  } catch (error) {
+
+    console.warn("Nettoyage différé :", error);
+
+  }
+
+  return result;
+
+};
+
+// FIN V5.12.2 - NETTOYAGE LOCAL
 </script>
 </body>
 </html>
