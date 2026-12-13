@@ -20379,6 +20379,406 @@ setTimeout(()=>{
 
 // FIN DE LA V5.12.3 - PARTIE 4
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 5
+// INTERFACE NUTRITION HORS CONNEXION
+// ==========================================
+
+const offlineNutritionV5123 = el("main");
+
+offlineNutritionV5123.hidden = true;
+
+$("dashboard").after(offlineNutritionV5123);
+
+const nutritionPanelV5123 = el("section");
+
+offlineNutritionV5123.appendChild(
+  nutritionPanelV5123
+);
+
+const nutritionTitleV5123 = el(
+  "h2","🥗 Ma nutrition hors connexion"
+);
+
+nutritionTitleV5123.style.color = "#ffb66d";
+
+nutritionPanelV5123.appendChild(
+  nutritionTitleV5123
+);
+
+nutritionPanelV5123.appendChild(
+  el("p",
+    "Enregistre tes repas maintenant. " +
+    "Analyse-les plus tard avec ton coach IA."
+  )
+);
+
+const offlineMealTypeV5123 = el("select");
+
+[
+  "Petit-déjeuner",
+  "Déjeuner",
+  "Collation",
+  "Dîner"
+].forEach(type=>{
+
+  const option = el("option",type);
+
+  option.value = type;
+
+  offlineMealTypeV5123.appendChild(option);
+});
+
+nutritionPanelV5123.appendChild(
+  offlineMealTypeV5123
+);
+
+const offlineMealTextV5123 = el("textarea");
+
+offlineMealTextV5123.placeholder =
+  "Décris ton repas et les quantités…";
+
+nutritionPanelV5123.appendChild(
+  offlineMealTextV5123
+);
+
+const offlineMealSaveV5123 = el(
+  "button","Enregistrer mon repas"
+);
+
+offlineMealSaveV5123.style.background =
+  "#72dfb3";
+
+offlineMealSaveV5123.style.color =
+  "#10131c";
+
+nutritionPanelV5123.appendChild(
+  offlineMealSaveV5123
+);
+
+const offlineMealStatusV5123 = el("p");
+
+nutritionPanelV5123.appendChild(
+  offlineMealStatusV5123
+);
+
+const offlineMealListV5123 = el("section");
+
+offlineNutritionV5123.appendChild(
+  offlineMealListV5123
+);
+
+async function renderOfflineMealsV5123(){
+
+  const records = await getLocalMealsV5123();
+
+  offlineMealListV5123.replaceChildren();
+
+  offlineMealListV5123.appendChild(
+    el("h3",
+      "Repas à synchroniser (" +
+      records.length + ")"
+    )
+  );
+
+  if(!records.length){
+
+    offlineMealListV5123.appendChild(
+      el("p","Aucun repas en attente.")
+    );
+
+    return;
+  }
+
+  records.sort((a,b)=>
+    b.created_at.localeCompare(a.created_at)
+  );
+
+  for(const record of records){
+
+    const card = el("div",undefined,"exercise");
+
+    card.appendChild(
+      el("strong",record.meal_type)
+    );
+
+    card.appendChild(
+      el("p",record.description)
+    );
+
+    card.appendChild(
+      el("small",
+        new Date(record.created_at)
+          .toLocaleString("fr-FR")
+      )
+    );
+
+    const badge = el(
+      "div",
+      "⏳ Synchronisation en attente",
+      "pendingMealBadgeV5123"
+    );
+
+    card.appendChild(badge);
+
+    const remove = el(
+      "button","Supprimer","danger"
+    );
+
+    remove.onclick = async()=>{
+
+      if(syncingMealsV5123){
+
+        alert("Synchronisation en cours.");
+
+        return;
+      }
+
+      if(!confirm("Supprimer ce repas local ?")){
+        return;
+      }
+
+      try{
+
+        await removeLocalMealV5123(record.id);
+
+        await renderOfflineMealsV5123();
+
+        await updateLocalMealCounterV5123();
+
+      }catch(error){
+
+        alert(error.message);
+      }
+    };
+
+    card.appendChild(remove);
+
+    offlineMealListV5123.appendChild(card);
+  }
+}
+
+offlineMealSaveV5123.onclick = async()=>{
+
+  const description =
+    offlineMealTextV5123.value.trim();
+
+  if(!description){
+
+    alert("Décris ton repas.");
+
+    return;
+  }
+
+  offlineMealSaveV5123.disabled = true;
+
+  try{
+
+    const accountId = await offlineAccountV58();
+
+    const record = {
+      id:crypto.randomUUID(),
+      user_id:accountId,
+      meal_type:offlineMealTypeV5123.value,
+      description,
+      created_at:new Date().toISOString(),
+      calories:null,
+      proteins:null,
+      carbs:null,
+      fats:null,
+      fiber:null
+    };
+
+    await storeLocalMealV5123(record);
+
+    offlineMealTextV5123.value = "";
+
+    offlineMealStatusV5123.style.color =
+      "#72dfb3";
+
+    offlineMealStatusV5123.textContent =
+      "✓ Repas sauvegardé sur ton appareil.";
+
+    await renderOfflineMealsV5123();
+
+    await updateLocalMealCounterV5123();
+
+    if(navigator.onLine){
+
+      await syncLocalMealsV5123();
+
+      await renderOfflineMealsV5123();
+    }
+
+  }catch(error){
+
+    offlineMealStatusV5123.textContent =
+      error.message;
+
+  }finally{
+
+    offlineMealSaveV5123.disabled = false;
+  }
+};
+
+async function openOfflineNutritionV5123(){
+
+  await offlineAccountV58();
+
+  await renderOfflineMealsV5123();
+
+  $("login").hidden = true;
+
+  $("dashboard").hidden = true;
+
+  offlineViewV58.hidden = true;
+
+  offlineNutritionV5123.hidden = false;
+
+  window.scrollTo(0,0);
+}
+
+const nutritionBackV5123 = el(
+  "button",
+  "Retour",
+  "secondary"
+);
+
+offlineNutritionV5123.appendChild(
+  nutritionBackV5123
+);
+
+nutritionBackV5123.onclick = async()=>{
+
+  if(offlineMealTextV5123.value.trim()){
+
+    if(!confirm(
+      "Ton repas n'est pas encore enregistré. Quitter ?"
+    ))return;
+  }
+
+  try{
+
+    if(navigator.onLine){
+
+      await syncLocalMealsV5123();
+
+      await refresh();
+
+      if(!user){
+
+        throw Error("Connexion nécessaire.");
+      }
+
+      offlineNutritionV5123.hidden = true;
+
+      showPage("nutrition");
+
+    }else{
+
+      offlineNutritionV5123.hidden = true;
+
+      await showOfflineViewV58();
+    }
+
+  }catch(error){
+
+    offlineNutritionV5123.hidden = false;
+
+    alert(error.message);
+  }
+};
+
+// ACCES DEPUIS LA PAGE NUTRITION
+
+const nutritionAccessV5123 = el(
+  "button",
+  "📴 Enregistrer un repas hors connexion",
+  "secondary"
+);
+
+$("saveMeal").after(nutritionAccessV5123);
+
+nutritionAccessV5123.onclick = async()=>{
+
+  try{
+
+    await openOfflineNutritionV5123();
+
+  }catch(error){
+
+    alert(error.message);
+  }
+};
+
+// ACCES DEPUIS L'ESPACE HORS CONNEXION
+
+function addOfflineNutritionAccessV5123(){
+
+  if(offlineViewV58.hidden)return;
+
+  if(document.getElementById(
+    "offlineNutritionAccessV5123"
+  ))return;
+
+  const button = el(
+    "button",
+    "🥗 Ma nutrition hors connexion",
+    "secondary"
+  );
+
+  button.id = "offlineNutritionAccessV5123";
+
+  button.onclick = async()=>{
+
+    try{
+
+      await openOfflineNutritionV5123();
+
+    }catch(error){
+
+      alert(error.message);
+    }
+  };
+
+  offlineViewV58.prepend(button);
+}
+
+const nutritionObserverV5123 =
+  new MutationObserver(()=>{
+
+    addOfflineNutritionAccessV5123();
+  });
+
+nutritionObserverV5123.observe(
+  offlineViewV58,
+  {
+    childList:true,
+    attributes:true,
+    attributeFilter:["hidden"]
+  }
+);
+
+addOfflineNutritionAccessV5123();
+
+window.addEventListener("online",async()=>{
+
+  if(offlineNutritionV5123.hidden)return;
+
+  try{
+
+    await syncLocalMealsV5123();
+
+    await renderOfflineMealsV5123();
+
+  }catch(error){
+
+    console.warn(error.message);
+  }
+});
+
+// FIN DE LA V5.12.3 - PARTIE 5
+
 
 </script>
 </body>
