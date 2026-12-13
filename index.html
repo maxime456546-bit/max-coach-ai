@@ -10168,11 +10168,24 @@ window.addEventListener(
 
 window.addEventListener("online", () => {
 
-  if (!offlineViewV58.hidden) {
+  if (offlineViewV58.hidden) return;
 
-    location.reload();
+  // Ne jamais interrompre une séance locale active.
+
+  if (
+    offlineWorkoutV58 &&
+    offlineWorkoutV58.status === "in_progress"
+  ) {
+
+    status(
+      "Internet rétabli · Séance locale conservée"
+    );
+
+    return;
 
   }
+
+  location.reload();
 
 });
 
