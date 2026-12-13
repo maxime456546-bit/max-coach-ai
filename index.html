@@ -9354,6 +9354,273 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V5.8";
 
 // FIN DE LA V5.8 - PARTIE 1
+ 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 2
+// BASE DE DONNEES LOCALE INDEXEDDB
+// ==========================================
+
+const offlineDatabaseNameV58 = "max-coach-ai-offline";
+const offlineDatabaseVersionV58 = 1;
+
+const offlineStoresV58 = [
+  "profile",
+  "programs",
+  "memories",
+  "sessions",
+  "outbox"
+];
+
+let offlineDatabasePromiseV58 = null;
+
+function openOfflineDatabaseV58() {
+
+  if (offlineDatabasePromiseV58) {
+    return offlineDatabasePromiseV58;
+  }
+
+  offlineDatabasePromiseV58 = new Promise(
+    (resolve, reject) => {
+
+      const request = indexedDB.open(
+        offlineDatabaseNameV58,
+        offlineDatabaseVersionV58
+      );
+
+      request.onupgradeneeded = () => {
+
+        const database = request.result;
+
+        for (const name of offlineStoresV58) {
+
+          if (!database.objectStoreNames.contains(name)) {
+
+            const store = database.createObjectStore(
+              name,
+              { keyPath: ["user_id", "id"] }
+            );
+
+            store.createIndex(
+              "user_id",
+              "user_id",
+              { unique: false }
+            );
+
+          }
+
+        }
+
+      };
+
+      request.onsuccess = () => {
+
+        const database = request.result;
+
+        database.onversionchange = () => {
+          database.close();
+          offlineDatabasePromiseV58 = null;
+        };
+
+        resolve(database);
+
+      };
+
+      request.onerror = () => {
+        reject(request.error);
+      };
+
+      request.onblocked = () => {
+        reject(new Error("Base locale bloquée"));
+      };
+
+    }
+  ).catch(error => {
+
+    offlineDatabasePromiseV58 = null;
+    throw error;
+
+  });
+
+  return offlineDatabasePromiseV58;
+
+}
+
+async function offlinePutV58(storeName, record) {
+
+  if (!user?.id) {
+    throw new Error("Utilisateur non identifié");
+  }
+
+  if (!record.id) {
+    throw new Error("Identifiant local manquant");
+  }
+
+  const userId = user.id;
+  const database = await openOfflineDatabaseV58();
+
+  if (user?.id !== userId) {
+    throw new Error("Compte utilisateur modifié");
+  }
+
+  return new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      storeName,
+      "readwrite"
+    );
+
+    transaction.objectStore(storeName).put({
+      ...record,
+      user_id: userId
+    });
+
+    transaction.oncomplete = () => resolve(true);
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error || new Error(
+        "Transaction locale annulée"
+      ));
+
+  });
+
+}
+
+async function offlineGetV58(storeName, id) {
+
+  if (!user?.id) return null;
+
+  const userId = user.id;
+  const database = await openOfflineDatabaseV58();
+
+  return new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      storeName,
+      "readonly"
+    );
+
+    const request = transaction
+      .objectStore(storeName)
+      .get([userId, id]);
+
+    request.onsuccess = () => {
+      resolve(
+        user?.id === userId
+          ? request.result || null
+          : null
+      );
+    };
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+}
+
+async function offlineGetAllV58(storeName) {
+
+  if (!user?.id) return [];
+
+  const userId = user.id;
+  const database = await openOfflineDatabaseV58();
+
+  return new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      storeName,
+      "readonly"
+    );
+
+    const request = transaction
+      .objectStore(storeName)
+      .index("user_id")
+      .getAll(IDBKeyRange.only(userId));
+
+    request.onsuccess = () => {
+      resolve(
+        user?.id === userId
+          ? request.result
+          : []
+      );
+    };
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+}
+
+async function offlineDeleteV58(storeName, id) {
+
+  if (!user?.id) {
+    throw new Error("Utilisateur non identifié");
+  }
+
+  const userId = user.id;
+  const database = await openOfflineDatabaseV58();
+
+  if (user?.id !== userId) {
+    throw new Error("Compte utilisateur modifié");
+  }
+
+  return new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      storeName,
+      "readwrite"
+    );
+
+    transaction
+      .objectStore(storeName)
+      .delete([userId, id]);
+
+    transaction.oncomplete = () => resolve(true);
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error || new Error(
+        "Suppression locale annulée"
+      ));
+
+  });
+
+}
+
+const localDatabaseStatusV58 = el("div");
+
+localDatabaseStatusV58.style.fontSize = "12px";
+localDatabaseStatusV58.style.textAlign = "center";
+localDatabaseStatusV58.style.marginBottom = "10px";
+
+offlineStatusV58.after(localDatabaseStatusV58);
+
+openOfflineDatabaseV58()
+  .then(() => {
+
+    localDatabaseStatusV58.textContent =
+      "💾 Stockage local opérationnel";
+
+    localDatabaseStatusV58.style.color = "#72dfb3";
+
+  })
+  .catch(error => {
+
+    localDatabaseStatusV58.textContent =
+      "⚠️ Stockage local indisponible";
+
+    localDatabaseStatusV58.style.color = "#ffb66d";
+
+    console.error(error);
+
+  });
+
+// FIN DE LA V5.8 - PARTIE 2
+
 </script>
 </body>
 </html>
