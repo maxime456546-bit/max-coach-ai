@@ -14462,6 +14462,317 @@ if (user) {
 }
 
 // FIN DE LA V5.10 - PARTIE 5
+ // ==========================================
+// MAX COACH IA V5.10 - PARTIE 6
+// PREMIUM FINAL TOUCH
+// ==========================================
+
+const finalStyleV5106 = document.createElement("style");
+
+finalStyleV5106.textContent = `
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.settingsV5106 {
+  background: #171e2e;
+  border: 1px solid #ffffff12;
+  border-radius: 20px;
+  padding: 16px;
+  margin: 15px 0;
+}
+
+.settingsV5106 summary {
+  color: #a4afc4;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.settingsV5106[open] summary {
+  margin-bottom: 16px;
+}
+
+.settingsV5106 button {
+  font-size: 13px;
+}
+
+.latestWeightV5106 {
+  background: linear-gradient(
+    135deg, #203b3d, #192735
+  );
+  border: 1px solid #72dfb325;
+  border-radius: 20px;
+  padding: 18px;
+  margin: 15px 0;
+}
+
+.latestWeightV5106 small {
+  color: #a4afc4;
+  font-size: 12px;
+}
+
+.latestWeightV5106 strong {
+  display: block;
+  font-size: 38px;
+  letter-spacing: -1.5px;
+  color: #72dfb3;
+  margin: 8px 0;
+}
+
+.latestWeightV5106 p {
+  font-size: 13px;
+  margin: 6px 0;
+  color: #a4afc4;
+}
+
+.premiumPhysicalV5105 .metric h3 {
+  font-variant-numeric: tabular-nums;
+}
+
+header .brandTextV510 small {
+  letter-spacing: 1.2px;
+}
+
+#navigation button {
+  transition: background .18s ease,
+              color .18s ease;
+}
+
+button:active:not(:disabled) {
+  filter: brightness(.9);
+}
+
+button:disabled {
+  opacity: .6;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+`;
+
+document.head.appendChild(finalStyleV5106);
+
+
+// ==========================================
+// PARAMETRES TECHNIQUES REPLIABLES
+// ==========================================
+
+const settingsV5106 = el(
+  "details", undefined, "settingsV5106"
+);
+
+const settingsSummaryV5106 = el("summary");
+
+settingsSummaryV5106.innerHTML = `
+  <svg viewBox="0 0 24 24"
+       width="20" height="20"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="1.7"
+       aria-hidden="true"
+       style="vertical-align:middle">
+    <circle cx="12" cy="12" r="4"/>
+    <circle cx="12" cy="12" r="9"
+            stroke-dasharray="4 3"/>
+  </svg>
+  Paramètres et synchronisation
+`;
+
+settingsV5106.appendChild(
+  settingsSummaryV5106
+);
+
+offlineBackupButtonV58.before(
+  settingsV5106
+);
+
+settingsV5106.append(
+  offlineBackupButtonV58,
+  offlineSyncButtonV588
+);
+
+
+// ==========================================
+// DERNIERE PESEE
+// ==========================================
+
+function refreshPhysicalDesignV5106() {
+
+  if (!physicalSectionV5105) return;
+
+  const previous = physicalSectionV5105
+    .querySelector(".latestWeightV5106");
+
+  previous?.remove();
+
+  const parent =
+    physicalSectionV5105.parentElement;
+
+  const historySection = [
+    ...parent.querySelectorAll("section")
+  ].find(section =>
+    section.querySelector("summary")
+      ?.textContent.includes(
+        "Historique et dernières pesées"
+      )
+  );
+
+  if (historySection) {
+
+    const weightNode = [
+      ...historySection.querySelectorAll(
+        "h2, h3, h4, p, strong"
+      )
+    ].find(node =>
+      /^Dernier poids\s*:/.test(
+        node.textContent.trim()
+      )
+    );
+
+    const match = weightNode?.textContent.match(
+      /Dernier poids\s*:\s*([\d.,]+)\s*kg/
+    );
+
+    if (match) {
+
+      const value = Number(
+        match[1].replace(",", ".")
+      );
+
+      if (Number.isFinite(value)) {
+
+        const tile = el(
+          "div",
+          undefined,
+          "latestWeightV5106"
+        );
+
+        tile.append(
+          el("small", "DERNIERE PESEE"),
+          el(
+            "strong",
+            value.toLocaleString("fr-FR", {
+              maximumFractionDigits: 2
+            }) + " kg"
+          )
+        );
+
+        const variation = [
+          ...historySection.querySelectorAll("p")
+        ].find(node =>
+          node.textContent.includes(
+            "Variation depuis le poids initial"
+          )
+        );
+
+        if (variation) {
+
+          tile.appendChild(
+            el(
+              "p",
+              variation.textContent.replace(
+                /(\d)\.(\d)/g, "$1,$2"
+              )
+            )
+          );
+
+        }
+
+        physicalSectionV5105
+          .querySelector("h2")
+          ?.after(tile);
+
+      }
+
+    }
+
+  }
+
+  physicalSectionV5105.querySelectorAll(
+    ".metric h3"
+  ).forEach(node => {
+
+    node.textContent =
+      node.textContent.replace(
+        /(\d)\.(\d)/g, "$1,$2"
+      );
+
+  });
+
+}
+
+const previousProgressV5106 = loadProgress;
+
+loadProgress = async function() {
+
+  await previousProgressV5106();
+
+  refreshPhysicalDesignV5106();
+
+};
+
+const previousPhysicalV5106 = loadPhysicalV4;
+
+loadPhysicalV4 = async function() {
+
+  await previousPhysicalV5106();
+
+  refreshPhysicalDesignV5106();
+
+};
+
+refreshPhysicalDesignV5106();
+
+
+// ==========================================
+// NOM OFFICIEL DE L'APPLICATION
+// ==========================================
+
+document.title = "Max coach IA";
+
+function setMetaV5106(name, content) {
+
+  let meta = document.querySelector(
+    `meta[name="${name}"]`
+  );
+
+  if (!meta) {
+
+    meta = document.createElement("meta");
+    meta.name = name;
+    document.head.appendChild(meta);
+
+  }
+
+  meta.content = content;
+
+}
+
+setMetaV5106(
+  "apple-mobile-web-app-title",
+  "Max coach IA"
+);
+
+setMetaV5106(
+  "apple-mobile-web-app-capable",
+  "yes"
+);
+
+setMetaV5106(
+  "apple-mobile-web-app-status-bar-style",
+  "black-translucent"
+);
+
+setMetaV5106(
+  "theme-color",
+  "#0c101b"
+);
+
+// FIN DE LA V5.10 - PARTIE 6
 </script>
 </body>
 </html>
