@@ -21519,6 +21519,26 @@ mealButtonObserverV51241.observe(
 updateMealButtonsV5124();
 
 // FIN DE LA V5.12.4.1
+      // V5.12.2 - ACTUALISATION DE LA MEMOIRE SPORTIVE
+
+const previousLoadSetsV5122 = loadSets;
+
+loadSets = async function (...args) {
+
+  const result =
+    await previousLoadSetsV5122.apply(this, args);
+
+  if (user?.id && navigator.onLine) {
+
+    await downloadTrainingDataV58();
+
+  }
+
+  return result;
+
+};
+
+// FIN ACTUALISATION MEMOIRE SPORTIVE V5.12.2
 
 </script>
 </body>
