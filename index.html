@@ -14795,6 +14795,470 @@ setMetaV5106(
 );
 
 // FIN DE LA V5.10 - PARTIE 6
+      // ==========================================
+// MAX COACH IA V5.10 - PARTIE 7
+// PREMIUM DASHBOARD
+// ==========================================
+
+const dashboardStyleV5107 =
+  document.createElement("style");
+
+dashboardStyleV5107.textContent = `
+
+/* ESPACEMENT GENERAL */
+
+#page-home > section {
+  padding: 18px !important;
+  margin-bottom: 20px !important;
+  border-radius: 24px !important;
+}
+
+#page-home h2 {
+  font-size: 19px !important;
+  letter-spacing: -.5px;
+  line-height: 1.35;
+  margin: 0 0 18px;
+}
+
+#page-home p {
+  line-height: 1.55;
+}
+
+#page-home .metric {
+  min-width: 0;
+}
+
+
+/* DATE ET SELECTION */
+
+.dateControlsV5107 {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 100px;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dateControlsV5107 input,
+.dateControlsV5107 button {
+  min-width: 0;
+  width: 100%;
+  margin: 0 !important;
+  min-height: 46px;
+  font-size: 13px !important;
+}
+
+
+/* MACRONUTRIMENTS */
+
+#dailyTotals > .metric:not(:first-child) {
+  padding: 12px !important;
+  border-radius: 14px !important;
+  background: #202b3d !important;
+}
+
+#dailyTotals .bar {
+  height: 5px !important;
+  margin: 9px 0 !important;
+}
+
+#dailyTotals .metric h3 {
+  font-size: 20px !important;
+  letter-spacing: -.5px;
+}
+
+#dailyTotals .metric small {
+  font-size: 12px;
+}
+
+#dailyWarning {
+  font-size: 12px;
+  color: #a4afc4;
+  margin-bottom: 0;
+}
+
+
+/* TENDANCES NUTRITIONNELLES */
+
+.nutritionTrendsV5107 .grid {
+  gap: 10px !important;
+}
+
+.nutritionTrendsV5107 .metric {
+  padding: 13px !important;
+  margin: 0 !important;
+  background: #202b3d !important;
+  border: 1px solid #ffffff0c;
+  border-radius: 15px !important;
+}
+
+.nutritionTrendsV5107 .metric h3 {
+  font-size: 22px !important;
+  letter-spacing: -.6px;
+  margin: 8px 0 !important;
+}
+
+.nutritionTrendsV5107 .metric small {
+  font-size: 11px !important;
+  line-height: 1.5;
+}
+
+.nutritionTrendsV5107 .metric:nth-child(1) h3 {
+  color: #ffb66d !important;
+}
+
+.nutritionTrendsV5107 .metric:nth-child(2) h3 {
+  color: #60caff !important;
+}
+
+.nutritionTrendsV5107 .metric:nth-child(3) h3 {
+  color: #b6a0ff !important;
+}
+
+.nutritionTrendsV5107 .metric:nth-child(4) h3 {
+  color: #f58da8 !important;
+}
+
+.nutritionTrendsV5107 .metric:nth-child(5) h3 {
+  color: #72dfb3 !important;
+}
+
+.nutritionTrendsV5107 .metric:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.nutritionTrendsV5107 p {
+  font-size: 13px;
+}
+
+
+/* RUBRIQUES REPLIABLES */
+
+.homeDetailsV5107 {
+  margin: 0 !important;
+}
+
+.homeDetailsV5107 summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #b6a0ff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  list-style: none;
+}
+
+.homeDetailsV5107 summary::-webkit-details-marker {
+  display: none;
+}
+
+.homeDetailsV5107 summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 22px;
+  color: #a4afc4;
+}
+
+.homeDetailsV5107[open] summary::after {
+  content: "−";
+}
+
+.homeDetailsV5107[open] summary {
+  margin-bottom: 20px;
+}
+
+.homeDetailsV5107 summary svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+
+/* OBJECTIFS */
+
+#currentGoals {
+  background: #141d2e;
+  border-radius: 16px;
+  padding: 12px 15px;
+  margin-bottom: 15px;
+}
+
+#currentGoals p {
+  margin: 0 !important;
+  padding: 10px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #ffffff0b;
+}
+
+#currentGoals p:last-child {
+  border-bottom: 0;
+}
+
+
+/* COACH ADAPTATIF */
+
+.adaptiveCardV5107 {
+  background: linear-gradient(
+    145deg,
+    #28233e,
+    #191f30
+  ) !important;
+
+  border: 1px solid #b6a0ff25 !important;
+}
+
+.adaptiveIntroV5107 {
+  font-size: 13px;
+  color: #a4afc4;
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
+
+.adaptiveCardV5107 textarea {
+  min-height: 100px;
+  background: #181e30 !important;
+  border-radius: 16px;
+}
+
+.adaptiveCardV5107 input[type="checkbox"] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  accent-color: #b6a0ff;
+  width: 20px !important;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0 8px 0 0;
+}
+
+.adaptiveCardV5107 button {
+  border-radius: 14px;
+}
+
+#weeklyReview {
+  background: linear-gradient(
+    135deg,
+    #a991ff,
+    #c5b5ff
+  ) !important;
+
+  color: #17142a !important;
+  min-height: 52px;
+  font-weight: 750;
+}
+
+`;
+
+document.head.appendChild(
+  dashboardStyleV5107
+);
+
+
+// ==========================================
+// ORGANISATION DU TABLEAU DE BORD
+// ==========================================
+
+const homeV5107 =
+  document.getElementById("page-home");
+
+if (homeV5107) {
+
+  const sections = [
+    ...homeV5107.querySelectorAll(
+      ":scope > section"
+    )
+  ];
+
+  const findHomeSectionV5107 = title =>
+    sections.find(section =>
+      section.querySelector("h2")
+        ?.textContent.includes(title)
+    );
+
+  const daily =
+    document.getElementById("dailyTotals")
+      ?.closest("section");
+
+  const trends = findHomeSectionV5107(
+    "Mes tendances nutritionnelles"
+  );
+
+  const goalsSection =
+    document.getElementById("currentGoals")
+      ?.closest("section");
+
+  const adaptiveSection =
+    document.getElementById("weeklyReview")
+      ?.closest("section");
+
+
+  // DATE SUR UNE SEULE LIGNE
+
+  const date =
+    document.getElementById("selectedDate");
+
+  const todayButton =
+    document.getElementById("today");
+
+  if (date && todayButton) {
+
+    const controls = el(
+      "div", undefined, "dateControlsV5107"
+    );
+
+    date.before(controls);
+
+    controls.append(date, todayButton);
+
+  }
+
+
+  // TITRES VECTORIELS
+
+  function homeTitleV5107(
+    section, label, icon
+  ) {
+
+    const heading =
+      section?.querySelector("h2");
+
+    if (!heading) return;
+
+    heading.innerHTML =
+      workoutIconV5104(icon) + " ";
+
+    heading.appendChild(
+      document.createTextNode(label)
+    );
+
+  }
+
+  homeTitleV5107(
+    daily,
+    "Ma nutrition quotidienne",
+    "target"
+  );
+
+  if (trends) {
+
+    trends.classList.add(
+      "nutritionTrendsV5107"
+    );
+
+    homeTitleV5107(
+      trends,
+      "Tendances nutritionnelles",
+      "history"
+    );
+
+  }
+
+
+  // SECTIONS REPLIABLES
+
+  function foldHomeV5107(
+    section, label, icon, intro
+  ) {
+
+    if (!section) return;
+
+    const heading =
+      section.querySelector("h2");
+
+    if (!heading) return;
+
+    const details = el(
+      "details",
+      undefined,
+      "homeDetailsV5107"
+    );
+
+    const summary = el("summary");
+
+    summary.innerHTML =
+      workoutIconV5104(icon);
+
+    summary.appendChild(
+      document.createTextNode(label)
+    );
+
+    details.appendChild(summary);
+
+    [...section.childNodes].forEach(node => {
+
+      if (node !== heading) {
+        details.appendChild(node);
+      }
+
+    });
+
+    heading.remove();
+
+    section.appendChild(details);
+
+    if (intro) {
+
+      const description = el(
+        "p",
+        intro,
+        "adaptiveIntroV5107"
+      );
+
+      section.appendChild(description);
+
+      details.addEventListener(
+        "toggle",
+        () => {
+          description.hidden = details.open;
+        }
+      );
+
+    }
+
+  }
+
+
+  // BILAN ADAPTATIF PREMIUM
+
+  if (adaptiveSection) {
+
+    adaptiveSection.classList.add(
+      "adaptiveCardV5107"
+    );
+
+    foldHomeV5107(
+      adaptiveSection,
+      "Mon coach adaptatif",
+      "target",
+      "Nutrition, performances et récupération. " +
+      "Retrouve ton bilan personnalisé."
+    );
+
+  }
+
+
+  // OBJECTIFS REPLIABLES
+
+  foldHomeV5107(
+    goalsSection,
+    "Mes objectifs actuels",
+    "target"
+  );
+
+
+  // ORDRE DES RUBRIQUES
+
+  if (trends && adaptiveSection) {
+    trends.after(adaptiveSection);
+  }
+
+  if (adaptiveSection && goalsSection) {
+    adaptiveSection.after(goalsSection);
+  }
+
+}
+
+// FIN DE LA V5.10 - PARTIE 7
 </script>
 </body>
 </html>
