@@ -12975,16 +12975,16 @@ function renderNutritionRingsV5102() {
 
   if (cards.length !== 5) return;
 
-  const colors = [
+    const colors = [
     "#ffb66d",
     "#60caff",
     "#b6a0ff",
-    "#f58da8"
+    "#f58da8",
+    "#72dfb3"
   ];
+  const radii = [79, 67, 55, 43, 31];
 
-  const radii = [79, 64, 49, 34];
-
-  const ratios = cards.slice(0, 4)
+  const ratios = cards.slice(0, 5)
     .map(card => {
 
       const fill = card.querySelector(".fill");
@@ -13049,8 +13049,8 @@ function renderNutritionRingsV5102() {
         cx="90" cy="90" r="${radius}"
         fill="none"
         stroke="${colors[i]}"
-        stroke-opacity=".14"
-        stroke-width="10"
+                stroke-opacity=".30"
+        stroke-width="8"
       />
 
       ${progress > 0 ? `
@@ -13058,7 +13058,7 @@ function renderNutritionRingsV5102() {
         cx="90" cy="90" r="${radius}"
         fill="none"
         stroke="${colors[i]}"
-        stroke-width="10"
+        stroke-width="8"
         stroke-linecap="round"
         stroke-dasharray="${
           circumference * progress
