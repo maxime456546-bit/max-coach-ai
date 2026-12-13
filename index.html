@@ -511,26 +511,97 @@ async function read(query){
  return data;
 }
 
+
 async function invoke(name,body){
- const {data:{session},error:sessionError}=await db.auth.getSession();
- if(sessionError)throw sessionError;
- if(!session)throw Error("Connexion requise.");
 
- const {data,error}=await db.functions.invoke(name,{
- headers:{Authorization:"Bearer "+session.access_token},
- body
- });
+  if(!navigator.onLine){
 
- if(error){
- let detail;
- try{detail=await error.context?.json();}catch{}
- throw Error(detail?.error||error.message);
- }
+    const err = new Error(
+      "Tu es hors connexion."
+    );
 
- if(!data)throw Error("Réponse vide.");
- if(data.error)throw Error(data.error);
- return data;
+    err.code = "OFFLINE";
+    err.retryable = true;
+
+    throw err;
+  }
+
+  const {
+    data:{session},
+    error:sessionError
+  } = await db.auth.getSession();
+
+  if(sessionError)throw sessionError;
+
+  if(!session)throw Error("Connexion requise.");
+
+  const {data,error} = await db.functions.invoke(
+    name,
+    {
+      headers:{
+        Authorization:"Bearer "+session.access_token
+      },
+      body
+    }
+  );
+
+  if(error){
+
+    let detail;
+
+    try{
+      detail = await error.context?.json();
+    }catch{}
+
+    const httpStatus = error.context?.status;
+
+    const upstreamStatus =
+      detail?.status ?? httpStatus;
+
+    const err = new Error(
+      detail?.error ||
+      error.message ||
+      "Service IA indisponible."
+    );
+
+    err.status = upstreamStatus;
+
+    err.code = detail?.code ||
+      (
+        upstreamStatus === 429
+        ? "GEMINI_QUOTA"
+        : [500,502,503,504].includes(upstreamStatus)
+        ? "SERVICE_UNAVAILABLE"
+        : error.name === "FunctionsFetchError"
+        ? "NETWORK_ERROR"
+        : "FUNCTION_ERROR"
+      );
+
+    err.retryable = detail?.retryable ??
+      (
+        [429,500,502,503,504].includes(upstreamStatus) ||
+        error.name === "FunctionsFetchError"
+      );
+
+    throw err;
+  }
+
+  if(!data)throw Error("Réponse vide.");
+
+  if(data.error){
+
+    const err = new Error(data.error);
+
+    err.code = data.code || "FUNCTION_ERROR";
+    err.status = data.status;
+    err.retryable = data.retryable === true;
+
+    throw err;
+  }
+
+  return data;
 }
+
 
 async function adaptive(action,details={}){
  const data=await invoke("adaptive-coach-",{action,details});
