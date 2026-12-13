@@ -9882,6 +9882,308 @@ $("logout").before(offlineBackupButtonV58);
 
 // FIN DE LA V5.8 - PARTIE 3
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 4
+// CONSULTATION HORS CONNEXION
+// ==========================================
+
+const offlineViewV58 = el("main");
+offlineViewV58.hidden = true;
+
+$("dashboard").after(offlineViewV58);
+
+async function showOfflineViewV58() {
+
+  if (navigator.onLine) return;
+
+  const { data, error } = await db.auth.getSession();
+
+  const account = data?.session?.user;
+
+  if (error || !account?.id) {
+    status("Connexion Internet nécessaire pour identifier ton compte.");
+    return;
+  }
+
+  const database = await openOfflineDatabaseV58();
+
+  function readSnapshot(store, id) {
+
+    return new Promise((resolve, reject) => {
+
+      const transaction = database.transaction(
+        store,
+        "readonly"
+      );
+
+      const request = transaction
+        .objectStore(store)
+        .get([account.id, id]);
+
+      request.onsuccess = () =>
+        resolve(request.result || null);
+
+      request.onerror = () =>
+        reject(request.error);
+
+    });
+
+  }
+
+  const [
+    savedProfile,
+    savedProgram,
+    savedMemories,
+    savedSession
+  ] = await Promise.all([
+
+    readSnapshot("profile", "current"),
+    readSnapshot("programs", "active"),
+    readSnapshot("memories", "snapshot"),
+    readSnapshot("sessions", "server_snapshot")
+
+  ]);
+
+  if (navigator.onLine) return;
+
+  if (!savedProfile || !savedProgram || !savedMemories) {
+
+    status("Aucune sauvegarde locale disponible.");
+
+    return;
+
+  }
+
+  $("login").hidden = true;
+  $("dashboard").hidden = true;
+
+  offlineViewV58.hidden = false;
+  offlineViewV58.replaceChildren();
+
+  status("Mode hors connexion · Consultation locale");
+
+  const intro = el("section");
+
+  intro.appendChild(
+    el("h2", "📴 Mon espace hors connexion")
+  );
+
+  intro.appendChild(
+    el("p", "Dernière sauvegarde : " +
+      new Date(savedProgram.saved_at)
+        .toLocaleString("fr-FR"))
+  );
+
+  intro.appendChild(
+    el("p", "Consultation uniquement pour le moment.")
+  );
+
+  offlineViewV58.appendChild(intro);
+
+  const programBox = el("section");
+
+  programBox.appendChild(
+    el("h2", "🏋️ Mon programme sportif")
+  );
+
+  const localProgram = savedProgram.program?.program;
+
+  const recommendations =
+    savedMemories.recommendations || [];
+
+  const history =
+    savedMemories.training_sets || [];
+
+  if (localProgram) {
+
+    programBox.appendChild(
+      el("h3", localProgram.name)
+    );
+
+    for (const day of localProgram.days || []) {
+
+      const details = el("details");
+
+      details.appendChild(
+        el("summary", day.name)
+      );
+
+      for (const ex of day.exercises || []) {
+
+        const card = el("div", undefined, "exercise");
+
+        const type = resolveWeightTypeV31(ex);
+
+        const memory = recommendations.find(
+          row => row.exercise === ex.name &&
+                 row.weight_type === type
+        );
+
+        const previous = history.filter(
+          row => row.exercise === ex.name &&
+                 row.weight_type === type
+        );
+
+        card.appendChild(el("h3", ex.name));
+
+        card.appendChild(
+          el("p", ex.muscle_group || "")
+        );
+
+        const blocked =
+          ["stop", "replace"].includes(memory?.decision) ||
+          previous[0]?.pain === true;
+
+        if (blocked) {
+
+          card.appendChild(
+            el("p", "⚠️ Prudence : douleur ou recommandation d'arrêt.")
+          );
+
+        } else {
+
+          card.appendChild(el("p",
+            (memory?.recommended_sets ?? ex.sets) +
+            " séries × " +
+            (memory?.reps_min ?? ex.reps_min) +
+            "–" +
+            (memory?.reps_max ?? ex.reps_max) +
+            " répétitions"
+          ));
+
+          const weight =
+            memory?.recommended_weight ??
+            previous[0]?.weight_kg ??
+            ex.weight_kg;
+
+          card.appendChild(el("p",
+            "Charge : " +
+            (weight == null
+              ? "À déterminer"
+              : weight + " kg · " +
+                (weightLabelsV3[type] || type))
+          ));
+
+          card.appendChild(el("p",
+            "RIR : " +
+            (memory?.recommended_rir ?? ex.rir ?? "?") +
+            " · Repos : " +
+            (memory?.rest_seconds ?? ex.rest_seconds ?? 90) +
+            " secondes"
+          ));
+
+        }
+
+        if (memory?.explanation) {
+
+          card.appendChild(
+            el("small", memory.explanation)
+          );
+
+        }
+
+        if (previous.length) {
+
+          const lastBatch = previous.filter(
+            row => row.session_id === previous[0].session_id
+          ).sort(
+            (a, b) => a.set_number - b.set_number
+          );
+
+          card.appendChild(
+            el("h3", "Dernières performances")
+          );
+
+          for (const set of lastBatch) {
+
+            card.appendChild(el("p",
+              set.weight_kg + " kg × " +
+              set.reps + " répétitions" +
+              (set.rir != null
+                ? " · RIR " + set.rir
+                : "")
+            ));
+
+          }
+
+        }
+
+        details.appendChild(card);
+
+      }
+
+      programBox.appendChild(details);
+
+    }
+
+  } else {
+
+    programBox.appendChild(
+      el("p", "Aucun programme actif sauvegardé.")
+    );
+
+  }
+
+  offlineViewV58.appendChild(programBox);
+
+  if (savedSession?.session) {
+
+    const sessionBox = el("section");
+
+    sessionBox.appendChild(
+      el("h2", "📋 Séance en cours sauvegardée")
+    );
+
+    sessionBox.appendChild(
+      el("p", savedSession.session.name)
+    );
+
+    sessionBox.appendChild(
+      el("p", "La reprise de cette séance sera activée à la prochaine étape.")
+    );
+
+    offlineViewV58.appendChild(sessionBox);
+
+  }
+
+}
+
+function openOfflineViewSafelyV58() {
+
+  showOfflineViewV58().catch(error => {
+
+    status("Erreur du mode hors connexion : " +
+      error.message);
+
+    console.error(error);
+
+  });
+
+}
+
+window.addEventListener(
+  "offline",
+  openOfflineViewSafelyV58
+);
+
+window.addEventListener("online", () => {
+
+  if (!offlineViewV58.hidden) {
+
+    location.reload();
+
+  }
+
+});
+
+if (!navigator.onLine) {
+
+  openOfflineViewSafelyV58();
+
+}
+
+// FIN DE LA V5.8 - PARTIE 4
+
 </script>
 </body>
 </html>
