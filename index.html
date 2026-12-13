@@ -19498,6 +19498,146 @@ organizeHomeV5123();
 // FIN DE LA V5.12 - PARTIE 3
 
 
+// ==========================================
+// MAX COACH IA V5.12.1
+// PREMIUM HOME COMPACT
+// ==========================================
+
+const compactStyleV5121 = el("style");
+
+compactStyleV5121.textContent = `
+
+header {
+  padding: 15px !important;
+  margin-bottom: 14px !important;
+}
+
+header #status:empty {
+  display: none !important;
+}
+
+header #status {
+  margin: 6px 0 !important;
+  font-size: 12px !important;
+}
+
+#page-profile .settingsV5106 {
+  margin: 15px 0 !important;
+}
+
+#page-profile #logout {
+  margin-top: 15px !important;
+  background: #352b3b !important;
+  color: #f58da8 !important;
+}
+
+`;
+
+document.head.appendChild(
+  compactStyleV5121
+);
+
+
+// SIMPLIFICATION DE L'EN-TETE
+
+const headerV5121 =
+  document.querySelector("header");
+
+headerV5121.querySelectorAll("p")
+  .forEach(p => {
+
+    if(p.textContent.trim() ===
+       "Ton coach personnel adaptatif") {
+
+      p.hidden = true;
+
+    }
+
+  });
+
+
+// MASQUER LE MESSAGE CONNECTE REDONDANT
+// CONSERVER LES MESSAGES D'ERREUR
+
+function compactStatusV5121() {
+
+  const node = $("status");
+
+  const message =
+    node.textContent.trim();
+
+  node.hidden =
+    message === "Connecté" ||
+    message === "";
+
+}
+
+const statusObserverV5121 =
+  new MutationObserver(
+    compactStatusV5121
+  );
+
+statusObserverV5121.observe(
+  $("status"),{
+    childList:true,
+    characterData:true,
+    subtree:true
+  }
+);
+
+compactStatusV5121();
+
+
+// TITRE NUTRITION ORANGE
+
+const nutritionTitleV5121 =
+  $("dailyTotals")
+    .closest("section")
+    .querySelector("h2");
+
+if(nutritionTitleV5121) {
+
+  nutritionTitleV5121.style.setProperty(
+    "color",
+    "#ffb66d",
+    "important"
+  );
+
+}
+
+
+// PARAMETRES ET DECONNEXION
+// DANS L'ONGLET PROFIL
+
+const profilePageV5121 =
+  $("page-profile");
+
+const profileSettingsV5121 =
+  el("section");
+
+const profileSettingsTitleV5121 =
+  el("h2","Paramètres de l'application");
+
+profileSettingsTitleV5121.style.color =
+  "#b6a0ff";
+
+profileSettingsV5121.append(
+  profileSettingsTitleV5121,
+  settingsV5106,
+  $("logout")
+);
+
+profilePageV5121.appendChild(
+  profileSettingsV5121
+);
+
+settingsV5106.open = false;
+
+document.title = "Max coach IA";
+
+
+// FIN DE LA V5.12.1
+
 
 
 </script>
