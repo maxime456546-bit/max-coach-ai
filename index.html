@@ -11186,6 +11186,466 @@ if (!navigator.onLine) {
 
 // FIN DE LA V5.8 - PARTIE 6
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 7
+// ALTERNATIVES ET CHRONOMETRE HORS CONNEXION
+// ==========================================
+
+let offlineRestIntervalV587 = null;
+let offlineRestEndV587 = 0;
+let offlineRestContextV587 = "";
+
+// CHRONOMETRE LOCAL
+
+function addOfflineTimerV587(card, seconds, context) {
+
+  if (offlineRestContextV587 !== context) {
+
+    clearInterval(offlineRestIntervalV587);
+    offlineRestIntervalV587 = null;
+    offlineRestEndV587 = 0;
+    offlineRestContextV587 = context;
+
+  }
+
+  const timer = el("div", undefined, "exercise");
+
+  timer.style.textAlign = "center";
+
+  timer.appendChild(
+    el("h3", "⏱️ Chronomètre de repos")
+  );
+
+  const display = el("div");
+
+  display.style.fontSize = "42px";
+  display.style.fontWeight = "bold";
+  display.style.color = "#60caff";
+  display.style.fontVariantNumeric = "tabular-nums";
+
+  timer.appendChild(display);
+
+  const duration = el("select");
+
+  const recommended = Number(seconds) || 90;
+
+  const durations = [...new Set([
+    30, 45, 60, 90, 120, 150,
+    180, 240, 300, recommended
+  ])].sort((a, b) => a - b);
+
+  durations.forEach(value => {
+
+    const option = el(
+      "option",
+      value + " secondes" +
+      (value === recommended ? " · recommandé" : "")
+    );
+
+    option.value = String(value);
+
+    duration.appendChild(option);
+
+  });
+
+  duration.value = String(recommended);
+
+  timer.appendChild(duration);
+
+  function showTime(value) {
+
+    const remaining = Math.max(0, Math.ceil(value));
+
+    display.textContent =
+      String(Math.floor(remaining / 60))
+        .padStart(2, "0") +
+      ":" +
+      String(remaining % 60)
+        .padStart(2, "0");
+
+  }
+
+  function tick() {
+
+    const remaining = Math.max(
+      0,
+      Math.ceil((offlineRestEndV587 - Date.now()) / 1000)
+    );
+
+    showTime(remaining);
+
+    if (remaining === 0) {
+
+      clearInterval(offlineRestIntervalV587);
+
+      offlineRestIntervalV587 = null;
+      offlineRestEndV587 = 0;
+
+      display.style.color = "#72dfb3";
+
+      if (navigator.vibrate) {
+        navigator.vibrate(200);
+      }
+
+    }
+
+  }
+
+  function startTimer(value) {
+
+    clearInterval(offlineRestIntervalV587);
+
+    offlineRestEndV587 =
+      Date.now() + Number(value) * 1000;
+
+    display.style.color = "#60caff";
+
+    tick();
+
+    offlineRestIntervalV587 =
+      setInterval(tick, 250);
+
+  }
+
+  duration.onchange = () => {
+
+    if (!offlineRestEndV587) {
+
+      showTime(Number(duration.value));
+
+    }
+
+  };
+
+  offlineButtonV58(
+    timer,
+    "▶️ Démarrer le repos",
+    async () => startTimer(duration.value)
+  );
+
+  offlineButtonV58(
+    timer,
+    "🎯 Utiliser le repos recommandé",
+    async () => {
+
+      duration.value = String(recommended);
+
+      startTimer(recommended);
+
+    },
+    "secondary"
+  );
+
+  offlineButtonV58(
+    timer,
+    "↺ Réinitialiser",
+    async () => {
+
+      clearInterval(offlineRestIntervalV587);
+
+      offlineRestIntervalV587 = null;
+      offlineRestEndV587 = 0;
+
+      display.style.color = "#60caff";
+
+      showTime(Number(duration.value));
+
+    },
+    "secondary"
+  );
+
+  clearInterval(offlineRestIntervalV587);
+
+  offlineRestIntervalV587 = null;
+
+  if (offlineRestEndV587 > Date.now()) {
+
+    tick();
+
+    offlineRestIntervalV587 =
+      setInterval(tick, 250);
+
+  } else {
+
+    offlineRestEndV587 = 0;
+
+    showTime(recommended);
+
+  }
+
+  card.appendChild(timer);
+
+}
+
+// ALTERNATIVES LOCALES
+
+function addOfflineAlternativesV587(card, index, exercise) {
+
+  const panel = el("div", undefined, "exercise");
+
+  panel.hidden = true;
+
+  panel.appendChild(
+    el("h3", "🔄 Exercices alternatifs")
+  );
+
+  const family = findGroupV54(exercise.name);
+
+  const alternatives = exerciseLibraryV54.filter(
+    item =>
+      item.group === family &&
+      normalizeExerciseV54(item.name) !==
+        normalizeExerciseV54(exercise.name)
+  );
+
+  if (!family || !alternatives.length) {
+
+    panel.appendChild(el("p",
+      "Aucune alternative locale identifiée."
+    ));
+
+  } else {
+
+    panel.appendChild(el("small",
+      "Même famille de mouvements : " + family
+    ));
+
+    const filter = el("select");
+
+    [
+      ["all", "Tous les équipements"],
+      ["total", "Barres et charges totales"],
+      ["per_dumbbell", "Haltères"],
+      ["machine", "Machines et poulies"],
+      ["bodyweight", "Poids du corps"]
+    ].forEach(([value, label]) => {
+
+      const option = el("option", label);
+
+      option.value = value;
+
+      filter.appendChild(option);
+
+    });
+
+    panel.appendChild(filter);
+
+    const list = el("div");
+
+    panel.appendChild(list);
+
+    function renderAlternatives() {
+
+      list.replaceChildren();
+
+      const filtered = alternatives.filter(
+        item =>
+          filter.value === "all" ||
+          item.type === filter.value
+      );
+
+      if (!filtered.length) {
+
+        list.appendChild(
+          el("p", "Aucune alternative pour cet équipement.")
+        );
+
+      }
+
+      filtered.forEach(alternative => {
+
+        offlineButtonV58(
+          list,
+          alternative.name,
+          async () => {
+
+            if (!confirm(
+              "Remplacer " + exercise.name +
+              " par " + alternative.name +
+              " uniquement pour cette séance ? " +
+              "Les séries non validées seront perdues."
+            )) return;
+
+            await replaceOfflineExerciseV58(
+              index,
+              alternative
+            );
+
+            await renderOfflineTrainingV58();
+
+          },
+          "secondary"
+        );
+
+      });
+
+    }
+
+    filter.onchange = renderAlternatives;
+
+    renderAlternatives();
+
+  }
+
+  offlineButtonV58(
+    card,
+    "🔄 Remplacer cet exercice",
+    async () => {
+
+      panel.hidden = !panel.hidden;
+
+    },
+    "secondary"
+  );
+
+  card.appendChild(panel);
+
+}
+
+// AMELIORATION DE L'INTERFACE
+
+const previousRenderOfflineV587 =
+  renderOfflineTrainingV58;
+
+renderOfflineTrainingV58 = async function() {
+
+  await previousRenderOfflineV587();
+
+  const box = document.getElementById(
+    "offlineTrainingV58"
+  );
+
+  if (!box || offlineViewV58.hidden) return;
+
+  // Masquer le programme complet pendant la séance.
+
+  for (const section of offlineViewV58.children) {
+
+    if (section === box) continue;
+
+    const heading =
+      section.querySelector("h2")?.textContent || "";
+
+    if (heading.includes("Mon programme sportif")) {
+
+      section.hidden = Boolean(offlineWorkoutV58);
+
+    }
+
+    if (heading.includes("Mon espace hors connexion")) {
+
+      section.hidden = Boolean(offlineWorkoutV58);
+
+      for (const paragraph of section.querySelectorAll("p")) {
+
+        if (paragraph.textContent.includes(
+          "Consultation uniquement"
+        )) {
+
+          paragraph.textContent =
+            "Entraînement et sauvegarde locale disponibles.";
+
+        }
+
+      }
+
+    }
+
+  }
+
+  status("Mode hors connexion · Entraînement local");
+
+  // Espacement des champs de saisie.
+
+  for (const label of box.querySelectorAll("label")) {
+
+    label.style.display = "block";
+    label.style.marginTop = "8px";
+    label.style.marginBottom = "6px";
+
+  }
+
+  for (const small of box.querySelectorAll("small")) {
+
+    small.style.display = "block";
+    small.style.marginBottom = "8px";
+
+  }
+
+  const workout = offlineWorkoutV58;
+
+  const index = workout?.current_exercise_index ?? -1;
+
+  if (!workout || index < 0) {
+
+    clearInterval(offlineRestIntervalV587);
+
+    offlineRestIntervalV587 = null;
+    offlineRestEndV587 = 0;
+    offlineRestContextV587 = "";
+
+    return;
+
+  }
+
+  const exercise = workout.planned_exercises[index];
+
+  const card = [...box.children].find(
+    item => item.classList.contains("exercise")
+  );
+
+  if (!card || !exercise) return;
+
+  const database = await openOfflineDatabaseV58();
+
+  const snapshot = await new Promise((resolve, reject) => {
+
+    const request = database
+      .transaction("memories", "readonly")
+      .objectStore("memories")
+      .get([workout.user_id, "snapshot"]);
+
+    request.onsuccess = () =>
+      resolve(request.result || null);
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+  if (!card.isConnected ||
+      offlineWorkoutV58?.id !== workout.id ||
+      offlineWorkoutV58?.current_exercise_index !== index ||
+      offlineWorkoutV58?.planned_exercises[index]?.name !==
+        exercise.name) return;
+
+  const memory =
+    (snapshot?.recommendations || []).find(
+      item =>
+        item.exercise === exercise.name &&
+        item.weight_type === exercise.weight_type
+    );
+
+  const seconds =
+    memory?.rest_seconds ??
+    exercise.rest_seconds ??
+    90;
+
+  addOfflineAlternativesV587(
+    card,
+    index,
+    exercise
+  );
+
+  addOfflineTimerV587(
+    card,
+    seconds,
+    workout.id + "|" + index + "|" + exercise.name
+  );
+
+};
+
+// FIN DE LA V5.8 - PARTIE 7
+
 </script>
 </body>
 </html>
