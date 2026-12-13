@@ -19357,6 +19357,147 @@ if(user) loadHomePhysicalV512();
 
 // FIN DE LA V5.12 - PARTIE 2
 
+// ==========================================
+// MAX COACH IA V5.12 - PARTIE 3
+// ORGANISATION FINALE DE L'ACCUEIL
+// ==========================================
+
+const finalHomeStyleV512 = el("style");
+
+finalHomeStyleV512.textContent = `
+
+/* Masquer les tendances nutritionnelles */
+
+#page-home .nutritionTrendsV5107 {
+  display: none !important;
+}
+
+/* Espacement harmonise */
+
+#page-home > section {
+  margin-bottom: 14px !important;
+}
+
+/* Cartes secondaires compactes */
+
+#page-home .homeDetailsV5107 {
+  margin: 0 !important;
+}
+
+#page-home .homeDetailsV5107 summary {
+  padding: 3px 0 !important;
+  font-size: 16px !important;
+}
+
+#page-home .adaptiveIntroV5107 {
+  display: none !important;
+}
+
+#page-home .homeHeadingV512 {
+  font-size: 19px !important;
+  margin-bottom: 15px !important;
+}
+
+/* Graphiques compacts */
+
+#page-home .homeChartV512 {
+  margin-bottom: 0;
+}
+
+#page-home .homeWeightChartV512 {
+  margin-top: 10px;
+}
+
+/* Cartes adaptees aux petits ecrans */
+
+@media (max-width: 420px) {
+
+  #page-home .homeCardV512 {
+    padding: 15px !important;
+  }
+
+  #page-home .homeBodyTileV512 {
+    padding: 10px 7px;
+  }
+
+  #page-home .homeBodyTileV512 strong {
+    font-size: clamp(14px,4.2vw,20px);
+  }
+
+}
+
+`;
+
+document.head.appendChild(
+  finalHomeStyleV512
+);
+
+
+// ORGANISATION DE L'ACCUEIL
+
+function organizeHomeV5123() {
+
+  const home = $("page-home");
+
+  const nutrition =
+    $("dailyTotals").closest("section");
+
+  const adaptiveSection =
+    $("weeklyReview").closest("section");
+
+  const goalsSection =
+    $("currentGoals").closest("section");
+
+
+  // Masquer les tendances nutritionnelles
+  // sans supprimer leur moteur de calcul.
+
+  nutritionBoxV4.hidden = true;
+
+
+  // Ordre definitif des cartes
+
+  home.append(
+    nutrition,
+    homeSportV512,
+    homePhysicalV512,
+    adaptiveSection,
+    goalsSection
+  );
+
+
+  // Replier les rubriques secondaires
+
+  [
+    adaptiveSection,
+    goalsSection
+
+  ].forEach(section => {
+
+    const details =
+      section.querySelector("details");
+
+    if(details) {
+
+      details.open = false;
+
+    }
+
+    section.style.padding = "15px";
+
+  });
+
+
+  document.title = "Max coach IA";
+
+}
+
+organizeHomeV5123();
+
+
+// FIN DE LA V5.12 - PARTIE 3
+
+
 
 
 </script>
