@@ -9621,6 +9621,267 @@ openOfflineDatabaseV58()
 
 // FIN DE LA V5.8 - PARTIE 2
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 3
+// SAUVEGARDE LOCALE DES DONNEES SPORTIVES
+// ==========================================
+
+const offlineBackupStatusV58 = el("div");
+
+offlineBackupStatusV58.style.fontSize = "12px";
+offlineBackupStatusV58.style.textAlign = "center";
+offlineBackupStatusV58.style.marginBottom = "10px";
+
+localDatabaseStatusV58.after(offlineBackupStatusV58);
+
+let backupRunningV58 = false;
+
+async function downloadTrainingDataV58() {
+
+  if (!user || !navigator.onLine || backupRunningV58) {
+    return;
+  }
+
+  backupRunningV58 = true;
+
+  const userId = user.id;
+
+  offlineBackupStatusV58.textContent =
+    "🔄 Actualisation des données locales...";
+
+  try {
+
+    const [
+      savedProfile,
+      savedGoals,
+      savedProgram,
+      savedSession
+    ] = await Promise.all([
+
+      read(
+        db.from("coach_profile")
+          .select("*")
+          .eq("user_id", userId)
+          .maybeSingle()
+      ),
+
+      read(
+        db.from("nutrition_goals")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("active", true)
+          .maybeSingle()
+      ),
+
+      read(
+        db.from("training_programs")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("active", true)
+          .maybeSingle()
+      ),
+
+      read(
+        db.from("training_sessions")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("status", "in_progress")
+          .maybeSingle()
+      )
+
+    ]);
+
+    // MEMOIRE SPORTIVE COMPLETE
+
+    const memories = [];
+
+    for (let offset = 0; ; offset += 500) {
+
+      const rows = await read(
+        db.from("exercise_progression")
+          .select("*")
+          .eq("user_id", userId)
+          .order("id")
+          .range(offset, offset + 499)
+      );
+
+      memories.push(...rows);
+
+      if (rows.length < 500) break;
+
+    }
+
+    // HISTORIQUE DES PERFORMANCES
+
+    const trainingSets = [];
+
+    for (let offset = 0; ; offset += 500) {
+
+      const rows = await read(
+        db.from("training_sets")
+          .select("*")
+          .eq("user_id", userId)
+          .order("created_at", {
+            ascending: false
+          })
+          .order("id")
+          .range(offset, offset + 499)
+      );
+
+      trainingSets.push(...rows);
+
+      if (rows.length < 500) break;
+
+    }
+
+    if (user?.id !== userId) {
+      throw new Error("Compte utilisateur modifié");
+    }
+
+    // SAUVEGARDE ATOMIQUE DANS INDEXEDDB
+
+    const database = await openOfflineDatabaseV58();
+
+    if (user?.id !== userId) {
+      throw new Error("Compte utilisateur modifié");
+    }
+
+    const savedAt = new Date().toISOString();
+
+    await new Promise((resolve, reject) => {
+
+      const transaction = database.transaction(
+        ["profile", "programs", "memories", "sessions"],
+        "readwrite"
+      );
+
+      transaction.objectStore("profile").put({
+        user_id: userId,
+        id: "current",
+        profile: savedProfile,
+        goals: savedGoals,
+        saved_at: savedAt
+      });
+
+      transaction.objectStore("programs").put({
+        user_id: userId,
+        id: "active",
+        program: savedProgram,
+        saved_at: savedAt
+      });
+
+      transaction.objectStore("memories").put({
+        user_id: userId,
+        id: "snapshot",
+        recommendations: memories,
+        training_sets: trainingSets,
+        saved_at: savedAt
+      });
+
+      transaction.objectStore("sessions").put({
+        user_id: userId,
+        id: "server_snapshot",
+        session: savedSession,
+        saved_at: savedAt
+      });
+
+      transaction.oncomplete = () => resolve();
+
+      transaction.onerror = () =>
+        reject(transaction.error);
+
+      transaction.onabort = () =>
+        reject(transaction.error || new Error(
+          "Sauvegarde locale annulée"
+        ));
+
+    });
+
+    if (user?.id !== userId) return;
+
+    offlineBackupStatusV58.textContent =
+      "☁️ Données locales actualisées · " +
+      memories.length + " recommandations · " +
+      trainingSets.length + " séries";
+
+    offlineBackupStatusV58.style.color =
+      "#72dfb3";
+
+    console.log("V5.8 - Sauvegarde locale réussie");
+
+  } catch (error) {
+
+    offlineBackupStatusV58.textContent =
+      "⚠️ Actualisation locale impossible";
+
+    offlineBackupStatusV58.style.color =
+      "#ffb66d";
+
+    console.error(error);
+
+  } finally {
+
+    backupRunningV58 = false;
+
+  }
+
+}
+
+// SAUVEGARDE AUTOMATIQUE A LA CONNEXION
+
+const previousLoadAllV583 = loadAll;
+
+loadAll = async function() {
+
+  await previousLoadAllV583();
+
+  await downloadTrainingDataV58();
+
+};
+
+// ACTUALISATION AU RETOUR D'INTERNET
+
+window.addEventListener("online", () => {
+
+  downloadTrainingDataV58().catch(console.error);
+
+});
+
+// ACTUALISATION LORS DE L'OUVERTURE
+
+setTimeout(() => {
+
+  if (user && navigator.onLine) {
+
+    downloadTrainingDataV58().catch(console.error);
+
+  }
+
+}, 5000);
+
+// ACTUALISATION MANUELLE
+
+const offlineBackupButtonV58 = el(
+  "button",
+  "💾 Actualiser mes données hors connexion",
+  "secondary"
+);
+
+offlineBackupButtonV58.onclick = () =>
+  task(offlineBackupButtonV58, async () => {
+
+    if (!navigator.onLine) {
+      throw new Error("Connexion Internet nécessaire");
+    }
+
+    await downloadTrainingDataV58();
+
+  });
+
+$("logout").before(offlineBackupButtonV58);
+
+// FIN DE LA V5.8 - PARTIE 3
+
 </script>
 </body>
 </html>
