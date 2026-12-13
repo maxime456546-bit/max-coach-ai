@@ -20023,6 +20023,142 @@ document.head.appendChild(mealStyleV5123);
 
 // FIN DE LA V5.12.3 - PARTIE 2
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 3
+// STOCKAGE NUTRITION HORS CONNEXION
+// ==========================================
+
+let nutritionDatabaseV5123 = null;
+
+async function openNutritionDatabaseV5123(){
+
+  if(nutritionDatabaseV5123){
+    return nutritionDatabaseV5123;
+  }
+
+  nutritionDatabaseV5123 = await new Promise(
+    (resolve,reject)=>{
+
+      const request = indexedDB.open(
+        "max-coach-nutrition",1
+      );
+
+      request.onupgradeneeded = ()=>{
+
+        const database = request.result;
+
+        if(!database.objectStoreNames.contains("meals")){
+
+          const store = database.createObjectStore(
+            "meals",
+            {keyPath:["user_id","id"]}
+          );
+
+          store.createIndex(
+            "user_id",
+            "user_id",
+            {unique:false}
+          );
+        }
+      };
+
+      request.onsuccess = ()=>
+        resolve(request.result);
+
+      request.onerror = ()=>
+        reject(request.error);
+    }
+  );
+
+  return nutritionDatabaseV5123;
+}
+
+async function storeLocalMealV5123(record){
+
+  const accountId = await offlineAccountV58();
+
+  if(record.user_id !== accountId){
+    throw Error("Compte local incorrect.");
+  }
+
+  const database =
+    await openNutritionDatabaseV5123();
+
+  await new Promise((resolve,reject)=>{
+
+    const transaction = database.transaction(
+      "meals","readwrite"
+    );
+
+    transaction.oncomplete = ()=>resolve();
+
+    transaction.onerror = ()=>
+      reject(transaction.error);
+
+    transaction.onabort = ()=>
+      reject(transaction.error ||
+        Error("Sauvegarde locale interrompue."));
+
+    transaction.objectStore("meals").put(record);
+  });
+}
+
+async function getLocalMealsV5123(){
+
+  const accountId = await offlineAccountV58();
+
+  const database =
+    await openNutritionDatabaseV5123();
+
+  return await new Promise((resolve,reject)=>{
+
+    const transaction = database.transaction(
+      "meals","readonly"
+    );
+
+    const request = transaction
+      .objectStore("meals")
+      .index("user_id")
+      .getAll(accountId);
+
+    request.onsuccess = ()=>
+      resolve(request.result || []);
+
+    request.onerror = ()=>
+      reject(request.error);
+  });
+}
+
+async function removeLocalMealV5123(id){
+
+  const accountId = await offlineAccountV58();
+
+  const database =
+    await openNutritionDatabaseV5123();
+
+  await new Promise((resolve,reject)=>{
+
+    const transaction = database.transaction(
+      "meals","readwrite"
+    );
+
+    transaction.oncomplete = ()=>resolve();
+
+    transaction.onerror = ()=>
+      reject(transaction.error);
+
+    transaction.onabort = ()=>
+      reject(transaction.error ||
+        Error("Suppression locale interrompue."));
+
+    transaction.objectStore("meals").delete(
+      [accountId,id]
+    );
+  });
+}
+
+// FIN DE LA V5.12.3 - PARTIE 3
+
 
 
 </script>
