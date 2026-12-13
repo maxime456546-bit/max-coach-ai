@@ -15902,6 +15902,351 @@ compactExercisesV5109();
 
 
 // FIN DE LA V5.10 - PARTIE 9
+      // ==========================================
+// MAX COACH IA V5.10 - PARTIE 10
+// SPORT PREMIUM MULTICOLOR
+// ==========================================
+
+const multicolorSportV5110 =
+  document.createElement("style");
+
+multicolorSportV5110.textContent = `
+
+/* PALETTE SPORT */
+
+#page-sport,
+#offlineViewV58 {
+  --sport-blue: #60caff;
+  --sport-green: #72dfb3;
+  --sport-purple: #b6a0ff;
+  --sport-orange: #ffb66d;
+  --sport-pink: #f58da8;
+  --sport-gold: #f4d477;
+}
+
+
+/* RUBRIQUES PRINCIPALES */
+
+.sportColorV5110 {
+  border: 1px solid
+    color-mix(in srgb, var(--accent) 18%, transparent)
+    !important;
+
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 7%, #1b2232),
+    #171e2c
+  ) !important;
+}
+
+#page-sport .sportColorV5110
+.sportFoldV5108 > summary {
+  color: var(--accent) !important;
+}
+
+#page-sport .sportColorV5110
+.sportFoldV5108 > summary svg {
+  color: var(--accent) !important;
+  padding: 8px;
+  width: 39px !important;
+  height: 39px !important;
+  border-radius: 12px;
+
+  background: color-mix(
+    in srgb, var(--accent) 12%, transparent
+  );
+}
+
+
+/* INDICATEURS DES EXERCICES */
+
+#activeProgram .exercise
+.metric.sportMetricV5110 {
+  background: color-mix(
+    in srgb, var(--accent) 9%, #161e2d
+  ) !important;
+
+  border: 1px solid color-mix(
+    in srgb, var(--accent) 16%, transparent
+  );
+
+  padding: 12px !important;
+  border-radius: 13px !important;
+}
+
+#activeProgram .exercise
+.metric.sportMetricV5110 h3,
+
+#activeProgram .exercise
+.metric.sportMetricV5110 strong {
+  color: var(--accent) !important;
+}
+
+#activeProgram .exercise
+.metric.sportMetricV5110 small {
+  color: #b8c3d5 !important;
+}
+
+
+/* BOUTONS PRINCIPAUX */
+
+#activeProgram .exerciseStartV5109 {
+  background: linear-gradient(
+    120deg, #51c5f4, #91dafa
+  ) !important;
+
+  color: #101b29 !important;
+}
+
+
+/* REMPLACEMENT */
+
+.exerciseActionsV5109 button:first-child,
+.workoutActionsV5104 button:last-child {
+  background: #302941 !important;
+  color: #b6a0ff !important;
+  border: 1px solid #b6a0ff25 !important;
+}
+
+
+/* PROGRESSION */
+
+.exerciseActionsV5109 button:last-child {
+  background: #1c3433 !important;
+  color: #72dfb3 !important;
+  border: 1px solid #72dfb325 !important;
+}
+
+
+/* MUSCLES ET TECHNIQUE */
+
+#activeProgram .exercise > details {
+  background: #27263b !important;
+  border: 1px solid #b6a0ff15;
+}
+
+#activeProgram .exercise > details > summary {
+  color: #b6a0ff !important;
+}
+
+#activeProgram .exercise > .exerciseInfoV5109 {
+  background: #1b2939 !important;
+}
+
+#activeProgram .exercise >
+.exerciseInfoV5109 > summary {
+  color: #a9c5df !important;
+}
+
+
+/* OBJECTIFS PENDANT LA SEANCE */
+
+.targetsV5104 > .targetV5104:nth-child(1) {
+  --target-color: #60caff;
+  background: #192e40 !important;
+}
+
+.targetsV5104 > .targetV5104:nth-child(2) {
+  --target-color: #b6a0ff;
+  background: #302941 !important;
+}
+
+.targetsV5104 > .targetV5104:nth-child(3) {
+  --target-color: #f58da8;
+  background: #392839 !important;
+}
+
+.targetsV5104 .targetV5104 {
+  border: 1px solid color-mix(
+    in srgb, var(--target-color) 20%, transparent
+  ) !important;
+}
+
+.targetsV5104 .targetV5104 strong,
+.targetsV5104 .targetV5104 h3,
+.targetsV5104 .targetV5104 svg {
+  color: var(--target-color) !important;
+}
+
+
+/* CHRONOMETRE ORANGE */
+
+.premiumTimerV5103 {
+  background: linear-gradient(
+    145deg, #392d29, #24232d
+  ) !important;
+
+  border: 1px solid #ffb66d35 !important;
+  border-radius: 18px !important;
+}
+
+.premiumTimerV5103 h3,
+.premiumTimerV5103 h3 svg,
+.premiumTimerV5103 strong {
+  color: #ffb66d !important;
+}
+
+.premiumTimerV5103 button:not(.secondary) {
+  background: linear-gradient(
+    135deg, #ffad60, #ffd09b
+  ) !important;
+
+  color: #302014 !important;
+}
+
+.premiumTimerV5103 select {
+  border-color: #ffb66d35 !important;
+}
+
+
+/* COULEURS DES CHAMPS DE SERIES */
+
+.compactSetsV5103 input[data-local-field="weight"] {
+  color: #60caff !important;
+  border-color: #60caff35 !important;
+}
+
+.compactSetsV5103 input[data-local-field="reps"] {
+  color: #b6a0ff !important;
+  border-color: #b6a0ff35 !important;
+}
+
+.compactSetsV5103 input[data-local-field="rir"] {
+  color: #f58da8 !important;
+  border-color: #f58da835 !important;
+}
+
+
+/* ENREGISTREMENT VERT */
+
+.saveWorkoutV5103 {
+  background: linear-gradient(
+    135deg, #56d5a5, #9aebc8
+  ) !important;
+
+  color: #102b23 !important;
+}
+
+
+/* HISTORIQUE DES PERFORMANCES */
+
+.lastPerformanceV5104 {
+  background: #1c3433 !important;
+  color: #9ce5c8 !important;
+  border: 1px solid #72dfb320 !important;
+}
+
+.lastPerformanceV5104 svg {
+  color: #72dfb3 !important;
+}
+
+
+/* REPORTER UN EXERCICE */
+
+.workoutActionsV5104 button:first-child {
+  background: #382e29 !important;
+  color: #ffb66d !important;
+  border: 1px solid #ffb66d25 !important;
+}
+
+`;
+
+document.head.appendChild(
+  multicolorSportV5110
+);
+
+
+// ==========================================
+// COULEURS DES RUBRIQUES
+// ==========================================
+
+const sportSectionsV5110 = [
+
+  [programSectionV5108, "#60caff"],
+
+  [historyBoxV55, "#b6a0ff"],
+
+  [setsHistorySectionV5108, "#72dfb3"],
+
+  [alternativesSectionV5108, "#ffb66d"],
+
+  [setsSectionV5108, "#f58da8"],
+
+  [oldHistorySectionV5108, "#a4afc4"]
+
+];
+
+sportSectionsV5110.forEach(([section, color]) => {
+
+  if (!section) return;
+
+  section.classList.add("sportColorV5110");
+
+  section.style.setProperty("--accent", color);
+
+});
+
+
+// ==========================================
+// COULEURS DES INDICATEURS DU PROGRAMME
+// ==========================================
+
+function colorSportMetricsV5110() {
+
+  const colors = {
+
+    "Dernière charge": "#60caff",
+
+    "Charge conseillée": "#72dfb3",
+
+    "Objectif": "#b6a0ff",
+
+    "Repos": "#ffb66d"
+
+  };
+
+  $("activeProgram")
+    .querySelectorAll(".metric")
+    .forEach(metric => {
+
+      const label = metric.querySelector("small")
+        ?.textContent.trim();
+
+      const color = colors[label];
+
+      if (!color) return;
+
+      metric.classList.add("sportMetricV5110");
+
+      metric.style.setProperty("--accent", color);
+
+    });
+
+}
+
+
+// ACTUALISATION APRES CHARGEMENT
+// OU MODIFICATION DU PROGRAMME
+
+const sportObserverV5110 =
+  new MutationObserver(() => {
+
+    colorSportMetricsV5110();
+
+  });
+
+sportObserverV5110.observe(
+  $("activeProgram"),
+  {
+    childList: true,
+    subtree: true
+  }
+);
+
+colorSportMetricsV5110();
+
+
+// FIN DE LA V5.10 - PARTIE 10
 </script>
 </body>
 </html>
