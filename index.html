@@ -12117,7 +12117,71 @@ setTimeout(() => {
 }, 10000);
 
 // FIN DE LA V5.8 - PARTIE 9
+// ==========================================
+// MAX COACH AI V5.8.1 - PARTIE 1
+// ACCES AU MOTEUR SPORTIF UNIQUE
+// ==========================================
 
+const unifiedTrainingButtonV581 = el(
+  "button",
+  "🏋️ Mon entraînement connecté / hors connexion"
+);
+
+startSessionV55.before(unifiedTrainingButtonV581);
+
+unifiedTrainingButtonV581.onclick = async () => {
+
+  if (busy) return;
+
+  unifiedTrainingButtonV581.disabled = true;
+
+  try {
+
+    const accountId = await offlineAccountV58();
+
+    if (!accountId || accountId !== user?.id) {
+      throw Error("Connexion personnelle nécessaire.");
+    }
+
+    if (navigator.onLine) {
+
+      await downloadTrainingDataV58();
+
+    }
+
+    offlineViewV58.hidden = false;
+
+    $("dashboard").hidden = true;
+    $("login").hidden = true;
+
+    offlineViewV58.replaceChildren();
+
+    await renderOfflineTrainingV58();
+
+    status(
+      navigator.onLine
+        ? "Internet disponible · Sauvegarde locale active"
+        : "Mode hors connexion · Sauvegarde locale active"
+    );
+
+    window.scrollTo(0, 0);
+
+  } catch (error) {
+
+    offlineViewV58.hidden = true;
+    $("dashboard").hidden = false;
+
+    alert(error.message);
+
+  } finally {
+
+    unifiedTrainingButtonV581.disabled = false;
+
+  }
+
+};
+
+// FIN DE LA V5.8.1 - PARTIE 1
 </script>
 </body>
 </html>
