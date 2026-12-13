@@ -12240,6 +12240,97 @@ renderOfflineTrainingV58 = async function () {
 };
 
 // FIN DE LA V5.8.1 - PARTIE 2
+ // ==========================================
+// MAX COACH AI V5.8.1 - PARTIE 3
+// NETTOYAGE DE LA SEANCE DE TEST
+// ==========================================
+
+async function cleanupTestWorkoutV581() {
+
+  if (!navigator.onLine || !user?.id) return;
+
+  const userId = user.id;
+
+  const database = await openOfflineDatabaseV58();
+
+  const testServerId =
+    "ca2eb588-567c-44ad-8430-b2e0868df2a6";
+
+  const testLocalId =
+    "25f5ef12-2a6a-472d-8ae7-bdbfb7f05764";
+
+  await new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      ["sessions", "outbox"],
+      "readwrite"
+    );
+
+    const sessions =
+      transaction.objectStore("sessions");
+
+    const outbox =
+      transaction.objectStore("outbox");
+
+    const request = sessions.get(
+      [userId, testLocalId]
+    );
+
+    request.onsuccess = () => {
+
+      const row = request.result;
+
+      if (
+        row &&
+        row.user_id === userId &&
+        row.kind === "offline_workout" &&
+        row.status === "completed" &&
+        row.sync_status === "synced" &&
+        row.server_id === testServerId &&
+        row.sets?.length === 7
+      ) {
+
+        sessions.delete([userId, testLocalId]);
+
+        outbox.delete([userId, testLocalId]);
+
+        console.log(
+          "V5.8.1 - Archive fictive supprimée"
+        );
+
+      }
+
+    };
+
+    transaction.oncomplete = () => resolve();
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error);
+
+  });
+
+}
+
+const previousLoadAllV5813 = loadAll;
+
+loadAll = async function () {
+
+  await previousLoadAllV5813();
+
+  await cleanupTestWorkoutV581();
+
+};
+
+setTimeout(() => {
+
+  cleanupTestWorkoutV581().catch(console.error);
+
+}, 10000);
+
+// FIN DE LA V5.8.1 - PARTIE 3
 </script>
 </body>
 </html>
