@@ -18703,6 +18703,662 @@ if(user) loadHomeSportV512();
 // FIN DE LA V5.12 - PARTIE 1
 
 
+// ==========================================
+// MAX COACH IA V5.12 - PARTIE 2
+// PREMIUM HOME - EVOLUTION PHYSIQUE
+// ==========================================
+
+const physicalStyleV512 = el("style");
+
+physicalStyleV512.textContent = `
+
+.homeBodyTilesV512 {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 7px;
+}
+
+.homeBodyTileV512 {
+  padding: 12px 9px;
+  border-radius: 15px;
+  min-width: 0;
+}
+
+.homeBodyTileV512 small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.homeBodyTileV512 strong {
+  display: block;
+  font-size: clamp(16px,4.6vw,23px);
+  letter-spacing: -.6px;
+  margin-top: 9px;
+  white-space: nowrap;
+}
+
+.homeWeightChartV512 {
+  margin: 15px 0 8px;
+}
+
+.homeWeightChartV512 svg {
+  display: block;
+  width: 100%;
+}
+
+.homeWeightSummaryV512 {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.homeWeightSummaryV512 > div {
+  background: #131c2a;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.homeWeightSummaryV512 small {
+  display: block;
+  font-size: 11px;
+}
+
+.homeWeightSummaryV512 strong {
+  display: block;
+  font-size: 22px;
+  color: #72dfb3;
+  margin-top: 6px;
+}
+
+`;
+
+document.head.appendChild(physicalStyleV512);
+
+
+// CREATION DE LA CARTE
+
+const homePhysicalV512 = el(
+  "section",undefined,"homeCardV512"
+);
+
+const homePhysicalTitleV512 = el(
+  "h2",undefined,"homeHeadingV512"
+);
+
+homePhysicalTitleV512.style.color =
+  "#72dfb3";
+
+homePhysicalTitleV512.innerHTML =
+  iconV510("physical");
+
+homePhysicalTitleV512.appendChild(
+  el("span","Mon évolution physique")
+);
+
+const homePhysicalContentV512 = el("div");
+
+homePhysicalV512.append(
+  homePhysicalTitleV512,
+  homePhysicalContentV512
+);
+
+homeSportV512.after(homePhysicalV512);
+
+homePhysicalContentV512.textContent =
+  "Chargement de tes mesures...";
+
+
+// OUTILS DE CALCUL
+
+function physicalNumberV512(value) {
+
+  if(value===null ||
+     value===undefined ||
+     value==="") return null;
+
+  const n = Number(value);
+
+  return Number.isFinite(n) ? n : null;
+
+}
+
+function physicalFormatV512(value,unit) {
+
+  if(value===null ||
+     !Number.isFinite(value)) return "—";
+
+  return value.toLocaleString("fr-FR",{
+    minimumFractionDigits:1,
+    maximumFractionDigits:1
+  })+" "+unit;
+
+}
+
+function bodyTileV512(
+  label,value,color,background
+) {
+
+  const card = el(
+    "div",undefined,"homeBodyTileV512"
+  );
+
+  card.style.background = background;
+
+  const amount = el("strong",value);
+
+  amount.style.color = color;
+
+  card.append(
+    el("small",label),
+    amount
+  );
+
+  return card;
+
+}
+
+
+// GRAPHIQUE DU POIDS SUR 90 JOURS
+
+function drawHomeWeightV512(
+  box,data,start,end
+) {
+
+  box.replaceChildren();
+
+  if(!data.length) {
+
+    box.appendChild(
+      el("p","Aucune pesée sur cette période.")
+    );
+
+    return;
+
+  }
+
+  const ns = "http://www.w3.org/2000/svg";
+
+  const svg = document.createElementNS(
+    ns,"svg"
+  );
+
+  svg.setAttribute(
+    "viewBox","0 0 340 155"
+  );
+
+  svg.setAttribute("role","img");
+
+  svg.setAttribute(
+    "aria-label",
+    "Evolution du poids sur 90 jours, "+
+    data.length+" jours avec une pesée."
+  );
+
+  function draw(tag,attrs,text,parent=svg) {
+
+    const node =
+      document.createElementNS(ns,tag);
+
+    Object.entries(attrs).forEach(
+      ([k,v])=>node.setAttribute(k,v)
+    );
+
+    if(text!==undefined)
+      node.textContent=text;
+
+    parent.appendChild(node);
+
+    return node;
+
+  }
+
+  const weights = data.map(x=>x.weight);
+
+  const low = Math.min(...weights);
+  const high = Math.max(...weights);
+
+  const padding = Math.max(
+    .5,(high-low)*.15
+  );
+
+  const min = low-padding;
+  const max = high+padding;
+
+  const left = 43;
+  const right = 326;
+  const top = 13;
+  const bottom = 121;
+
+  const duration = Math.max(
+    1,end.getTime()-start.getTime()
+  );
+
+  const x = time =>
+    left+(right-left)*
+    (time-start.getTime())/duration;
+
+  const y = weight =>
+    top+(bottom-top)*
+    (max-weight)/(max-min);
+
+  const defs = draw("defs",{});
+
+  const gradient = draw(
+    "linearGradient",{
+      id:"homeWeightGradientV512",
+      x1:"0%",x2:"0%",
+      y1:"0%",y2:"100%"
+    },undefined,defs
+  );
+
+  draw("stop",{
+    offset:"0%",
+    "stop-color":"#72dfb3",
+    "stop-opacity":.28
+  },undefined,gradient);
+
+  draw("stop",{
+    offset:"100%",
+    "stop-color":"#72dfb3",
+    "stop-opacity":0
+  },undefined,gradient);
+
+  for(let i=0;i<5;i++) {
+
+    const weight =
+      max-(max-min)*i/4;
+
+    const yy = y(weight);
+
+    draw("line",{
+      x1:left,x2:right,
+      y1:yy,y2:yy,
+      stroke:"#354052",
+      "stroke-dasharray":"3 5"
+    });
+
+    draw("text",{
+      x:0,y:yy+4,
+      fill:"#aab6c9",
+      "font-size":10
+    },physicalFormatV512(weight,""));
+
+  }
+
+  const points = data.map(row=>({
+
+    x:x(new Date(row.created_at).getTime()),
+    y:y(row.weight)
+
+  }));
+
+  const path = points.map(
+    (p,i)=>(i===0?"M":"L")+
+      p.x+" "+p.y
+  ).join(" ");
+
+  const first = points[0];
+  const last = points[points.length-1];
+
+  if(points.length>1) {
+
+    draw("path",{
+      d:path+
+        " L"+last.x+" "+bottom+
+        " L"+first.x+" "+bottom+" Z",
+      fill:"url(#homeWeightGradientV512)"
+    });
+
+    draw("path",{
+      d:path,
+      fill:"none",
+      stroke:"#72dfb3",
+      "stroke-width":2.4,
+      "stroke-linecap":"round",
+      "stroke-linejoin":"round"
+    });
+
+  }
+
+  points.forEach((point,i)=>{
+
+    const dot = draw("circle",{
+      cx:point.x,
+      cy:point.y,
+      r:i===points.length-1?4:2,
+      fill:"#72dfb3"
+    });
+
+    draw("title",{},
+      new Date(data[i].created_at)
+        .toLocaleDateString("fr-FR")+
+      " : "+
+      physicalFormatV512(data[i].weight,"kg"),
+      dot
+    );
+
+  });
+
+  for(let i=0;i<4;i++) {
+
+    const time =
+      start.getTime()+duration*i/3;
+
+    const date = new Date(time);
+
+    draw("text",{
+      x:left+(right-left)*i/3,
+      y:144,
+      fill:"#aab6c9",
+      "font-size":10,
+      "text-anchor":
+        i===0?"start":
+        i===3?"end":"middle"
+    },date.toLocaleDateString("fr-FR",{
+      day:"2-digit",
+      month:"2-digit"
+    }));
+
+  }
+
+  box.appendChild(svg);
+
+}
+
+
+// RECUPERATION DES MESURES
+
+let homePhysicalRequestV512 = 0;
+
+async function loadHomePhysicalV512() {
+
+  if(!user || !navigator.onLine) return;
+
+  const request = ++homePhysicalRequestV512;
+  const uid = user.id;
+
+  try {
+
+    const now = new Date();
+
+    const start = new Date(now);
+
+    start.setHours(0,0,0,0);
+    start.setDate(start.getDate()-89);
+
+    const sevenDays = new Date(now);
+
+    sevenDays.setHours(0,0,0,0);
+    sevenDays.setDate(
+      sevenDays.getDate()-6
+    );
+
+    const rows = [];
+
+    for(let offset=0;;offset+=500) {
+
+      const page = await read(
+        db.from("progress")
+          .select(
+            "id,created_at,weight,body_fat"
+          )
+          .eq("user_id",uid)
+          .gte("created_at",start.toISOString())
+          .lte("created_at",now.toISOString())
+          .order("created_at")
+          .order("id")
+          .range(offset,offset+499)
+      );
+
+      rows.push(...page);
+
+      if(page.length<500) break;
+
+    }
+
+    // Derniere mesure, meme si elle est
+    // anterieure aux 90 derniers jours.
+
+    const latestRows = await read(
+      db.from("progress")
+        .select("id,created_at,weight,body_fat")
+        .eq("user_id",uid)
+        .gt("weight",0)
+        .lte("created_at",now.toISOString())
+        .order("created_at",{ascending:false})
+        .order("id",{ascending:false})
+        .limit(1)
+    );
+
+    if(request!==homePhysicalRequestV512 ||
+       user?.id!==uid) return;
+
+    // Une mesure par jour :
+    // la derniere pesee valide.
+
+    const days = new Map();
+
+    rows.forEach(row=>{
+
+      const weight =
+        physicalNumberV512(row.weight);
+
+      if(weight===null || weight<=0) return;
+
+      days.set(
+        localDate(new Date(row.created_at)),
+        {...row,weight}
+      );
+
+    });
+
+    const data = [...days.values()];
+
+    const latest = latestRows[0] || null;
+
+    const weight =
+      physicalNumberV512(latest?.weight);
+
+    const rawFat =
+      physicalNumberV512(latest?.body_fat);
+
+    const fat =
+      rawFat!==null &&
+      rawFat>=0 &&
+      rawFat<=100
+        ?rawFat:null;
+
+    // Masse maigre estimee uniquement
+    // a partir de la meme mesure.
+
+    const lean =
+      weight!==null && fat!==null
+        ?weight*(1-fat/100)
+        :null;
+
+    const recent = data.filter(row=>
+      new Date(row.created_at)>=sevenDays
+    );
+
+    const average = recent.length
+      ?recent.reduce(
+        (sum,row)=>sum+row.weight,0
+      )/recent.length
+      :null;
+
+    const variation = data.length>=2
+      ?data[data.length-1].weight-data[0].weight
+      :null;
+
+    const grid = el(
+      "div",undefined,"homeBodyTilesV512"
+    );
+
+    grid.append(
+
+      bodyTileV512(
+        "Poids",
+        physicalFormatV512(weight,"kg"),
+        "#72dfb3",
+        "#20373b"
+      ),
+
+      bodyTileV512(
+        "Masse grasse",
+        physicalFormatV512(fat,"%"),
+        "#f58da8",
+        "#352b3b"
+      ),
+
+      bodyTileV512(
+        "Masse maigre",
+        physicalFormatV512(lean,"kg"),
+        "#60caff",
+        "#203343"
+      )
+
+    );
+
+    const header = el(
+      "div",undefined,"homeChartHeaderV512"
+    );
+
+    const period = el("small","90 jours");
+
+    period.style.color="#72dfb3";
+
+    header.append(
+      el("strong","Evolution du poids"),
+      period
+    );
+
+    const chart = el(
+      "div",undefined,"homeWeightChartV512"
+    );
+
+    drawHomeWeightV512(
+      chart,data,start,now
+    );
+
+    const summary = el(
+      "div",undefined,"homeWeightSummaryV512"
+    );
+
+    const changeBox = el("div");
+
+    changeBox.append(
+      el("small","Variation sur la période"),
+      el("strong",
+        variation===null
+          ?"—"
+          :(variation>0?"+":"")+
+            physicalFormatV512(variation,"kg")
+      )
+    );
+
+    const averageBox = el("div");
+
+    averageBox.append(
+      el("small","Moyenne sur 7 jours"),
+      el("strong",
+        physicalFormatV512(average,"kg")
+      )
+    );
+
+    const averageCount = el(
+      "small",
+      recent.length+" / 7 jours renseignés"
+    );
+
+    averageCount.style.marginTop="5px";
+
+    averageBox.appendChild(averageCount);
+
+    summary.append(changeBox,averageBox);
+
+    const info = el(
+      "small",
+      data.length+" jours avec une pesée"+
+      (latest
+        ?" · Dernière mesure : "+
+          new Date(latest.created_at)
+            .toLocaleDateString("fr-FR")
+        :"")
+    );
+
+    info.style.display="block";
+    info.style.marginTop="12px";
+    info.style.fontSize="10px";
+
+    homePhysicalContentV512.replaceChildren(
+      grid,header,chart,summary,info
+    );
+
+    const note = el(
+      "small",
+      "Masse maigre estimée, distincte de la masse musculaire."
+    );
+
+    note.style.display="block";
+    note.style.marginTop="5px";
+    note.style.fontSize="10px";
+    note.style.opacity=".7";
+
+    homePhysicalContentV512.appendChild(note);
+
+  } catch(error) {
+
+    if(request!==homePhysicalRequestV512 ||
+       user?.id!==uid) return;
+
+    homePhysicalContentV512.textContent =
+      "Mesures indisponibles. Réessaie après reconnexion.";
+
+    console.warn(error);
+
+  }
+
+}
+
+
+// ACTUALISATION AUTOMATIQUE
+
+const previousProgressV5122 = loadProgress;
+
+loadProgress = async function(...args) {
+
+  const result =
+    await previousProgressV5122(...args);
+
+  await loadHomePhysicalV512();
+
+  return result;
+
+};
+
+const previousShowPageV5122 = showPage;
+
+showPage = function(name) {
+
+  previousShowPageV5122(name);
+
+  if(name==="home") {
+
+    loadHomePhysicalV512();
+
+  }
+
+};
+
+if(user) loadHomePhysicalV512();
+
+
+// FIN DE LA V5.12 - PARTIE 2
+
+
+
 </script>
 </body>
 </html>
