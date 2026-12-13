@@ -15642,6 +15642,266 @@ $("activeProgram").addEventListener(
 
 
 // FIN DE LA V5.10 - PARTIE 8
+      // ==========================================
+// MAX COACH IA V5.10 - PARTIE 9
+// FICHES EXERCICES PREMIUM
+// ==========================================
+
+const exerciseStyleV5109 =
+  document.createElement("style");
+
+exerciseStyleV5109.textContent = `
+
+#activeProgram .exercise {
+  padding: 12px !important;
+  border-radius: 17px !important;
+  margin: 12px 0 !important;
+  background: #202838 !important;
+}
+
+#activeProgram .exercise > h3 {
+  font-size: 16px !important;
+  line-height: 1.4;
+  margin: 0 0 12px !important;
+  color: #60caff;
+}
+
+#activeProgram .exercise .grid {
+  gap: 7px !important;
+  margin: 8px 0 !important;
+}
+
+#activeProgram .exercise .metric {
+  padding: 9px !important;
+  border-radius: 11px !important;
+  background: #161e2d !important;
+}
+
+#activeProgram .exercise .metric h3 {
+  font-size: 18px !important;
+  margin: 5px 0 0 !important;
+}
+
+#activeProgram .exercise .metric small {
+  font-size: 11px !important;
+}
+
+#activeProgram .exercise > details {
+  padding: 9px 10px !important;
+  border-radius: 10px !important;
+  background: #192536 !important;
+  margin: 9px 0 !important;
+}
+
+#activeProgram .exercise > details > summary {
+  font-size: 13px !important;
+  color: #a9c5df !important;
+  cursor: pointer;
+}
+
+.exerciseActionsV5109 {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.exerciseActionsV5109 button {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px !important;
+  padding: 8px 4px !important;
+  margin: 0 !important;
+  min-height: 42px;
+}
+
+.exerciseActionsV5109 button svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.exerciseStartV5109 {
+  margin: 8px 0 0 !important;
+  min-height: 44px !important;
+  font-size: 13px !important;
+}
+
+.exerciseInfoV5109 {
+  margin: 8px 0 !important;
+  padding: 9px 10px;
+  background: #192536;
+  border-radius: 10px;
+}
+
+.exerciseInfoV5109 summary {
+  color: #a9c5df !important;
+  font-size: 13px !important;
+  cursor: pointer;
+}
+
+.exerciseInfoV5109 p {
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+
+#page-sport .sportFoldV5108 > summary {
+  font-size: 16px !important;
+  padding: 2px 0 !important;
+}
+
+#page-sport > section {
+  margin-bottom: 10px !important;
+}
+
+#activeProgram > details > summary::after {
+  content: "" !important;
+}
+
+`;
+
+document.head.appendChild(
+  exerciseStyleV5109
+);
+
+
+// OPTIMISATION DES FICHES
+
+function compactExercisesV5109() {
+
+  const container = $("activeProgram");
+
+  if (!container) return;
+
+  container.querySelectorAll(".exercise")
+    .forEach(card => {
+
+      const buttons = [
+        ...card.querySelectorAll("button")
+      ];
+
+      const start = buttons.find(button =>
+        button.textContent.includes(
+          "Commencer mon exercice"
+        )
+      );
+
+      const replace = buttons.find(button =>
+        button.textContent.includes(
+          "Remplacer cet exercice"
+        )
+      );
+
+      const progress = buttons.find(button =>
+        button.textContent.includes(
+          "Voir ma progression"
+        )
+      );
+
+      if (!start || !replace || !progress) {
+        return;
+      }
+
+      if (card.dataset.premiumV5109) {
+        return;
+      }
+
+      card.dataset.premiumV5109 = "true";
+
+
+      // CONSEILS ET INFORMATIONS DETAILLEES
+
+      const paragraphs = [
+        ...card.querySelectorAll(":scope > p")
+      ];
+
+      const information = paragraphs.filter(p => {
+
+        const text = p.textContent.trim();
+
+        // Conserver les avertissements visibles
+
+        if (/douleur|attention|arrêt|risque/i.test(text)) {
+          return false;
+        }
+
+        return true;
+
+      });
+
+      if (information.length) {
+
+        const details = el(
+          "details",
+          undefined,
+          "exerciseInfoV5109"
+        );
+
+        details.appendChild(
+          el("summary", "Objectifs et conseils détaillés")
+        );
+
+        information[0].before(details);
+
+        information.forEach(p => {
+          details.appendChild(p);
+        });
+
+      }
+
+
+      // BOUTON PRINCIPAL
+
+      start.classList.add(
+        "exerciseStartV5109"
+      );
+
+
+      // BOUTONS SECONDAIRES COTE A COTE
+
+      const actions = el(
+        "div",
+        undefined,
+        "exerciseActionsV5109"
+      );
+
+      replace.before(actions);
+
+      actions.append(replace, progress);
+
+      // Conservation des libellés nécessaires
+      // aux fonctions existantes
+
+      replace.style.fontSize = "12px";
+      progress.style.fontSize = "12px";
+
+    });
+
+}
+
+
+// ACTUALISATION AUTOMATIQUE DU DESIGN
+
+const exerciseObserverV5109 =
+  new MutationObserver(() => {
+
+    compactExercisesV5109();
+
+  });
+
+exerciseObserverV5109.observe(
+  $("activeProgram"),
+  {
+    childList: true,
+    subtree: true
+  }
+);
+
+compactExercisesV5109();
+
+
+// FIN DE LA V5.10 - PARTIE 9
 </script>
 </body>
 </html>
