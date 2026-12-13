@@ -12011,6 +12011,100 @@ offlineLoginObserverV588.observe(
 
 // FIN DE LA V5.8 - PARTIE 8
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 9
+// NETTOYAGE CIBLE DE LA SEANCE DE TEST
+// ==========================================
+
+async function cleanupTestWorkoutV589() {
+
+  if (!navigator.onLine || !user?.id) return;
+
+  const userId = user.id;
+
+  const database = await openOfflineDatabaseV58();
+
+  const testServerId =
+    "1cb25ac9-54a1-4c36-be0f-c0dbc6927283";
+
+  await new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      ["sessions", "outbox"],
+      "readwrite"
+    );
+
+    const sessions =
+      transaction.objectStore("sessions");
+
+    const outbox =
+      transaction.objectStore("outbox");
+
+    const request = sessions
+      .index("user_id")
+      .openCursor(IDBKeyRange.only(userId));
+
+    request.onsuccess = () => {
+
+      const cursor = request.result;
+
+      if (!cursor) return;
+
+      const row = cursor.value;
+
+      if (
+        row.user_id === userId &&
+        row.kind === "offline_workout" &&
+        row.status === "completed" &&
+        row.sync_status === "synced" &&
+        row.server_id === testServerId &&
+        row.sets?.length === 7
+      ) {
+
+        outbox.delete([userId, row.id]);
+
+        cursor.delete();
+
+        console.log(
+          "V5.8 - Archive fictive supprimée"
+        );
+
+      }
+
+      cursor.continue();
+
+    };
+
+    transaction.oncomplete = () => resolve();
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error);
+
+  });
+
+}
+
+const previousLoadAllV589 = loadAll;
+
+loadAll = async function() {
+
+  await previousLoadAllV589();
+
+  await cleanupTestWorkoutV589();
+
+};
+
+setTimeout(() => {
+
+  cleanupTestWorkoutV589().catch(console.error);
+
+}, 10000);
+
+// FIN DE LA V5.8 - PARTIE 9
+
 </script>
 </body>
 </html>
