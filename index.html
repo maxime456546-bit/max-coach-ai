@@ -16724,6 +16724,679 @@ updateSaveMealV511();
 // FIN DE LA V5.11 - PARTIE 1
 
 
+// ==========================================
+// MAX COACH IA V5.11 - PARTIE 2
+// JOURNAL ALIMENTAIRE PREMIUM
+// ==========================================
+
+const journalStyleV5112 = el("style");
+
+journalStyleV5112.textContent = `
+
+.journalDayV5112 {
+  margin: 20px 0 10px;
+}
+
+.journalDayHeaderV5112 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #dce4f2;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.journalDayHeaderV5112 small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.journalMealV5112 {
+  background: #131b29;
+  border: 1px solid #ffffff0d;
+  border-radius: 19px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.journalMealHeaderV5112 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.journalIconV5112 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: color-mix(
+    in srgb, var(--meal-color) 13%, transparent
+  );
+  color: var(--meal-color);
+}
+
+.journalIconV5112 svg {
+  width: 24px;
+  height: 24px;
+}
+
+.journalMealNameV5112 {
+  flex: 1;
+  min-width: 0;
+}
+
+.journalMealNameV5112 h3 {
+  color: var(--meal-color) !important;
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.journalMealNameV5112 small {
+  font-size: 11px;
+}
+
+.journalCaloriesV5112 {
+  text-align: right;
+  color: #ffb66d;
+}
+
+.journalCaloriesV5112 strong {
+  display: block;
+  font-size: 25px;
+  line-height: 1.1;
+}
+
+.journalCaloriesV5112 small {
+  font-size: 11px;
+  color: #ffb66d;
+}
+
+.journalDescriptionV5112 {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b6c1d3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 15px 0;
+}
+
+.journalMacrosV5112 {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 5px;
+}
+
+.journalMacroV5112 {
+  background: color-mix(
+    in srgb, var(--macro-color) 9%, transparent
+  );
+  border-radius: 11px;
+  text-align: center;
+  padding: 10px 2px;
+  color: var(--macro-color);
+}
+
+.journalMacroV5112 strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.journalMacroV5112 small {
+  color: var(--macro-color);
+  font-size: 10px;
+}
+
+.journalActionsV5112 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  border-top: 1px solid #ffffff0c;
+  margin-top: 14px;
+  padding-top: 8px;
+}
+
+#page-nutrition .journalActionsV5112 button {
+  background: #ffffff06;
+  border: 1px solid #ffffff0a;
+  color: #b6c1d3;
+  font-size: 12px;
+  padding: 10px 5px;
+  margin: 0;
+  min-height: 40px;
+}
+
+#page-nutrition .journalActionsV5112 .danger {
+  color: #f58da8;
+  background: #f58da80a;
+}
+
+.journalFilterV5112 {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+  margin: 12px 0 18px;
+}
+
+#page-nutrition .journalFilterV5112 button {
+  background: #111827;
+  border: 1px solid #ffffff10;
+  color: #aab6c9;
+  font-size: 12px;
+  margin: 0;
+  padding: 12px 3px;
+}
+
+#page-nutrition .journalFilterV5112 button.active {
+  color: #ffb66d;
+  background: #ffb66d15;
+  border-color: #ffb66d65;
+}
+
+.journalNoticeV5112 {
+  color: #ffb66d;
+  font-size: 11px;
+  margin: 12px 0;
+}
+
+`;
+
+document.head.appendChild(journalStyleV5112);
+
+
+// TITRE DU JOURNAL
+
+const journalSectionV5112 =
+  $("mealHistory").closest("section");
+
+const journalTitleV5112 =
+  journalSectionV5112.querySelector("h2");
+
+journalTitleV5112.textContent =
+  "Mon journal alimentaire";
+
+journalTitleV5112.style.color = "#ffb66d";
+
+
+// FILTRES DE CONSULTATION
+
+let journalPeriodV5112 = "7";
+let journalDataV5112 = [];
+
+const journalFiltersV5112 = el(
+  "div", undefined, "journalFilterV5112"
+);
+
+$("mealHistory").before(journalFiltersV5112);
+
+[
+  ["Aujourd'hui", "today"],
+  ["7 jours", "7"],
+  ["Tout", "all"]
+].forEach(([label, period]) => {
+
+  const button = el("button", label);
+
+  button.type = "button";
+  button.dataset.period = period;
+
+  button.onclick = () => {
+
+    journalPeriodV5112 = period;
+
+    renderJournalV5112();
+
+  };
+
+  journalFiltersV5112.appendChild(button);
+
+});
+
+
+// FORMATAGE DES VALEURS
+
+function journalNumberV5112(value) {
+
+  if (value === null || value === undefined) {
+    return "—";
+  }
+
+  const n = Number(value);
+
+  if (!Number.isFinite(n)) return "—";
+
+  return n.toLocaleString("fr-FR", {
+    maximumFractionDigits: 1
+  });
+
+}
+
+
+// CARTE D'UN REPAS
+
+function journalCardV5112(x) {
+
+  const card = el(
+    "div", undefined, "journalMealV5112"
+  );
+
+  const option = mealOptionsV511.find(
+    item => item[0] === x.meal_type
+  ) || ["Repas", "utensils", "#ffb66d"];
+
+  card.style.setProperty(
+    "--meal-color", option[2]
+  );
+
+  const header = el(
+    "div", undefined, "journalMealHeaderV5112"
+  );
+
+  const icon = el(
+    "div", undefined, "journalIconV5112"
+  );
+
+  icon.innerHTML = nutritionIconV511(option[1]);
+
+  const name = el(
+    "div", undefined, "journalMealNameV5112"
+  );
+
+  name.append(
+    el("h3", x.meal_type || "Repas"),
+    el("small",
+      new Date(x.created_at).toLocaleTimeString(
+        "fr-FR",
+        {hour:"2-digit", minute:"2-digit"}
+      )
+    )
+  );
+
+  const calories = el(
+    "div", undefined, "journalCaloriesV5112"
+  );
+
+  calories.append(
+    el("strong", journalNumberV5112(x.calories)),
+    el("small", "kcal")
+  );
+
+  header.append(icon, name, calories);
+
+  card.appendChild(header);
+
+  card.appendChild(
+    el("p", x.description || "",
+      "journalDescriptionV5112")
+  );
+
+  const macros = el(
+    "div", undefined, "journalMacrosV5112"
+  );
+
+  [
+    ["Protéines", x.proteins ?? x.protein, "#60caff"],
+    ["Glucides", x.carbs, "#b6a0ff"],
+    ["Lipides", x.fats ?? x.fat, "#f58da8"],
+    ["Fibres", x.fiber, "#72dfb3"]
+  ].forEach(([label, amount, color]) => {
+
+    const macro = el(
+      "div", undefined, "journalMacroV5112"
+    );
+
+    macro.style.setProperty(
+      "--macro-color", color
+    );
+
+    macro.append(
+      el("strong",
+        amount == null
+          ? "—"
+          : journalNumberV5112(amount) + " g"
+      ),
+      el("small", label)
+    );
+
+    macros.appendChild(macro);
+
+  });
+
+  card.appendChild(macros);
+
+
+  // ANALYSE DIFFEREE DES REPAS INCOMPLETS
+
+  if (nutrients.some(k => x[k] == null)) {
+
+    card.appendChild(
+      el("p",
+        "Valeurs nutritionnelles incomplètes",
+        "journalNoticeV5112"
+      )
+    );
+
+    addButton(
+      card,
+      "✨ Analyser ce repas",
+      async () => {
+
+        const result = validateMeal(
+          await invoke("analyze-meal", {
+            description: x.description
+          })
+        );
+
+        const update = {};
+
+        nutrients.forEach(k => {
+          update[k] = result[k];
+        });
+
+        const summary = nutrients.map(
+          (k,i) => labels[i] + " : " +
+            result[k] + " " + units[i]
+        ).join("\n");
+
+        if (!confirm(
+          summary + "\n\nEnregistrer ces estimations ?"
+        )) return;
+
+        await read(
+          db.from("meals")
+            .update(update)
+            .eq("id", x.id)
+            .eq("user_id", user.id)
+        );
+
+        await loadMeals();
+        await loadDaily();
+
+      }
+    );
+
+  }
+
+
+  // MODIFICATION ET SUPPRESSION
+
+  const actions = el(
+    "div", undefined, "journalActionsV5112"
+  );
+
+  addButton(actions, "✎ Modifier", async () => {
+
+    const update = {};
+
+    for (let i = 0; i < nutrients.length; i++) {
+
+      const k = nutrients[i];
+
+      const answer = prompt(
+        labels[i] + " (" + units[i] + ")",
+        x[k] ?? ""
+      );
+
+      if (answer === null) return;
+
+      if (answer.trim() === "") {
+
+        update[k] = null;
+
+      } else {
+
+        const n = Number(
+          answer.replace(",", ".")
+        );
+
+        if (!Number.isFinite(n) ||
+            n < 0 || n > 100000) {
+
+          throw Error(
+            "Valeur invalide : " + labels[i]
+          );
+
+        }
+
+        update[k] = n;
+
+      }
+
+    }
+
+    await read(
+      db.from("meals")
+        .update(update)
+        .eq("id", x.id)
+        .eq("user_id", user.id)
+    );
+
+    await loadMeals();
+    await loadDaily();
+
+  });
+
+  addButton(actions, "Supprimer", async () => {
+
+    if (!confirm(
+      "Supprimer définitivement ce repas ?"
+    )) return;
+
+    await read(
+      db.from("meals")
+        .delete()
+        .eq("id", x.id)
+        .eq("user_id", user.id)
+    );
+
+    await loadMeals();
+    await loadDaily();
+
+  }, "danger");
+
+  card.appendChild(actions);
+
+  return card;
+
+}
+
+
+// REGROUPEMENT PAR JOURNEE
+
+function renderJournalV5112() {
+
+  const box = $("mealHistory");
+
+  box.replaceChildren();
+
+  journalFiltersV5112
+    .querySelectorAll("button")
+    .forEach(button => {
+
+      const active =
+        button.dataset.period === journalPeriodV5112;
+
+      button.classList.toggle("active", active);
+
+      button.setAttribute(
+        "aria-pressed", String(active)
+      );
+
+    });
+
+  const today = localDate();
+
+  const start = new Date();
+
+  start.setHours(0,0,0,0);
+  start.setDate(start.getDate() - 6);
+
+  const firstDay = localDate(start);
+
+  const filtered = journalDataV5112.filter(x => {
+
+    const date = localDate(
+      new Date(x.created_at)
+    );
+
+    if (journalPeriodV5112 === "today") {
+      return date === today;
+    }
+
+    if (journalPeriodV5112 === "7") {
+      return date >= firstDay && date <= today;
+    }
+
+    return true;
+
+  });
+
+  if (!filtered.length) {
+
+    box.appendChild(
+      el("p", "Aucun repas sur cette période.")
+    );
+
+    return;
+
+  }
+
+  const groups = new Map();
+
+  filtered.forEach(x => {
+
+    const key = localDate(
+      new Date(x.created_at)
+    );
+
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+
+    groups.get(key).push(x);
+
+  });
+
+  for (const [date, meals] of groups) {
+
+    const day = el(
+      "div", undefined, "journalDayV5112"
+    );
+
+    const heading = el(
+      "div", undefined, "journalDayHeaderV5112"
+    );
+
+    const dateLabel = date === today
+      ? "Aujourd'hui"
+      : new Date(date + "T12:00:00")
+        .toLocaleDateString("fr-FR", {
+          weekday:"long",
+          day:"numeric",
+          month:"long",
+          year:"numeric"
+        });
+
+    const known = meals.filter(
+      x => x.calories != null
+    );
+
+    const total = known.reduce(
+      (sum,x) => sum + Number(x.calories), 0
+    );
+
+    const summary =
+      meals.length +
+      (meals.length === 1 ? " repas" : " repas") +
+      (known.length
+        ? " · " + journalNumberV5112(total) +
+          " kcal" +
+          (known.length < meals.length ? " *" : "")
+        : "");
+
+    heading.append(
+      el("span", dateLabel),
+      el("small", summary)
+    );
+
+    day.appendChild(heading);
+
+    meals.forEach(x => {
+      day.appendChild(journalCardV5112(x));
+    });
+
+    if (known.length < meals.length) {
+
+      day.appendChild(
+        el("p",
+          "* Total calorique incomplet.",
+          "journalNoticeV5112"
+        )
+      );
+
+    }
+
+    box.appendChild(day);
+
+  }
+
+}
+
+
+// CHARGEMENT DU JOURNAL
+
+let journalRequestV5112 = 0;
+
+loadMeals = async function() {
+
+  if (!user) return;
+
+  const account = user.id;
+  const request = ++journalRequestV5112;
+
+  const data = [];
+
+  const pageSize = 500;
+
+  for (let offset = 0; ; offset += pageSize) {
+
+    const rows = await read(
+      db.from("meals")
+        .select("*")
+        .eq("user_id", account)
+        .order("created_at", {ascending:false})
+        .order("id", {ascending:false})
+        .range(offset, offset + pageSize - 1)
+    );
+
+    if (request !== journalRequestV5112 ||
+        user?.id !== account) return;
+
+    data.push(...rows);
+
+    if (rows.length < pageSize) break;
+
+  }
+
+  journalDataV5112 = data;
+
+  renderJournalV5112();
+
+};
+
+if (user) {
+  loadMeals().catch(e => status(e.message));
+}
+
+
+// FIN DE LA V5.11 - PARTIE 2
+
 </script>
 </body>
 </html>
