@@ -20939,6 +20939,508 @@ document.title = "Max coach IA";
 
 // FIN DE LA V5.12.3 - PARTIE 6
 
+      
+// ==================================================
+// MAX COACH IA V5.12.4
+// ANALYSE NUTRITIONNELLE GROUPEE
+// ==================================================
+
+const batchStyleV5124 = el("style");
+
+batchStyleV5124.textContent = `
+
+.batchNutritionV5124 {
+  background: linear-gradient(
+    145deg,#202638,#191d2b
+  );
+  border:1px solid rgba(255,182,109,.22);
+  border-radius:22px;
+  padding:18px;
+  margin:16px 0;
+}
+
+.batchNutritionV5124 h3 {
+  color:#ffb66d;
+  margin:0 0 14px;
+}
+
+.batchCountersV5124 {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin-bottom:14px;
+}
+
+.batchCounterV5124 {
+  background:rgba(255,255,255,.045);
+  border-radius:15px;
+  padding:14px;
+}
+
+.batchCounterV5124 strong {
+  display:block;
+  font-size:30px;
+  margin:5px 0;
+}
+
+.batchNutritionV5124 button {
+  min-height:48px;
+  border-radius:14px;
+  font-size:14px;
+}
+
+#batchTodayV5124 {
+  background:#ffb66d!important;
+  color:#161923!important;
+}
+
+#batchAllV5124 {
+  background:rgba(182,160,255,.14)!important;
+  color:#b6a0ff!important;
+  border:1px solid rgba(182,160,255,.25);
+}
+
+.batchNutritionV5124 button:disabled {
+  opacity:.35;
+}
+
+#batchStatusV5124 {
+  font-size:13px;
+  line-height:1.5;
+  white-space:pre-wrap;
+}
+
+`;
+
+document.head.appendChild(batchStyleV5124);
+
+
+// INTERFACE PREMIUM
+
+const batchBoxV5124 = el(
+  "section",
+  undefined,
+  "batchNutritionV5124"
+);
+
+batchBoxV5124.innerHTML = `
+
+<h3>⏳ Analyses en attente</h3>
+
+<div class="batchCountersV5124">
+
+  <div class="batchCounterV5124">
+    <small>Aujourd'hui</small>
+    <strong id="batchTodayCountV5124"
+      style="color:#ffb66d">—</strong>
+    <small>repas</small>
+  </div>
+
+  <div class="batchCounterV5124">
+    <small>Jours précédents</small>
+    <strong id="batchOlderCountV5124"
+      style="color:#b6a0ff">—</strong>
+    <small>repas</small>
+  </div>
+
+</div>
+
+<button id="batchTodayV5124" disabled>
+  ✨ Analyser les repas du jour
+</button>
+
+<button id="batchAllV5124" disabled>
+  ✨ Analyser tous les repas en attente
+</button>
+
+<p id="batchStatusV5124"></p>
+
+<small style="display:block;text-align:center">
+  1 requête Gemini par lot de 10 repas maximum.
+</small>
+
+`;
+
+$("meal").closest("section").after(
+  batchBoxV5124
+);
+
+
+// IDENTIFICATION DES REPAS EN ATTENTE
+
+function pendingNutritionV5124(){
+
+  const today = localDate();
+
+  const pending = journalDataV5112
+    .filter(x =>
+      x.user_id === user?.id &&
+      nutrients.some(k => x[k] == null)
+    )
+    .sort((a,b) =>
+      new Date(a.created_at) -
+      new Date(b.created_at)
+    );
+
+  return {
+
+    all:pending,
+
+    today:pending.filter(x =>
+      localDate(new Date(x.created_at)) === today
+    ),
+
+    older:pending.filter(x =>
+      localDate(new Date(x.created_at)) < today
+    )
+
+  };
+}
+
+
+// ACTUALISATION DES COMPTEURS
+
+let batchRunningV5124 = false;
+
+function updateBatchNutritionV5124(){
+
+  const pending = pendingNutritionV5124();
+
+  $("batchTodayCountV5124").textContent =
+    pending.today.length;
+
+  $("batchOlderCountV5124").textContent =
+    pending.older.length;
+
+  const todaySize =
+    Math.min(10,pending.today.length);
+
+  const allSize =
+    Math.min(10,pending.all.length);
+
+  $("batchTodayV5124").textContent =
+    todaySize > 0
+    ? "✨ Analyser "+todaySize+" repas du jour"
+    : "Aucun repas du jour en attente";
+
+  $("batchAllV5124").textContent =
+    allSize > 0
+    ? "✨ Analyser "+allSize+" repas en attente"
+    : "Tous les repas sont analysés";
+
+  $("batchTodayV5124").disabled =
+    !user ||
+    !navigator.onLine ||
+    batchRunningV5124 ||
+    todaySize === 0;
+
+  $("batchAllV5124").disabled =
+    !user ||
+    !navigator.onLine ||
+    batchRunningV5124 ||
+    allSize === 0;
+}
+
+
+// ANALYSE GROUPEE
+
+async function analyzeBatchV5124(scope){
+
+  if(batchRunningV5124)return;
+
+  if(!navigator.onLine){
+    throw Error(
+      "Reconnecte-toi pour analyser tes repas."
+    );
+  }
+
+  if(!user){
+    throw Error("Connexion requise.");
+  }
+
+  const account = user.id;
+
+  const message = $("batchStatusV5124");
+
+  batchRunningV5124 = true;
+
+  updateBatchNutritionV5124();
+
+  try{
+
+    message.style.color = "#ffb66d";
+
+    message.textContent =
+      "Vérification des repas en attente...";
+
+    // Synchronisation des repas hors connexion
+
+    await syncLocalMealsV5123();
+
+    await loadMeals();
+
+    if(user?.id !== account){
+      throw Error("Le compte a changé.");
+    }
+
+    const pending = pendingNutritionV5124();
+
+    const available =
+      scope === "today"
+      ? pending.today
+      : pending.all;
+
+    // Un seul lot par clic
+
+    const selected = [];
+
+    let totalLength = 0;
+
+    for(const meal of available){
+
+      if(selected.length >= 10)break;
+
+      const length =
+        JSON.stringify({
+          id:meal.id,
+          description:meal.description
+        }).length + 2;
+
+      if(totalLength + length > 29000)break;
+
+      selected.push(meal);
+
+      totalLength += length;
+    }
+
+    if(!selected.length){
+
+      message.textContent =
+        available.length
+        ? "Description trop volumineuse. Analyse ce repas individuellement."
+        : "Aucun repas à analyser.";
+
+      return;
+    }
+
+    if(!confirm(
+      "Analyser "+selected.length+" repas "+
+      "avec une seule requête Gemini ?"
+    )){
+      message.textContent = "";
+      return;
+    }
+
+    message.textContent =
+      "✨ Analyse de "+selected.length+
+      " repas en cours...";
+
+    // UNE SEULE REQUETE GEMINI
+
+    const response = await invoke(
+      "analyze-meal",
+      {
+        mode:"batch",
+        meal_ids:selected.map(x=>x.id)
+      }
+    );
+
+    if(
+      response.mode !== "batch" ||
+      !Array.isArray(response.results)
+    ){
+      throw Error("Réponse groupée invalide.");
+    }
+
+    const expected = new Map(
+      selected.map(x=>[x.id,x])
+    );
+
+    const received = new Set();
+
+    for(const result of response.results){
+
+      const original = expected.get(result.id);
+
+      if(
+        !original ||
+        received.has(result.id) ||
+        result.expected_description !==
+          original.description
+      ){
+        throw Error(
+          "Un repas a changé. Aucun résultat de ce lot enregistré."
+        );
+      }
+
+      validateMeal(result);
+
+      received.add(result.id);
+    }
+
+    if(user?.id !== account){
+      throw Error("Le compte a changé.");
+    }
+
+    if(!response.results.length){
+
+      message.textContent =
+        "Ces repas sont déjà analysés.";
+
+      await loadMeals();
+
+      return;
+    }
+
+    // ENREGISTREMENT SQL SECURISE
+
+    message.textContent =
+      "Enregistrement des résultats...";
+
+    const count = await read(
+      db.rpc("save_batch_nutrition",{
+        p_results:response.results
+      })
+    );
+
+    message.style.color = "#72dfb3";
+
+    message.textContent =
+      "✓ "+count+" repas analysé(s) et enregistré(s)."+
+      "\n"+response.gemini_requests+
+      " requête Gemini utilisée.";
+
+    if(count < response.results.length){
+
+      message.textContent +=
+        "\nCertains repas ont changé ou étaient déjà analysés.";
+    }
+
+    // ACTUALISATION DU JOURNAL ET DU BILAN
+
+    try{
+
+      await loadMeals();
+
+      await loadDaily();
+
+    }catch(error){
+
+      message.textContent +=
+        "\nRésultats enregistrés. Actualise l'application.";
+    }
+
+  }catch(error){
+
+    message.style.color = "#ffb66d";
+
+    message.textContent =
+      mealErrorMessageV5123(error)+
+      "\nVérifie ton journal avant de réessayer.";
+
+  }finally{
+
+    batchRunningV5124 = false;
+
+    updateBatchNutritionV5124();
+  }
+}
+
+
+// BOUTONS D'ANALYSE
+
+$("batchTodayV5124").onclick = () =>
+  task(
+    $("batchTodayV5124"),
+    ()=>analyzeBatchV5124("today")
+  ).finally(updateBatchNutritionV5124);
+
+$("batchAllV5124").onclick = () =>
+  task(
+    $("batchAllV5124"),
+    ()=>analyzeBatchV5124("all")
+  ).finally(updateBatchNutritionV5124);
+
+
+// ACTUALISATION AUTOMATIQUE DES COMPTEURS
+
+const previousLoadMealsV5124 = loadMeals;
+
+loadMeals = async function(){
+
+  await previousLoadMealsV5124();
+
+  updateBatchNutritionV5124();
+};
+
+
+// LIBELLES DES BOUTONS EXISTANTS
+
+function updateMealButtonsV5124(){
+
+  $("analyzeMeal").textContent =
+    "✨ Analyser maintenant";
+
+  $("saveMeal").textContent =
+    analyzedDescription === value("meal") &&
+    analyzedDescription !== null
+
+    ? "✓ Enregistrer mon repas analysé"
+
+    : "Enregistrer et analyser plus tard";
+}
+
+const previousResetAnalysisV5124 =
+  resetAnalysis;
+
+resetAnalysis = function(){
+
+  previousResetAnalysisV5124();
+
+  updateMealButtonsV5124();
+};
+
+const previousAnalyzeClickV5124 =
+  $("analyzeMeal").onclick;
+
+$("analyzeMeal").onclick = async function(){
+
+  await previousAnalyzeClickV5124.call(this);
+
+  updateMealButtonsV5124();
+};
+
+$("meal").addEventListener(
+  "input",
+  updateMealButtonsV5124
+);
+
+window.addEventListener(
+  "online",
+  updateBatchNutritionV5124
+);
+
+window.addEventListener(
+  "offline",
+  updateBatchNutritionV5124
+);
+
+updateMealButtonsV5124();
+
+updateBatchNutritionV5124();
+
+if(user && navigator.onLine){
+
+  loadMeals().catch(error=>
+    console.warn(error.message)
+  );
+}
+
+document.title = "Max coach IA";
+
+// FIN DE LA V5.12.4
+
+
 </script>
 </body>
 </html>
