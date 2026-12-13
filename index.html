@@ -15259,6 +15259,389 @@ if (homeV5107) {
 }
 
 // FIN DE LA V5.10 - PARTIE 7
+      // ==========================================
+// MAX COACH IA V5.10 - PARTIE 8
+// SPORT PREMIUM COMPACT
+// ==========================================
+
+const sportStyleV5108 = document.createElement("style");
+
+sportStyleV5108.textContent = `
+
+#page-sport section {
+  padding: 17px;
+  margin-bottom: 12px;
+}
+
+#page-sport h2 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+
+#page-sport .sportFoldV5108 {
+  margin: 0;
+}
+
+#page-sport .sportFoldV5108 > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #60caff;
+  font-size: 17px;
+  font-weight: 650;
+  padding: 6px 0;
+  list-style: none;
+}
+
+#page-sport summary::-webkit-details-marker {
+  display: none;
+}
+
+#page-sport .sportFoldV5108 > summary::after {
+  content: "+";
+  margin-left: auto;
+  color: #aab8ca;
+  font-size: 23px;
+}
+
+#page-sport .sportFoldV5108[open] > summary::after {
+  content: "−";
+}
+
+#page-sport .sportFoldV5108 > summary svg {
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+}
+
+#page-sport .sportFoldV5108[open] > summary {
+  margin-bottom: 14px;
+}
+
+#activeProgram > details {
+  background: #222c3d;
+  border: 1px solid #303d50;
+  border-radius: 15px;
+  padding: 10px 13px;
+  margin: 9px 0;
+}
+
+#activeProgram > details > summary {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+#activeProgram > details > summary::after {
+  content: " +";
+  color: #60caff;
+}
+
+#activeProgram > details[open] > summary::after {
+  content: " −";
+}
+
+#activeProgram .exercise {
+  padding: 13px;
+  margin: 9px 0;
+}
+
+#activeProgram .exercise h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 5px 0 12px;
+}
+
+#activeProgram .exercise p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+
+#activeProgram .exercise button {
+  font-size: 13px;
+  min-height: 42px;
+  padding: 10px;
+}
+
+#activeProgram .metric {
+  padding: 10px;
+}
+
+#activeProgram .metric strong {
+  font-size: 19px;
+}
+
+#page-sport .entry {
+  padding: 12px 0;
+}
+
+#page-sport .entry h3 {
+  font-size: 15px;
+  margin: 8px 0;
+}
+
+#page-sport .entry p {
+  font-size: 14px;
+  margin: 7px 0;
+}
+
+#page-sport .entry button {
+  font-size: 13px;
+  padding: 10px;
+  min-height: 40px;
+}
+
+#page-sport .sportSubV5108 {
+  background: #202838;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 12px 0;
+}
+
+#page-sport .sportSubV5108 > summary {
+  font-size: 14px;
+  color: #aab8ca;
+}
+
+#page-sport .sportSubV5108 p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+`;
+
+document.head.appendChild(sportStyleV5108);
+
+
+// RUBRIQUES REPLIABLES
+
+function foldSportV5108(section, title, icon) {
+
+  if (!section) return null;
+
+  const heading = section.querySelector("h2");
+
+  const details = el(
+    "details",
+    undefined,
+    "sportFoldV5108"
+  );
+
+  const summary = el("summary");
+
+  summary.innerHTML = workoutIconV5104(icon);
+
+  summary.appendChild(
+    document.createTextNode(title)
+  );
+
+  details.appendChild(summary);
+
+  [...section.childNodes].forEach(node => {
+
+    if (node !== heading) {
+      details.appendChild(node);
+    }
+
+  });
+
+  if (heading) heading.remove();
+
+  section.appendChild(details);
+
+  return details;
+
+}
+
+
+// IDENTIFICATION DES RUBRIQUES
+
+const programSectionV5108 =
+  $("activeProgram").closest("section");
+
+const setsSectionV5108 =
+  $("setRows").closest("section");
+
+const alternativesSectionV5108 =
+  $("alternatives").closest("section");
+
+const setsHistorySectionV5108 =
+  $("setsHistory").closest("section");
+
+const oldHistorySectionV5108 =
+  $("workoutHistory").closest("section");
+
+
+// CREATION DU PROGRAMME DANS UN MENU DEDIE
+
+const generatorV5108 = el(
+  "details",
+  undefined,
+  "sportSubV5108"
+);
+
+generatorV5108.appendChild(
+  el("summary", "Modifier ou créer un programme IA")
+);
+
+programSectionV5108.appendChild(generatorV5108);
+
+[
+  $("programRequest"),
+  $("generateProgram"),
+  $("programProposal")
+].forEach(node => {
+
+  generatorV5108.appendChild(node);
+
+});
+
+
+// REPLIER LES DIFFERENTES RUBRIQUES
+
+const programFoldV5108 = foldSportV5108(
+  programSectionV5108,
+  "Mon programme sportif",
+  "sport"
+);
+
+const setsFoldV5108 = foldSportV5108(
+  setsSectionV5108,
+  "Enregistrement manuel",
+  "repeat"
+);
+
+const alternativesFoldV5108 = foldSportV5108(
+  alternativesSectionV5108,
+  "Bibliothèque et alternatives",
+  "repeat"
+);
+
+const historyFoldV5108 = foldSportV5108(
+  setsHistorySectionV5108,
+  "Historique de mes séries",
+  "history"
+);
+
+const oldFoldV5108 = foldSportV5108(
+  oldHistorySectionV5108,
+  "Ancien historique",
+  "history"
+);
+
+const analysisFoldV5108 = foldSportV5108(
+  historyBoxV55,
+  "Analyses de mes séances",
+  "target"
+);
+
+
+// ORDRE DES RUBRIQUES
+
+sessionBoxV55.after(programSectionV5108);
+
+programSectionV5108.after(historyBoxV55);
+
+historyBoxV55.after(setsHistorySectionV5108);
+
+setsHistorySectionV5108.after(
+  alternativesSectionV5108
+);
+
+alternativesSectionV5108.after(
+  setsSectionV5108
+);
+
+setsSectionV5108.after(oldHistorySectionV5108);
+
+
+// PROGRAMME PLUS COMPACT
+
+function compactProgramV5108() {
+
+  const box = $("activeProgram");
+
+  [...box.children].forEach(node => {
+
+    if (node.tagName === "P") {
+
+      const info = el(
+        "details",
+        undefined,
+        "sportSubV5108"
+      );
+
+      info.appendChild(
+        el("summary", "Principes de mon programme")
+      );
+
+      node.before(info);
+
+      info.appendChild(node);
+
+    }
+
+  });
+
+  box.querySelectorAll(":scope > details")
+    .forEach(details => {
+
+      details.open = false;
+
+    });
+
+}
+
+const previousRenderProgramV5108 = renderProgram;
+
+renderProgram = function(box, data, active = false) {
+
+  previousRenderProgramV5108(box, data, active);
+
+  if (box === $("activeProgram")) {
+    compactProgramV5108();
+  }
+
+};
+
+compactProgramV5108();
+
+
+// OUVRIR AUTOMATIQUEMENT LES FORMULAIRES
+// LORSQU'UN EXERCICE EST SELECTIONNE
+
+$("activeProgram").addEventListener(
+  "click",
+  event => {
+
+    const button = event.target.closest("button");
+
+    if (!button) return;
+
+    const text = button.textContent;
+
+    if (
+      text.includes("Commencer mon exercice") ||
+      text.includes("Enregistrer mes performances")
+    ) {
+      if (setsFoldV5108) setsFoldV5108.open = true;
+    }
+
+    if (text.includes("Remplacer cet exercice")) {
+
+      if (alternativesFoldV5108) {
+        alternativesFoldV5108.open = true;
+      }
+
+    }
+
+  },
+  true
+);
+
+
+// FIN DE LA V5.10 - PARTIE 8
 </script>
 </body>
 </html>
