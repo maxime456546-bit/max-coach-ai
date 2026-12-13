@@ -11945,7 +11945,52 @@ async function syncOfflineWorkoutsV588() {
 
       );
 
-      if (error) {
+           if (error) {
+
+        if (
+          error.message === "OFFLINE_SESSION_DELETED"
+        ) {
+
+          const database =
+            await openOfflineDatabaseV58();
+
+          await new Promise((resolve, reject) => {
+
+            const transaction =
+              database.transaction(
+                ["sessions", "outbox"],
+                "readwrite"
+              );
+
+            transaction
+              .objectStore("sessions")
+              .delete([userId, workout.id]);
+
+            transaction
+              .objectStore("outbox")
+              .delete([userId, entry.id]);
+
+            transaction.oncomplete =
+              () => resolve();
+
+            transaction.onerror =
+              () => reject(transaction.error);
+
+            transaction.onabort =
+              () => reject(
+                transaction.error ||
+                new Error("Nettoyage local annulé")
+              );
+
+          });
+
+          console.info(
+            "Séance supprimée : copie locale retirée."
+          );
+
+          continue;
+
+        }
 
         throw new Error(error.message);
 
