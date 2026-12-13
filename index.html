@@ -20780,6 +20780,165 @@ window.addEventListener("online",async()=>{
 // FIN DE LA V5.12.3 - PARTIE 5
 
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 6
+// ENREGISTREMENT NUTRITION UNIFIE
+// ==========================================
+
+$("saveMeal").onclick = ()=>task(
+  $("saveMeal"),
+  async()=>{
+
+    const description = value("meal");
+
+    if(!description){
+      throw Error("Décris ton repas.");
+    }
+
+    const accountId = await offlineAccountV58();
+
+    if(!accountId || user?.id !== accountId){
+      throw Error("Connexion requise.");
+    }
+
+    const analyzed =
+      analyzedDescription === description;
+
+    const record = {
+      id:pendingMealV5123?.id ||
+        crypto.randomUUID(),
+
+      user_id:accountId,
+
+      meal_type:value("mealType"),
+
+      description,
+
+      created_at:
+        pendingMealV5123?.created_at ||
+        new Date().toISOString(),
+
+      calories:null,
+      proteins:null,
+      carbs:null,
+      fats:null,
+      fiber:null
+    };
+
+    if(analyzed){
+
+      nutrients.forEach(k=>{
+        record[k] = number(k);
+      });
+
+      validateMeal(record);
+
+    }else{
+
+      if(!confirm(
+        "Enregistrer ce repas sans analyse IA ?"
+      )){
+        return;
+      }
+    }
+
+    pendingMealV5123 = record;
+
+    $("meal").disabled = true;
+    $("mealType").disabled = true;
+    $("analyzeMeal").disabled = true;
+
+    try{
+
+      // Sauvegarde persistante avant envoi
+
+      await storeLocalMealV5123(record);
+
+      pendingMealV5123 = null;
+
+      $("meal").value = "";
+
+      resetAnalysis();
+
+      $("mealStatus").style.color =
+        "#72dfb3";
+
+      $("mealStatus").textContent =
+        "✓ Repas sauvegardé sur ton appareil.";
+
+      await updateLocalMealCounterV5123();
+
+      if(navigator.onLine){
+
+        await syncLocalMealsV5123();
+
+        const remaining =
+          await getLocalMealsV5123();
+
+        const stillPending =
+          remaining.some(x=>x.id === record.id);
+
+        if(stillPending){
+
+          $("mealStatus").style.color =
+            "#ffb66d";
+
+          $("mealStatus").textContent =
+            "✓ Repas sauvegardé localement. " +
+            "Synchronisation en attente.";
+
+        }else{
+
+          $("mealStatus").textContent =
+            analyzed
+            ? "✓ Repas enregistré et synchronisé."
+            : "✓ Repas enregistré. Analyse IA en attente.";
+        }
+
+      }else{
+
+        $("mealStatus").style.color =
+          "#ffb66d";
+
+        $("mealStatus").textContent =
+          "✓ Repas sauvegardé hors connexion. " +
+          "Synchronisation ultérieure.";
+      }
+
+    }finally{
+
+      $("meal").disabled = false;
+      $("mealType").disabled = false;
+      $("analyzeMeal").disabled = false;
+    }
+  }
+);
+
+// ACTUALISATION AU RETOUR DE LA CONNEXION
+
+window.addEventListener("online",async()=>{
+
+  try{
+
+    await updateLocalMealCounterV5123();
+
+    if(!offlineNutritionV5123.hidden){
+
+      await renderOfflineMealsV5123();
+    }
+
+  }catch(error){
+
+    console.warn(error.message);
+  }
+});
+
+// VERSION
+
+document.title = "Max coach IA";
+
+// FIN DE LA V5.12.3 - PARTIE 6
+
 </script>
 </body>
 </html>
