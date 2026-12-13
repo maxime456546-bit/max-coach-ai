@@ -6840,7 +6840,52 @@ async function loadSessionHistoryV55() {
 
     }
 
-    card.appendChild(resultBox);
+        card.appendChild(resultBox);
+
+    // V5.12.2 - SUPPRESSION D'UNE SEANCE
+
+    addButton(
+      card,
+      "Supprimer cette séance",
+      async () => {
+
+        if (!navigator.onLine) {
+
+          throw Error(
+            "Une connexion Internet est nécessaire."
+          );
+
+        }
+
+        if (!confirm(
+          "Supprimer définitivement cette séance :\n\n" +
+          session.name + "\n" +
+          new Date(session.started_at)
+            .toLocaleString("fr-FR") +
+          "\n\nToutes ses séries seront supprimées " +
+          "et les recommandations concernées seront actualisées."
+        )) return;
+
+        await read(
+          db.from("training_sessions")
+            .delete()
+            .eq("id", session.id)
+            .eq("user_id", user.id)
+            .eq("status", "completed")
+            .select("id")
+            .single()
+        );
+
+        await loadSets();
+        await loadSessionHistoryV55();
+
+        status("Séance supprimée.");
+
+      },
+      "danger"
+    );
+
+    // FIN SUPPRESSION D'UNE SEANCE
 
     historyListV55.appendChild(card);
 
