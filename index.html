@@ -10647,6 +10647,545 @@ console.log("V5.8 - Moteur sportif local chargé");
 
 // FIN DE LA V5.8 - PARTIE 5
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 6
+// INTERFACE SPORTIVE HORS CONNEXION
+// ==========================================
+
+let offlineActionBusyV58 = false;
+
+function offlineButtonV58(parent, label, action, cls = "") {
+
+  const button = el("button", label, cls);
+
+  button.onclick = async () => {
+
+    if (offlineActionBusyV58) return;
+
+    offlineActionBusyV58 = true;
+    button.disabled = true;
+
+    try {
+
+      await action();
+
+    } catch (error) {
+
+      alert(error.message || String(error));
+
+    } finally {
+
+      offlineActionBusyV58 = false;
+      button.disabled = false;
+
+    }
+
+  };
+
+  parent.appendChild(button);
+
+  return button;
+
+}
+
+async function renderOfflineTrainingV58() {
+
+  document.getElementById("offlineTrainingV58")?.remove();
+
+  if (offlineViewV58.hidden) return;
+
+  const userId = await offlineAccountV58();
+  const database = await openOfflineDatabaseV58();
+
+  function snapshot(store, id) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = database
+        .transaction(store, "readonly")
+        .objectStore(store)
+        .get([userId, id]);
+
+      request.onsuccess = () =>
+        resolve(request.result || null);
+
+      request.onerror = () =>
+        reject(request.error);
+
+    });
+
+  }
+
+  const [savedProgram, savedMemories, savedServerSession, workouts] =
+    await Promise.all([
+
+      snapshot("programs", "active"),
+
+      snapshot("memories", "snapshot"),
+
+      snapshot("sessions", "server_snapshot"),
+
+      localWorkoutsV58()
+
+    ]);
+
+  if (offlineViewV58.hidden ||
+      await offlineAccountV58() !== userId) return;
+
+  offlineWorkoutV58 = workouts.find(
+    row => row.status === "in_progress"
+  ) || null;
+
+  const box = el("section");
+
+  box.id = "offlineTrainingV58";
+
+  offlineViewV58.prepend(box);
+
+  box.appendChild(
+    el("h2", "🏋️ Mon entraînement hors connexion")
+  );
+
+  const pending = workouts.filter(
+    row => row.status === "completed" &&
+           row.sync_status !== "synced"
+  );
+
+  box.appendChild(el("p",
+    "☁️ " + pending.length +
+    " séance(s) en attente de synchronisation"
+  ));
+
+  // DEMARRAGE D'UNE SEANCE
+
+  if (!offlineWorkoutV58) {
+
+    if (savedServerSession?.session) {
+
+      box.appendChild(el("p",
+        "⚠️ Une séance commencée en ligne existe déjà. " +
+        "Reconnecte-toi pour la reprendre."
+      ));
+
+      return;
+
+    }
+
+    const days =
+      savedProgram?.program?.program?.days || [];
+
+    if (!days.length) {
+
+      box.appendChild(el("p",
+        "Aucun programme disponible."
+      ));
+
+      return;
+
+    }
+
+    const select = el("select");
+
+    days.forEach((day, index) => {
+
+      const option = el("option", day.name);
+
+      option.value = String(index);
+
+      select.appendChild(option);
+
+    });
+
+    box.appendChild(select);
+
+    offlineButtonV58(
+      box,
+      "▶️ Commencer ma séance",
+      async () => {
+
+        const index = Number(select.value);
+
+        await createOfflineWorkoutV58(
+          days[index],
+          index
+        );
+
+        await renderOfflineTrainingV58();
+
+      }
+    );
+
+    return;
+
+  }
+
+  // SEANCE EN COURS
+
+  const workout = offlineWorkoutV58;
+
+  const index = workout.current_exercise_index;
+
+  const exercises = workout.planned_exercises;
+
+  const completed = exercises.filter(
+    (_, i) =>
+      workout.exercise_states[i] === "completed"
+  ).length;
+
+  box.appendChild(el("h3", workout.name));
+
+  box.appendChild(el("p",
+    completed + " / " + exercises.length +
+    " exercices terminés"
+  ));
+
+  const bar = el("div", undefined, "bar");
+  const fill = el("div", undefined, "fill");
+
+  fill.style.width =
+    (100 * completed / exercises.length) + "%";
+
+  fill.style.background = "#60caff";
+
+  bar.appendChild(fill);
+  box.appendChild(bar);
+
+  exercises.forEach((ex, i) => {
+
+    const state = workout.exercise_states[i];
+
+    const symbol =
+      state === "completed" ? "✅" :
+      i === index ? "▶️" :
+      state === "deferred" ? "⏳" : "○";
+
+    box.appendChild(el("p",
+      symbol + " " + ex.name
+    ));
+
+  });
+
+  // EXERCICE ACTUEL
+
+  if (index >= 0 && exercises[index]) {
+
+    const ex = exercises[index];
+
+    const card = el("div", undefined, "exercise");
+
+    card.appendChild(el("h3", ex.name));
+
+    if (ex.original_name) {
+
+      card.appendChild(el("small",
+        "Remplace : " + ex.original_name
+      ));
+
+    }
+
+    const memory =
+      (savedMemories?.recommendations || []).find(
+        row => row.exercise === ex.name &&
+               row.weight_type === ex.weight_type
+      );
+
+    const history =
+      (savedMemories?.training_sets || []).filter(
+        row => row.exercise === ex.name &&
+               row.weight_type === ex.weight_type
+      );
+
+    const lastBatch = history.length
+      ? history.filter(
+          row => row.session_id === history[0].session_id
+        ).sort((a, b) => a.set_number - b.set_number)
+      : [];
+
+    const blocked =
+      ["stop", "replace"].includes(memory?.decision) ||
+      lastBatch.some(row => row.pain === true);
+
+    const targetWeight = blocked ? null :
+      memory?.recommended_weight ??
+      lastBatch[0]?.weight_kg ??
+      ex.weight_kg ??
+      null;
+
+    const targetSets = Math.max(
+      1,
+      Math.min(15, memory?.recommended_sets ?? ex.sets ?? 3)
+    );
+
+    const restSeconds =
+      memory?.rest_seconds ?? ex.rest_seconds ?? 90;
+
+    if (blocked) {
+
+      const warning = el("p",
+        "⚠️ Douleur antérieure ou recommandation d'arrêt. " +
+        "Ne poursuis pas cet exercice sans réévaluation."
+      );
+
+      warning.style.color = "#ffb66d";
+
+      card.appendChild(warning);
+
+    } else {
+
+      card.appendChild(el("p",
+        "🎯 " + targetSets + " séries × " +
+        (memory?.reps_min ?? ex.reps_min ?? "?") +
+        "–" +
+        (memory?.reps_max ?? ex.reps_max ?? "?") +
+        " répétitions"
+      ));
+
+      card.appendChild(el("p",
+        "Charge cible : " +
+        (targetWeight == null
+          ? "À déterminer"
+          : targetWeight + " kg")
+      ));
+
+      card.appendChild(el("p",
+        "RIR : " +
+        (memory?.recommended_rir ?? ex.rir ?? "?") +
+        " · Repos : " + restSeconds + " s"
+      ));
+
+    }
+
+    if (lastBatch.length) {
+
+      card.appendChild(el("small",
+        "Dernière performance : " +
+        lastBatch.map(row =>
+          row.weight_kg + " kg × " + row.reps
+        ).join(" / ")
+      ));
+
+    }
+
+    const rows = el("div");
+
+    function addLocalSet() {
+
+      if (rows.children.length >= 30) return;
+
+      const row = el("div", undefined, "exercise");
+
+      row.appendChild(el("small",
+        "Série " + (rows.children.length + 1)
+      ));
+
+      const fields = [
+
+        [
+          "weight",
+          ex.weight_type === "bodyweight"
+            ? "Lest (kg)"
+            : ex.weight_type === "per_dumbbell"
+              ? "Charge par haltère (kg)"
+              : "Charge (kg)",
+          "0.25",
+          blocked ? "" :
+            targetWeight ??
+            (ex.weight_type === "bodyweight" ? 0 : "")
+        ],
+
+        ["reps", "Répétitions", "1", ""],
+
+        ["rir", "RIR", "1", ""]
+
+      ];
+
+      fields.forEach(([key, title, step, initial]) => {
+
+        const label = el("label", title);
+
+        const input = el("input");
+
+        input.type = "number";
+        input.min = "0";
+        input.step = step;
+        input.value = initial;
+        input.dataset.localField = key;
+
+        if (key === "rir") input.max = "10";
+
+        label.appendChild(input);
+        row.appendChild(label);
+
+      });
+
+      rows.appendChild(row);
+
+    }
+
+    if (!blocked) {
+
+      for (let i = 0; i < targetSets; i++) {
+        addLocalSet();
+      }
+
+      card.appendChild(rows);
+
+      offlineButtonV58(
+        card,
+        "+ Ajouter une série",
+        async () => addLocalSet(),
+        "secondary"
+      );
+
+      const difficulty = el("select");
+
+      [
+        ["normal", "Difficulté adaptée"],
+        ["easy", "Trop facile"],
+        ["hard", "Trop difficile"]
+      ].forEach(([key, label]) => {
+
+        const option = el("option", label);
+
+        option.value = key;
+
+        difficulty.appendChild(option);
+
+      });
+
+      card.appendChild(difficulty);
+
+      const painLabel = el("label", "Douleur pendant l'exercice");
+
+      const pain = el("input");
+
+      pain.type = "checkbox";
+      pain.style.width = "auto";
+
+      painLabel.prepend(pain);
+      card.appendChild(painLabel);
+
+      const notes = el("textarea");
+
+      notes.placeholder = "Sensations, fatigue, difficultés...";
+
+      card.appendChild(notes);
+
+      offlineButtonV58(
+        card,
+        "💾 Enregistrer mes séries",
+        async () => {
+
+          const performances = [...rows.children].map(row => {
+
+            function readField(key) {
+
+              const raw = row.querySelector(
+                '[data-local-field="' + key + '"]'
+              ).value;
+
+              return raw === "" ? null : Number(raw);
+
+            }
+
+            return {
+
+              weight_kg: readField("weight"),
+
+              reps: readField("reps"),
+
+              rir: readField("rir")
+
+            };
+
+          });
+
+          await saveOfflineExerciseV58(
+            index,
+            performances,
+            difficulty.value,
+            pain.checked,
+            notes.value
+          );
+
+          await renderOfflineTrainingV58();
+
+        }
+      );
+
+    }
+
+    offlineButtonV58(
+      card,
+      "⏳ Reporter cet exercice",
+      async () => {
+
+        if (!confirm(
+          "Reporter cet exercice ? Les séries non validées seront perdues."
+        )) return;
+
+        await deferOfflineExerciseV58(index);
+
+        await renderOfflineTrainingV58();
+
+      },
+      "secondary"
+    );
+
+    box.appendChild(card);
+
+  }
+
+  // TERMINER LA SEANCE
+
+  offlineButtonV58(
+    box,
+    "🏁 Terminer ma séance",
+    async () => {
+
+      if (!confirm(
+        "Terminer et sauvegarder cette séance sur ton appareil ?"
+      )) return;
+
+      await finishOfflineWorkoutV58();
+
+      await renderOfflineTrainingV58();
+
+      alert(
+        "Séance sauvegardée localement. " +
+        "Elle reste en attente de synchronisation."
+      );
+
+    },
+    "secondary"
+  );
+
+}
+
+// ACTIVATION DE L'INTERFACE
+
+const previousOfflineViewV586 = showOfflineViewV58;
+
+showOfflineViewV58 = async function() {
+
+  await previousOfflineViewV586();
+
+  if (!offlineViewV58.hidden) {
+
+    await renderOfflineTrainingV58();
+
+  }
+
+};
+
+if (!navigator.onLine) {
+
+  openOfflineViewSafelyV58();
+
+}
+
+// FIN DE LA V5.8 - PARTIE 6
+
 </script>
 </body>
 </html>
