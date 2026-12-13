@@ -16247,6 +16247,483 @@ colorSportMetricsV5110();
 
 
 // FIN DE LA V5.10 - PARTIE 10
+      
+ 
+// ==========================================
+// MAX COACH IA V5.11 - PARTIE 1
+// NUTRITION PREMIUM DESIGN
+// ==========================================
+
+const nutritionStyleV511 = el("style");
+
+nutritionStyleV511.textContent = `
+
+#page-nutrition {
+  --nutrition-orange: #ffb66d;
+}
+
+#page-nutrition section {
+  background: linear-gradient(
+    145deg, #1d2636, #171c2a
+  );
+  border: 1px solid #ffffff0b;
+}
+
+.mealChoicesV511 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 10px;
+  margin: 15px 0;
+}
+
+#page-nutrition .mealChoiceV511 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 94px;
+  margin: 0;
+  padding: 14px 5px;
+  border-radius: 17px;
+  background: color-mix(
+    in srgb, var(--accent) 8%, #1b2232
+  );
+  border: 1px solid color-mix(
+    in srgb, var(--accent) 25%, transparent
+  );
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#page-nutrition .mealChoiceV511 svg {
+  width: 25px;
+  height: 25px;
+}
+
+#page-nutrition .mealChoiceV511.active {
+  background: color-mix(
+    in srgb, var(--accent) 20%, #1b2232
+  );
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 0 18px color-mix(
+    in srgb, var(--accent) 12%, transparent
+  );
+}
+
+#page-nutrition #meal {
+  min-height: 120px;
+  background: #131a28;
+  border: 1px solid #ffffff15;
+  border-radius: 17px;
+  padding: 16px;
+  line-height: 1.5;
+}
+
+.nutritionHintV511 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a4afc2;
+  font-size: 12px;
+  margin: 4px 0 14px;
+}
+
+.nutritionHintV511 svg {
+  width: 17px;
+  height: 17px;
+  color: #ffb66d;
+  flex-shrink: 0;
+}
+
+#page-nutrition #analyzeMeal {
+  background: linear-gradient(
+    120deg, #ffae5d, #ffd09b
+  );
+  color: #23170c;
+  border-radius: 16px;
+  min-height: 52px;
+}
+
+#page-nutrition #saveMeal {
+  background: #72dfb319;
+  color: #72dfb3;
+  border: 1px solid #72dfb34d;
+  border-radius: 16px;
+  min-height: 49px;
+}
+
+#page-nutrition #nutritionResult {
+  background: #111827;
+  border: 1px solid #ffffff10;
+  border-radius: 18px;
+  padding: 14px;
+  margin: 12px 0;
+}
+
+#page-nutrition .nutrientFieldV511 {
+  display: block;
+  background: color-mix(
+    in srgb, var(--accent) 7%, #1a2231
+  );
+  border: 1px solid color-mix(
+    in srgb, var(--accent) 18%, transparent
+  );
+  border-radius: 14px;
+  color: var(--accent);
+  padding: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#page-nutrition .nutrientFieldV511 input {
+  background: #101725;
+  border: 1px solid #ffffff0d;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 19px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.nutritionFoldV511 {
+  margin: 0;
+}
+
+.nutritionFoldV511 > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  padding: 5px 0;
+  color: #b6a0ff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nutritionFoldV511 > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nutritionFoldV511 > summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 24px;
+}
+
+.nutritionFoldV511[open] > summary::after {
+  content: "−";
+}
+
+.nutritionFoldV511 > summary svg {
+  width: 24px;
+  height: 24px;
+}
+
+.nutritionFoldBodyV511 {
+  padding-top: 16px;
+}
+
+#page-nutrition #saveGoals {
+  background: linear-gradient(
+    120deg, #a18aee, #c6b5ff
+  );
+  color: #1c1530;
+}
+
+`;
+
+document.head.appendChild(nutritionStyleV511);
+
+
+// ICONES VECTORIELLES
+
+function nutritionIconV511(name) {
+
+  const paths = {
+
+    coffee:
+      '<path d="M3 8h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M17 9h2a3 3 0 0 1 0 6h-2M6 3v2M10 3v2M14 3v2M2 22h19"/>',
+
+    sun:
+      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+
+    apple:
+      '<path d="M12 7c-5-5-11 0-8 8 2 6 5 7 8 4 3 3 6 2 8-4 3-8-3-13-8-8zM12 7c0-4 2-6 5-6"/>',
+
+    moon:
+      '<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z"/>',
+
+    mic:
+      '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',
+
+    target:
+      '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+
+    utensils:
+      '<path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M20 2c-4 0-6 5-6 10h6M20 2v20"/>'
+
+  };
+
+  return '<svg viewBox="0 0 24 24" ' +
+    'fill="none" stroke="currentColor" ' +
+    'stroke-width="1.7" stroke-linecap="round" ' +
+    'stroke-linejoin="round" aria-hidden="true">' +
+    (paths[name] || paths.utensils) +
+    '</svg>';
+
+}
+
+
+// SELECTION VISUELLE DES REPAS
+
+const mealOptionsV511 = [
+
+  ["Petit-déjeuner", "coffee", "#ffb66d"],
+  ["Déjeuner", "sun", "#f4d477"],
+  ["Collation", "apple", "#72dfb3"],
+  ["Dîner", "moon", "#b6a0ff"]
+
+];
+
+const mealChoicesV511 = el(
+  "div", undefined, "mealChoicesV511"
+);
+
+$("mealType").before(mealChoicesV511);
+
+$("mealType").hidden = true;
+
+function updateMealChoicesV511() {
+
+  mealChoicesV511
+    .querySelectorAll("button")
+    .forEach(button => {
+
+      const active =
+        button.dataset.meal === $("mealType").value;
+
+      button.classList.toggle("active", active);
+
+      button.setAttribute(
+        "aria-pressed", String(active)
+      );
+
+    });
+
+}
+
+mealOptionsV511.forEach(([name, icon, color]) => {
+
+  const button = el(
+    "button", undefined, "mealChoiceV511"
+  );
+
+  button.type = "button";
+  button.dataset.meal = name;
+
+  button.style.setProperty("--accent", color);
+
+  button.innerHTML = nutritionIconV511(icon);
+
+  button.appendChild(el("span", name));
+
+  button.onclick = () => {
+
+    $("mealType").value = name;
+
+    $("mealType").dispatchEvent(
+      new Event("change", {bubbles:true})
+    );
+
+    updateMealChoicesV511();
+
+  };
+
+  mealChoicesV511.appendChild(button);
+
+});
+
+$("mealType").addEventListener(
+  "change", updateMealChoicesV511
+);
+
+updateMealChoicesV511();
+
+
+// PRESENTATION DE LA DICTEE
+
+$("meal").placeholder =
+  "Décris ton repas et les quantités consommées...";
+
+const nutritionHintV511 = el(
+  "div", undefined, "nutritionHintV511"
+);
+
+nutritionHintV511.innerHTML =
+  nutritionIconV511("mic");
+
+nutritionHintV511.appendChild(
+  el("span",
+    "Tu peux utiliser le microphone du clavier de ton iPhone."
+  )
+);
+
+$("meal").after(nutritionHintV511);
+
+
+// TITRE PREMIUM
+
+const mealSectionV511 =
+  $("meal").closest("section");
+
+const mealTitleV511 =
+  mealSectionV511.querySelector("h2");
+
+mealTitleV511.textContent = "Ajouter un repas";
+
+mealTitleV511.style.display = "flex";
+mealTitleV511.style.alignItems = "center";
+mealTitleV511.style.gap = "10px";
+mealTitleV511.style.color = "#ffb66d";
+
+const mealTitleIconV511 = el("span");
+
+mealTitleIconV511.innerHTML =
+  nutritionIconV511("utensils");
+
+mealTitleIconV511.style.width = "26px";
+mealTitleIconV511.style.display = "inline-flex";
+
+mealTitleV511.prepend(mealTitleIconV511);
+
+
+// COULEURS DES NUTRIMENTS
+
+const nutritionColorsV511 = [
+
+  "#ffb66d",
+  "#60caff",
+  "#b6a0ff",
+  "#f58da8",
+  "#72dfb3"
+
+];
+
+nutrients.forEach((key, index) => {
+
+  const fields = [
+    $(key),
+    $(goalFields[index])
+  ];
+
+  fields.forEach(input => {
+
+    const label = input.closest("label");
+
+    if (!label) return;
+
+    label.classList.add("nutrientFieldV511");
+
+    label.style.setProperty(
+      "--accent",
+      nutritionColorsV511[index]
+    );
+
+  });
+
+});
+
+
+// OBJECTIFS REPLIABLES
+
+const goalsSectionV511 =
+  $("saveGoals").closest("section");
+
+const goalsTitleV511 =
+  goalsSectionV511.querySelector("h2");
+
+const goalsFoldV511 = el(
+  "details", undefined, "nutritionFoldV511"
+);
+
+const goalsSummaryV511 = el("summary");
+
+goalsSummaryV511.innerHTML =
+  nutritionIconV511("target");
+
+goalsSummaryV511.appendChild(
+  el("span", "Mes objectifs nutritionnels")
+);
+
+const goalsBodyV511 = el(
+  "div", undefined, "nutritionFoldBodyV511"
+);
+
+Array.from(goalsSectionV511.children)
+  .forEach(node => {
+
+    if (node !== goalsTitleV511) {
+      goalsBodyV511.appendChild(node);
+    }
+
+  });
+
+goalsFoldV511.append(
+  goalsSummaryV511,
+  goalsBodyV511
+);
+
+goalsSectionV511.replaceChildren(
+  goalsFoldV511
+);
+
+
+// OUVERTURE DEPUIS L'ACCUEIL
+
+$("editGoals").onclick = () => {
+
+  showPage("nutrition");
+
+  goalsFoldV511.open = true;
+
+  goalsSectionV511.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+
+};
+
+
+// LIBELLE ADAPTATIF DU BOUTON
+
+function updateSaveMealV511() {
+
+  $("saveMeal").textContent =
+    $("nutritionResult").hidden
+    ? "Enregistrer sans analyse IA"
+    : "✓ Enregistrer mon repas";
+
+}
+
+const nutritionObserverV511 =
+  new MutationObserver(updateSaveMealV511);
+
+nutritionObserverV511.observe(
+  $("nutritionResult"),
+  {
+    attributes: true,
+    attributeFilter: ["hidden"]
+  }
+);
+
+updateSaveMealV511();
+
+
+// FIN DE LA V5.11 - PARTIE 1
+
+
 </script>
 </body>
 </html>
