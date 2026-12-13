@@ -11646,6 +11646,371 @@ renderOfflineTrainingV58 = async function() {
 
 // FIN DE LA V5.8 - PARTIE 7
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 8
+// SYNCHRONISATION AUTOMATIQUE
+// ==========================================
+
+let offlineSyncRunningV588 = false;
+
+const offlineSyncStatusV588 = el("div");
+
+offlineSyncStatusV588.style.fontSize = "12px";
+offlineSyncStatusV588.style.textAlign = "center";
+offlineSyncStatusV588.style.marginBottom = "10px";
+
+offlineBackupStatusV58.after(offlineSyncStatusV588);
+
+// RECUPERATION DE LA FILE D'ATTENTE
+
+async function pendingWorkoutsV588(userId) {
+
+  const database = await openOfflineDatabaseV58();
+
+  return new Promise((resolve, reject) => {
+
+    const request = database
+      .transaction("outbox", "readonly")
+      .objectStore("outbox")
+      .index("user_id")
+      .getAll(IDBKeyRange.only(userId));
+
+    request.onsuccess = () => {
+
+      resolve(
+        request.result.filter(
+          row => row.kind === "offline_workout"
+        ).sort(
+          (a, b) =>
+            new Date(a.created_at) -
+            new Date(b.created_at)
+        )
+      );
+
+    };
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+}
+
+// CONFIRMATION LOCALE DE LA SYNCHRONISATION
+
+async function confirmOfflineSyncV588(
+  entry,
+  serverId,
+  userId
+) {
+
+  const database = await openOfflineDatabaseV58();
+
+  await new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      ["sessions", "outbox"],
+      "readwrite"
+    );
+
+    transaction.objectStore("sessions").put({
+
+      ...entry.workout,
+
+      user_id: userId,
+
+      sync_status: "synced",
+
+      server_id: serverId,
+
+      synced_at: new Date().toISOString()
+
+    });
+
+    transaction.objectStore("outbox").delete([
+      userId,
+      entry.id
+    ]);
+
+    transaction.oncomplete = () => resolve();
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error || new Error(
+        "Confirmation locale annulée"
+      ));
+
+  });
+
+}
+
+// SYNCHRONISATION VERS SUPABASE
+
+async function syncOfflineWorkoutsV588() {
+
+  if (!navigator.onLine ||
+      !user?.id ||
+      offlineSyncRunningV588) return;
+
+  offlineSyncRunningV588 = true;
+
+  const userId = user.id;
+
+  let synced = 0;
+
+  try {
+
+    const { data: authData, error: authError } =
+      await db.auth.getUser();
+
+    if (authError ||
+        authData?.user?.id !== userId ||
+        user?.id !== userId) {
+
+      throw new Error("Compte non confirmé");
+
+    }
+
+    const pending = await pendingWorkoutsV588(userId);
+
+    if (!pending.length) {
+
+      offlineSyncStatusV588.textContent =
+        "☁️ Aucune séance en attente";
+
+      offlineSyncStatusV588.style.color = "#72dfb3";
+
+      return;
+
+    }
+
+    offlineSyncStatusV588.textContent =
+      "🔄 Synchronisation de " +
+      pending.length + " séance(s)...";
+
+    offlineSyncStatusV588.style.color = "#60caff";
+
+    for (const entry of pending) {
+
+      if (!navigator.onLine ||
+          user?.id !== userId) {
+
+        throw new Error("Connexion interrompue");
+
+      }
+
+      const workout = entry.workout;
+
+      if (workout.user_id !== userId ||
+          workout.status !== "completed" ||
+          !workout.sets?.length) {
+
+        throw new Error("Séance locale invalide");
+
+      }
+
+      const { data: serverId, error } = await db.rpc(
+
+        "sync_offline_session",
+
+        {
+
+          p_session: {
+
+            id: workout.id,
+
+            name: workout.name,
+
+            started_at: workout.started_at,
+
+            finished_at: workout.finished_at,
+
+            planned_exercises:
+              workout.planned_exercises,
+
+            notes: workout.notes || null
+
+          },
+
+          p_sets: workout.sets
+
+        }
+
+      );
+
+      if (error) {
+
+        throw new Error(error.message);
+
+      }
+
+      if (typeof serverId !== "string" ||
+          !serverId) {
+
+        throw new Error(
+          "Confirmation Supabase manquante"
+        );
+
+      }
+
+      await confirmOfflineSyncV588(
+        entry,
+        serverId,
+        userId
+      );
+
+      synced++;
+
+    }
+
+    offlineSyncStatusV588.textContent =
+      "✅ " + synced + " séance(s) synchronisée(s)";
+
+    offlineSyncStatusV588.style.color = "#72dfb3";
+
+    if (user?.id === userId) {
+
+      await Promise.allSettled([
+
+        loadSets(),
+
+        loadSessionHistoryV55()
+
+      ]);
+
+      await downloadTrainingDataV58();
+
+    }
+
+  } catch (error) {
+
+    offlineSyncStatusV588.textContent =
+      "⚠️ Synchronisation interrompue · " +
+      error.message;
+
+    offlineSyncStatusV588.style.color = "#ffb66d";
+
+    console.error("V5.8 - Synchronisation", error);
+
+  } finally {
+
+    offlineSyncRunningV588 = false;
+
+  }
+
+}
+
+// BOUTON DE SYNCHRONISATION MANUELLE
+
+const offlineSyncButtonV588 = el(
+
+  "button",
+
+  "☁️ Synchroniser mes séances hors connexion",
+
+  "secondary"
+
+);
+
+offlineSyncButtonV588.onclick = async () => {
+
+  if (!navigator.onLine) {
+
+    alert("Connexion Internet nécessaire");
+
+    return;
+
+  }
+
+  offlineSyncButtonV588.disabled = true;
+
+  try {
+
+    await syncOfflineWorkoutsV588();
+
+  } finally {
+
+    offlineSyncButtonV588.disabled = false;
+
+  }
+
+};
+
+offlineBackupButtonV58.after(
+  offlineSyncButtonV588
+);
+
+// SYNCHRONISATION A L'OUVERTURE
+
+const previousLoadAllV588 = loadAll;
+
+loadAll = async function() {
+
+  await previousLoadAllV588();
+
+  await syncOfflineWorkoutsV588();
+
+};
+
+setTimeout(() => {
+
+  syncOfflineWorkoutsV588().catch(console.error);
+
+}, 8000);
+
+// SYNCHRONISATION AU RETOUR D'INTERNET
+
+window.addEventListener("online", () => {
+
+  syncOfflineWorkoutsV588().catch(console.error);
+
+});
+
+// NOUVELLE TENTATIVE SI RETOUR AU PREMIER PLAN
+
+document.addEventListener("visibilitychange", () => {
+
+  if (!document.hidden && navigator.onLine) {
+
+    syncOfflineWorkoutsV588().catch(console.error);
+
+  }
+
+});
+
+// CORRECTION DU FORMULAIRE DE CONNEXION
+// EN MODE HORS CONNEXION
+
+const offlineLoginObserverV588 =
+  new MutationObserver(() => {
+
+    if (!navigator.onLine &&
+        !offlineViewV58.hidden &&
+        !$("login").hidden) {
+
+      $("login").hidden = true;
+
+    }
+
+  });
+
+offlineLoginObserverV588.observe(
+
+  $("login"),
+
+  {
+
+    attributes: true,
+
+    attributeFilter: ["hidden"]
+
+  }
+
+);
+
+// FIN DE LA V5.8 - PARTIE 8
+
 </script>
 </body>
 </html>
