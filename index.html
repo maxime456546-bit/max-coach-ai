@@ -12331,6 +12331,52 @@ setTimeout(() => {
 }, 10000);
 
 // FIN DE LA V5.8.1 - PARTIE 3
+ // ==========================================
+// MAX COACH AI V5.8.1 - PARTIE 4
+// FINALISATION DU MOTEUR UNIQUE
+// ==========================================
+
+// Masquer les anciens contrôles de démarrage.
+
+startSessionV55.hidden = true;
+sessionDayV55.hidden = true;
+sessionNameV55.hidden = true;
+
+// Désactiver l'ancien démarrage.
+
+startSessionV55.onclick = null;
+
+// Simplifier le nouveau bouton.
+
+unifiedTrainingButtonV581.textContent =
+  "🏋️ Commencer ou reprendre ma séance";
+
+// Actualiser le titre de l'application.
+
+document.title = "MAX COACH AI V5.8.1";
+
+document.querySelector("header h1").textContent =
+  "MAX COACH AI V5.8.1";
+
+// Harmoniser les couleurs de l'entraînement.
+
+const unifiedStyleV581 = document.createElement("style");
+
+unifiedStyleV581.textContent = `
+  #unifiedTrainingButtonV581 {
+    background: linear-gradient(
+      135deg, #60caff, #8bd5ff
+    );
+    color: #10131c;
+  }
+`;
+
+unifiedTrainingButtonV581.id =
+  "unifiedTrainingButtonV581";
+
+document.head.appendChild(unifiedStyleV581);
+
+// FIN DE LA V5.8.1 - PARTIE 4
 </script>
 </body>
 </html>
