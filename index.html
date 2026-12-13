@@ -10184,6 +10184,469 @@ if (!navigator.onLine) {
 
 // FIN DE LA V5.8 - PARTIE 4
 
+// ==========================================
+// MAX COACH AI V5.8 - PARTIE 5
+// MOTEUR DES SEANCES HORS CONNEXION
+// ==========================================
+
+let offlineWorkoutV58 = null;
+
+async function offlineAccountV58() {
+
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data?.session?.user?.id) {
+    throw new Error("Compte local indisponible");
+  }
+
+  return data.session.user.id;
+
+}
+
+// RECUPERATION DES SEANCES LOCALES
+
+async function localWorkoutsV58() {
+
+  const userId = await offlineAccountV58();
+  const database = await openOfflineDatabaseV58();
+
+  return new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      "sessions",
+      "readonly"
+    );
+
+    const request = transaction
+      .objectStore("sessions")
+      .index("user_id")
+      .getAll(IDBKeyRange.only(userId));
+
+    request.onsuccess = () => {
+
+      resolve(
+        request.result.filter(
+          row => row.kind === "offline_workout"
+        )
+      );
+
+    };
+
+    request.onerror = () => reject(request.error);
+
+  });
+
+}
+
+// SAUVEGARDE ATOMIQUE DE LA SEANCE
+
+async function persistWorkoutV58(workout) {
+
+  const userId = await offlineAccountV58();
+
+  if (workout.user_id !== userId) {
+    throw new Error("Compte utilisateur différent");
+  }
+
+  const database = await openOfflineDatabaseV58();
+
+  const record = structuredClone(workout);
+
+  record.updated_at = new Date().toISOString();
+
+  await new Promise((resolve, reject) => {
+
+    const transaction = database.transaction(
+      ["sessions", "outbox"],
+      "readwrite"
+    );
+
+    transaction.objectStore("sessions").put(record);
+
+    if (record.status === "completed") {
+
+      transaction.objectStore("outbox").put({
+
+        id: record.id,
+
+        user_id: userId,
+
+        kind: "offline_workout",
+
+        status: "pending",
+
+        created_at: record.finished_at,
+
+        workout: record
+
+      });
+
+    }
+
+    transaction.oncomplete = () => resolve();
+
+    transaction.onerror = () =>
+      reject(transaction.error);
+
+    transaction.onabort = () =>
+      reject(transaction.error || new Error(
+        "Sauvegarde locale annulée"
+      ));
+
+  });
+
+  offlineWorkoutV58 = record;
+
+  return record;
+
+}
+
+// DEMARRER UNE NOUVELLE SEANCE
+
+async function createOfflineWorkoutV58(day, dayIndex) {
+
+  const userId = await offlineAccountV58();
+
+  const existing = await localWorkoutsV58();
+
+  const active = existing.find(
+    row => row.status === "in_progress"
+  );
+
+  if (active) {
+
+    offlineWorkoutV58 = active;
+
+    return active;
+
+  }
+
+  if (!day || !Array.isArray(day.exercises) ||
+      !day.exercises.length) {
+
+    throw new Error("Programme indisponible");
+
+  }
+
+  const workout = {
+
+    id: crypto.randomUUID(),
+
+    user_id: userId,
+
+    kind: "offline_workout",
+
+    name: day.name || "Séance hors connexion",
+
+    program_day_index: dayIndex,
+
+    started_at: new Date().toISOString(),
+
+    finished_at: null,
+
+    status: "in_progress",
+
+    analysis_status: "pending",
+
+    current_exercise_index: 0,
+
+    exercise_states: {},
+
+    planned_exercises: day.exercises.map(ex => ({
+
+      ...structuredClone(ex),
+
+      weight_type: resolveWeightTypeV31(ex)
+
+    })),
+
+    sets: []
+
+  };
+
+  return await persistWorkoutV58(workout);
+
+}
+
+// RECHERCHER LE PROCHAIN EXERCICE
+
+function nextOfflineExerciseV58(workout) {
+
+  const exercises = workout.planned_exercises;
+
+  const states = workout.exercise_states;
+
+  for (let i = 0; i < exercises.length; i++) {
+
+    if (!["completed", "deferred", "skipped"]
+      .includes(states[i])) {
+
+      return i;
+
+    }
+
+  }
+
+  for (let i = 0; i < exercises.length; i++) {
+
+    if (states[i] === "deferred") {
+
+      return i;
+
+    }
+
+  }
+
+  return -1;
+
+}
+
+// ENREGISTRER LES SERIES LOCALEMENT
+
+async function saveOfflineExerciseV58(
+  index,
+  performances,
+  difficulty = "normal",
+  pain = false,
+  notes = ""
+) {
+
+  if (!offlineWorkoutV58 ||
+      offlineWorkoutV58.status !== "in_progress") {
+
+    throw new Error("Aucune séance locale active");
+
+  }
+
+  const workout = structuredClone(offlineWorkoutV58);
+
+  const exercise = workout.planned_exercises[index];
+
+  if (!exercise) {
+    throw new Error("Exercice introuvable");
+  }
+
+  if (workout.exercise_states[index] === "completed") {
+
+    throw new Error("Exercice déjà enregistré");
+
+  }
+
+  if (!Array.isArray(performances) ||
+      !performances.length ||
+      performances.length > 30) {
+
+    throw new Error("Nombre de séries invalide");
+
+  }
+
+  if (!["normal", "easy", "hard"].includes(difficulty)) {
+
+    throw new Error("Difficulté invalide");
+
+  }
+
+  const timestamp = new Date().toISOString();
+
+  const records = performances.map((set, i) => {
+
+    if (typeof set.weight_kg !== "number" ||
+        !Number.isFinite(set.weight_kg) ||
+        set.weight_kg < 0 ||
+        set.weight_kg > 1000 ||
+        !Number.isInteger(set.reps) ||
+        set.reps < 1 ||
+        set.reps > 100 ||
+        (set.rir != null &&
+          (!Number.isInteger(set.rir) ||
+           set.rir < 0 ||
+           set.rir > 10))) {
+
+      throw new Error("Vérifie la série " + (i + 1));
+
+    }
+
+    return {
+
+      id: crypto.randomUUID(),
+
+      planned_exercise_index: index,
+
+      exercise: exercise.name,
+
+      weight_type: exercise.weight_type,
+
+      set_number: i + 1,
+
+      weight_kg: set.weight_kg,
+
+      reps: set.reps,
+
+      rir: set.rir ?? null,
+
+      difficulty,
+
+      pain: Boolean(pain),
+
+      notes: String(notes),
+
+      created_at: timestamp
+
+    };
+
+  });
+
+  workout.sets.push(...records);
+
+  workout.exercise_states[index] = "completed";
+
+  workout.current_exercise_index =
+    nextOfflineExerciseV58(workout);
+
+  return await persistWorkoutV58(workout);
+
+}
+
+// REPORTER UN EXERCICE
+
+async function deferOfflineExerciseV58(index) {
+
+  if (!offlineWorkoutV58 ||
+      offlineWorkoutV58.status !== "in_progress") {
+
+    throw new Error("Aucune séance active");
+
+  }
+
+  const workout = structuredClone(offlineWorkoutV58);
+
+  if (!workout.planned_exercises[index] ||
+      ["completed", "skipped"].includes(
+        workout.exercise_states[index]
+      )) {
+
+    throw new Error("Exercice non reportable");
+
+  }
+
+  workout.exercise_states[index] = "deferred";
+
+  workout.current_exercise_index =
+    nextOfflineExerciseV58(workout);
+
+  return await persistWorkoutV58(workout);
+
+}
+
+// REMPLACEMENT TEMPORAIRE D'UN EXERCICE
+
+async function replaceOfflineExerciseV58(index, alternative) {
+
+  if (!offlineWorkoutV58 ||
+      offlineWorkoutV58.status !== "in_progress") {
+
+    throw new Error("Aucune séance active");
+
+  }
+
+  const workout = structuredClone(offlineWorkoutV58);
+
+  const original = workout.planned_exercises[index];
+
+  if (!original ||
+      ["completed", "skipped"].includes(
+        workout.exercise_states[index]
+      )) {
+
+    throw new Error("Exercice non remplaçable");
+
+  }
+
+  if (!alternative?.name ||
+      !validWeightTypeV3(alternative.type)) {
+
+    throw new Error("Alternative invalide");
+
+  }
+
+  workout.planned_exercises[index] = {
+
+    ...original,
+
+    original_name:
+      original.original_name || original.name,
+
+    name: alternative.name,
+
+    weight_type: alternative.type,
+
+    weight_kg: null,
+
+    instructions: "",
+
+    alternatives: []
+
+  };
+
+  return await persistWorkoutV58(workout);
+
+}
+
+// TERMINER LA SEANCE LOCALE
+
+async function finishOfflineWorkoutV58() {
+
+  if (!offlineWorkoutV58 ||
+      offlineWorkoutV58.status !== "in_progress") {
+
+    throw new Error("Aucune séance active");
+
+  }
+
+  const workout = structuredClone(offlineWorkoutV58);
+
+  if (!workout.sets.length) {
+
+    throw new Error("Aucune série enregistrée");
+
+  }
+
+  if (workout.sets.length > 500) {
+
+    throw new Error("Nombre maximal de séries dépassé");
+
+  }
+
+  for (let i = 0;
+       i < workout.planned_exercises.length;
+       i++) {
+
+    if (workout.exercise_states[i] !== "completed") {
+
+      workout.exercise_states[i] = "skipped";
+
+    }
+
+  }
+
+  workout.finished_at = new Date().toISOString();
+
+  workout.status = "completed";
+
+  workout.current_exercise_index = -1;
+
+  await persistWorkoutV58(workout);
+
+  offlineWorkoutV58 = null;
+
+  return workout;
+
+}
+
+console.log("V5.8 - Moteur sportif local chargé");
+
+// FIN DE LA V5.8 - PARTIE 5
+
 </script>
 </body>
 </html>
