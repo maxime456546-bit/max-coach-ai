@@ -18050,6 +18050,659 @@ if (user) {
 // FIN DE LA V5.11 - PARTIE 3
 
 
+ 
+// ==========================================
+// MAX COACH IA V5.12 - PARTIE 1
+// PREMIUM HOME - ACTIVITE SPORTIVE
+// ==========================================
+
+const homeStyleV512 = el("style");
+
+homeStyleV512.textContent = `
+
+.homeCardV512 {
+  padding: 18px !important;
+  border-radius: 24px !important;
+  margin-bottom: 18px !important;
+}
+
+.homeHeadingV512 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.homeHeadingV512 svg {
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+}
+
+.homeTilesV512 {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+
+.homeTileV512 {
+  padding: 15px 12px;
+  border-radius: 18px;
+  min-width: 0;
+}
+
+.homeTileV512 strong {
+  display: block;
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  margin: 8px 0 4px;
+}
+
+.homeTileV512 small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.homeChartHeaderV512 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+.homeChartHeaderV512 small {
+  font-size: 12px;
+}
+
+.homeSwitchV512 {
+  display: flex;
+  background: #101725;
+  border-radius: 12px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.homeSwitchV512 button {
+  width: auto !important;
+  padding: 8px 11px !important;
+  margin: 0 !important;
+  border-radius: 9px !important;
+  font-size: 11px !important;
+  background: transparent !important;
+  color: #aab6c9 !important;
+}
+
+.homeSwitchV512 button.active {
+  background: #28415a !important;
+  color: #60caff !important;
+}
+
+.homeChartV512 svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.homeProgressV512 {
+  height: 5px;
+  border-radius: 10px;
+  background: #ffffff16;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.homeProgressV512 div {
+  height: 100%;
+  background: #60caff;
+  border-radius: 10px;
+}
+
+.homePendingV512 {
+  padding: 11px;
+  margin-top: 12px;
+  background: #ffb66d12;
+  color: #ffb66d;
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+`;
+
+document.head.appendChild(homeStyleV512);
+
+
+// CARTE SPORTIVE
+
+const homeSportV512 = el(
+  "section", undefined, "homeCardV512"
+);
+
+const homeSportTitleV512 = el(
+  "h2", undefined, "homeHeadingV512"
+);
+
+homeSportTitleV512.style.color = "#60caff";
+
+homeSportTitleV512.innerHTML =
+  iconV510("sport");
+
+homeSportTitleV512.appendChild(
+  el("span", "Mon activité sportive")
+);
+
+const homeSportContentV512 = el("div");
+
+homeSportV512.append(
+  homeSportTitleV512,
+  homeSportContentV512
+);
+
+$("dailyTotals")
+  .closest("section")
+  .after(homeSportV512);
+
+homeSportContentV512.textContent =
+  "Chargement de ton activité...";
+
+
+// CALENDRIER
+
+function weekStartV512(date) {
+
+  const d = new Date(date);
+
+  d.setHours(0,0,0,0);
+
+  d.setDate(
+    d.getDate() - (d.getDay()+6)%7
+  );
+
+  return d;
+
+}
+
+function monthStartV512(date) {
+
+  const d = new Date(date);
+
+  d.setDate(1);
+  d.setHours(0,0,0,0);
+
+  return d;
+
+}
+
+function shiftDateV512(date,amount,mode) {
+
+  const d = new Date(date);
+
+  if(mode === "week") {
+
+    d.setDate(d.getDate()+amount*7);
+
+  } else {
+
+    d.setMonth(d.getMonth()+amount);
+
+  }
+
+  return d;
+
+}
+
+
+// DONNEES SPORTIVES
+
+let homeSessionsV512 = [];
+let homeSportPeriodV512 = "week";
+let homeSportRequestV512 = 0;
+
+function countSessionsV512(start,end) {
+
+  return homeSessionsV512.filter(s => {
+
+    const d = new Date(s.started_at);
+
+    return d >= start && d < end;
+
+  }).length;
+
+}
+
+async function loadHomeSportV512() {
+
+  if(!user || !navigator.onLine) return;
+
+  const request = ++homeSportRequestV512;
+  const uid = user.id;
+
+  try {
+
+    const now = new Date();
+
+    const start = shiftDateV512(
+      monthStartV512(now),-5,"month"
+    );
+
+    const result = [];
+
+    for(let offset=0;;offset+=500) {
+
+      const page = await read(
+        db.from("training_sessions")
+          .select(
+            "id,started_at,finished_at,analysis_status"
+          )
+          .eq("user_id",uid)
+          .eq("status","completed")
+          .gte("started_at",start.toISOString())
+          .lte("started_at",now.toISOString())
+          .order("started_at")
+          .order("id")
+          .range(offset,offset+499)
+      );
+
+      result.push(...page);
+
+      if(page.length<500) break;
+
+    }
+
+    const {count,error} = await db
+      .from("training_sessions")
+      .select("id",{count:"exact",head:true})
+      .eq("user_id",uid)
+      .eq("status","completed")
+      .in("analysis_status",[
+        "pending","failed"
+      ]);
+
+    if(error) throw error;
+
+    if(request!==homeSportRequestV512 ||
+       user?.id!==uid) return;
+
+    homeSessionsV512 = result;
+
+    homePendingCountV512 = count ?? 0;
+
+    renderHomeSportV512();
+
+  } catch(error) {
+
+    if(request!==homeSportRequestV512 ||
+       user?.id!==uid) return;
+
+    homeSportContentV512.textContent =
+      "Activité sportive indisponible. Réessaie après reconnexion.";
+
+    console.warn(error);
+
+  }
+
+}
+
+let homePendingCountV512 = 0;
+
+
+// CARTES DES COMPTEURS
+
+function sportTileV512(
+  label,amount,detail,color,background
+) {
+
+  const card = el(
+    "div",undefined,"homeTileV512"
+  );
+
+  card.style.background = background;
+
+  const title = el("strong",amount);
+
+  title.style.color = color;
+
+  card.append(
+    el("small",label),
+    title,
+    el("small",detail)
+  );
+
+  return card;
+
+}
+
+
+// GRAPHIQUE
+
+function renderSportChartV512(box) {
+
+  box.replaceChildren();
+
+  const mode = homeSportPeriodV512;
+
+  const now = new Date();
+
+  const base = mode==="week"
+    ? weekStartV512(now)
+    : monthStartV512(now);
+
+  const periods = [];
+
+  for(let i=5;i>=0;i--) {
+
+    const start = shiftDateV512(
+      base,-i,mode
+    );
+
+    const end = shiftDateV512(
+      start,1,mode
+    );
+
+    const label = mode==="week"
+      ? start.toLocaleDateString("fr-FR",{
+          day:"2-digit",
+          month:"2-digit"
+        })
+      : start.toLocaleDateString("fr-FR",{
+          month:"short"
+        });
+
+    periods.push({
+      label,
+      count:countSessionsV512(start,end)
+    });
+
+  }
+
+  const max = Math.max(
+    mode==="week"?4:10,
+    ...periods.map(p=>p.count)
+  );
+
+  const ns = "http://www.w3.org/2000/svg";
+
+  const svg = document.createElementNS(
+    ns,"svg"
+  );
+
+  svg.setAttribute(
+    "viewBox","0 0 320 128"
+  );
+
+  svg.setAttribute("role","img");
+
+  svg.setAttribute(
+    "aria-label",
+    periods.map(p=>
+      p.label+": "+p.count+" séances"
+    ).join(", ")
+  );
+
+  function draw(tag,attrs,text) {
+
+    const node =
+      document.createElementNS(ns,tag);
+
+    Object.entries(attrs).forEach(
+      ([k,v])=>node.setAttribute(k,v)
+    );
+
+    if(text!==undefined)
+      node.textContent=text;
+
+    svg.appendChild(node);
+
+  }
+
+  for(let i=0;i<=4;i++) {
+
+    const y = 100-i*20;
+
+    draw("line",{
+      x1:8,x2:312,y1:y,y2:y,
+      stroke:"#354052",
+      "stroke-dasharray":"3 5"
+    });
+
+  }
+
+  periods.forEach((p,i)=>{
+
+    const x = 16+i*51;
+
+    const height = p.count/max*80;
+
+    if(p.count>0) {
+
+      draw("rect",{
+        x:x,
+        y:100-height,
+        width:32,
+        height:height,
+        rx:6,
+        fill:i===5
+          ?"#b6a0ff"
+          :"#60caff"
+      });
+
+    }
+
+    draw("text",{
+      x:x+16,
+      y:92-height,
+      fill:"#e1e9f5",
+      "font-size":11,
+      "font-weight":600,
+      "text-anchor":"middle"
+    },p.count);
+
+    draw("text",{
+      x:x+16,
+      y:119,
+      fill:"#aab6c9",
+      "font-size":10,
+      "text-anchor":"middle"
+    },p.label);
+
+  });
+
+  box.appendChild(svg);
+
+}
+
+
+// AFFICHAGE PRINCIPAL
+
+function renderHomeSportV512() {
+
+  const now = new Date();
+
+  const week = weekStartV512(now);
+  const month = monthStartV512(now);
+
+  const weekly = countSessionsV512(
+    week,shiftDateV512(week,1,"week")
+  );
+
+  const monthly = countSessionsV512(
+    month,shiftDateV512(month,1,"month")
+  );
+
+  const target =
+    program?.program?.days?.length ||
+    Number(profile?.sessions_per_week) ||
+    null;
+
+  const grid = el(
+    "div",undefined,"homeTilesV512"
+  );
+
+  const weeklyCard = sportTileV512(
+    "Cette semaine",
+    target ? weekly+" / "+target : weekly,
+    "Séances réalisées",
+    "#60caff",
+    "#203343"
+  );
+
+  if(target) {
+
+    const bar = el(
+      "div",undefined,"homeProgressV512"
+    );
+
+    const fill = el("div");
+
+    fill.style.width =
+      Math.min(100,weekly/target*100)+"%";
+
+    bar.appendChild(fill);
+    weeklyCard.appendChild(bar);
+
+  }
+
+  const monthlyCard = sportTileV512(
+    "Ce mois-ci",
+    monthly,
+    "Séances réalisées",
+    "#b6a0ff",
+    "#2b2c43"
+  );
+
+  grid.append(weeklyCard,monthlyCard);
+
+  const header = el(
+    "div",undefined,"homeChartHeaderV512"
+  );
+
+  const controls = el(
+    "div",undefined,"homeSwitchV512"
+  );
+
+  const chart = el(
+    "div",undefined,"homeChartV512"
+  );
+
+  [
+    ["Semaines","week"],
+    ["Mois","month"]
+  ].forEach(([label,mode])=>{
+
+    const button = el("button",label);
+
+    button.classList.toggle(
+      "active",
+      homeSportPeriodV512===mode
+    );
+
+    button.onclick=()=>{
+
+      homeSportPeriodV512=mode;
+
+      renderHomeSportV512();
+
+    };
+
+    controls.appendChild(button);
+
+  });
+
+  header.append(
+    el("small","Historique des séances"),
+    controls
+  );
+
+  homeSportContentV512.replaceChildren(
+    grid,header,chart
+  );
+
+  renderSportChartV512(chart);
+
+  if(homePendingCountV512>0) {
+
+    const pending = el(
+      "div",
+      homePendingCountV512+
+      (homePendingCountV512===1
+        ?" séance à analyser"
+        :" séances à analyser"),
+      "homePendingV512"
+    );
+
+    homeSportContentV512.appendChild(
+      pending
+    );
+
+  }
+
+  const detail = el(
+    "small",
+    "Séances terminées, y compris partielles."
+  );
+
+  detail.style.display="block";
+  detail.style.fontSize="10px";
+  detail.style.marginTop="8px";
+  detail.style.opacity=".7";
+
+  homeSportContentV512.appendChild(detail);
+
+}
+
+
+// ACTUALISATION AUTOMATIQUE
+
+const previousLoadAllV512 = loadAll;
+
+loadAll = async function(...args) {
+
+  const result =
+    await previousLoadAllV512(...args);
+
+  await loadHomeSportV512();
+
+  return result;
+
+};
+
+const previousHistoryV512 =
+  loadSessionHistoryV55;
+
+loadSessionHistoryV55 =
+  async function(...args) {
+
+    const result =
+      await previousHistoryV512(...args);
+
+    await loadHomeSportV512();
+
+    return result;
+
+  };
+
+const previousShowPageV512 = showPage;
+
+showPage = function(name) {
+
+  previousShowPageV512(name);
+
+  if(name==="home") {
+
+    loadHomeSportV512();
+
+  }
+
+};
+
+if(user) loadHomeSportV512();
+
+
+// FIN DE LA V5.12 - PARTIE 1
+
+
 </script>
 </body>
 </html>
