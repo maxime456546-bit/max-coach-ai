@@ -20160,6 +20160,225 @@ async function removeLocalMealV5123(id){
 // FIN DE LA V5.12.3 - PARTIE 3
 
 
+// ==========================================
+// MAX COACH IA V5.12.3 - PARTIE 4
+// SYNCHRONISATION NUTRITION
+// ==========================================
+
+let syncingMealsV5123 = false;
+
+async function syncLocalMealsV5123(){
+
+  if(syncingMealsV5123 || !navigator.onLine){
+    return;
+  }
+
+  syncingMealsV5123 = true;
+
+  let count = 0;
+
+  try{
+
+    const {data,error} = await db.auth.getUser();
+
+    if(error || !data?.user){
+      return;
+    }
+
+    const accountId = data.user.id;
+
+    const records = await getLocalMealsV5123();
+
+    for(const record of records){
+
+      if(!navigator.onLine)break;
+
+      if(record.user_id !== accountId){
+        continue;
+      }
+
+      try{
+
+        await read(
+          db.from("meals").upsert(record,{
+            onConflict:"id",
+            ignoreDuplicates:true
+          })
+        );
+
+        await removeLocalMealV5123(record.id);
+
+        count++;
+
+      }catch(error){
+
+        console.warn(
+          "Synchronisation repas différée",
+          error.message
+        );
+
+        break;
+      }
+    }
+
+    if(count > 0 && user?.id === accountId){
+
+      await loadMeals();
+      await loadDaily();
+
+      status(
+        count + " repas synchronisé(s)."
+      );
+    }
+
+  }catch(error){
+
+    console.warn(
+      "Nutrition hors connexion",
+      error.message
+    );
+
+  }finally{
+
+    syncingMealsV5123 = false;
+
+    await updateLocalMealCounterV5123();
+  }
+}
+
+const localMealBoxV5123 = el("div");
+
+localMealBoxV5123.style.cssText = `
+  padding:12px;
+  margin:12px 0;
+  border-radius:14px;
+  background:rgba(255,182,109,.08);
+  border:1px solid rgba(255,182,109,.18);
+`;
+
+localMealBoxV5123.hidden = true;
+
+$("saveMeal").after(localMealBoxV5123);
+
+async function updateLocalMealCounterV5123(){
+
+  try{
+
+    const records = await getLocalMealsV5123();
+
+    localMealBoxV5123.replaceChildren();
+
+    localMealBoxV5123.hidden =
+      records.length === 0;
+
+    if(!records.length)return;
+
+    const title = el(
+      "strong",
+      "☁ " + records.length +
+      " repas à synchroniser"
+    );
+
+    title.style.color = "#ffb66d";
+
+    localMealBoxV5123.appendChild(title);
+
+    for(const record of records){
+
+      localMealBoxV5123.appendChild(
+        el("p",
+          new Date(record.created_at)
+            .toLocaleString("fr-FR") +
+          " · " + record.meal_type +
+          "\n" + record.description
+        )
+      );
+    }
+
+    const button = el(
+      "button",
+      "Synchroniser mes repas",
+      "secondary"
+    );
+
+    button.disabled =
+      !navigator.onLine || syncingMealsV5123;
+
+    button.onclick = ()=>
+      syncLocalMealsV5123();
+
+    localMealBoxV5123.appendChild(button);
+
+  }catch(error){
+
+    localMealBoxV5123.hidden = true;
+  }
+}
+
+// SAUVEGARDE LOCALE AVANT SYNCHRONISATION
+
+savePendingMealV5123 = async function(record){
+
+  await storeLocalMealV5123(record);
+
+  await updateLocalMealCounterV5123();
+
+  if(navigator.onLine){
+
+    await syncLocalMealsV5123();
+  }
+};
+
+// SYNCHRONISATION AUTOMATIQUE
+
+window.addEventListener("online",()=>{
+
+  syncLocalMealsV5123();
+});
+
+document.addEventListener(
+  "visibilitychange",
+  ()=>{
+
+    if(document.visibilityState === "visible"){
+
+      updateLocalMealCounterV5123();
+
+      if(navigator.onLine){
+
+        syncLocalMealsV5123();
+      }
+    }
+  }
+);
+
+const previousLoadAllV5123 = loadAll;
+
+loadAll = async function(...args){
+
+  await previousLoadAllV5123(...args);
+
+  await updateLocalMealCounterV5123();
+
+  if(navigator.onLine){
+
+    await syncLocalMealsV5123();
+  }
+};
+
+setTimeout(()=>{
+
+  updateLocalMealCounterV5123();
+
+  if(navigator.onLine){
+
+    syncLocalMealsV5123();
+  }
+
+},3000);
+
+// FIN DE LA V5.12.3 - PARTIE 4
+
 
 </script>
 </body>
