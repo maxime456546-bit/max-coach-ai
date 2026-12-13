@@ -12182,6 +12182,64 @@ unifiedTrainingButtonV581.onclick = async () => {
 };
 
 // FIN DE LA V5.8.1 - PARTIE 1
+ // ==========================================
+// MAX COACH AI V5.8.1 - PARTIE 2
+// NAVIGATION DU MOTEUR UNIQUE
+// ==========================================
+
+const previousRenderOfflineV581 =
+  renderOfflineTrainingV58;
+
+renderOfflineTrainingV58 = async function () {
+
+  await previousRenderOfflineV581();
+
+  const heading = offlineViewV58.querySelector("h2");
+
+  if (heading) {
+
+    heading.textContent = "🏋️ Mon entraînement";
+    heading.style.color = "#60caff";
+
+  }
+
+  document.getElementById("returnDashboardV581")?.remove();
+
+  const back = el(
+    "button",
+    "← Retour au tableau de bord",
+    "secondary"
+  );
+
+  back.id = "returnDashboardV581";
+
+  back.onclick = async () => {
+
+    if (
+      offlineWorkoutV58?.status === "in_progress"
+    ) {
+
+      alert("Termine ta séance avant de revenir au tableau de bord.");
+      return;
+
+    }
+
+    if (!navigator.onLine) {
+
+      alert("Le tableau de bord nécessite Internet.");
+      return;
+
+    }
+
+    location.reload();
+
+  };
+
+  offlineViewV58.appendChild(back);
+
+};
+
+// FIN DE LA V5.8.1 - PARTIE 2
 </script>
 </body>
 </html>
