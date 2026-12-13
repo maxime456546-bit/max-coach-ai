@@ -13969,6 +13969,499 @@ renderOfflineTrainingV58 = async function() {
 finishWorkoutDesignV5104();
 
 // FIN DE LA V5.10 - PARTIE 4
+ // ==========================================
+// MAX COACH IA V5.10 - PARTIE 5
+// PREMIUM BODY COMPOSITION
+// ==========================================
+
+const physicalStyleV5105 =
+  document.createElement("style");
+
+physicalStyleV5105.textContent = `
+
+.premiumPhysicalV5105 .metric {
+  background: linear-gradient(
+    145deg, #253044, #1b2537
+  );
+  border: 1px solid #ffffff0d;
+  border-radius: 18px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.premiumPhysicalV5105 .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.premiumPhysicalV5105 .metric h3 {
+  font-size: 24px;
+  letter-spacing: -.7px;
+}
+
+.premiumPhysicalV5105 .grid > .metric:nth-child(1) h3 {
+  color: #72dfb3;
+}
+
+.premiumPhysicalV5105 .grid > .metric:nth-child(2) h3 {
+  color: #f58da8;
+}
+
+.premiumPhysicalV5105 .grid > .metric:nth-child(3) h3 {
+  color: #60caff;
+}
+
+.premiumPhysicalV5105 .grid > .metric:nth-child(4) h3 {
+  color: #b6a0ff;
+}
+
+.physicalGraphV5105 {
+  background: #141d2e;
+  border: 1px solid #ffffff0d;
+  border-radius: 18px;
+  padding: 12px;
+  margin: 14px 0;
+}
+
+.physicalGraphV5105 h3 {
+  font-size: 15px;
+  margin: 0 0 15px;
+}
+
+.physicalGraphV5105 svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.physicalGraphV5105 small {
+  display: block;
+  padding: 12px 0;
+  color: #a4afc4;
+}
+
+.physicalDetailsV5105 summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 700;
+  color: #72dfb3;
+  min-height: 36px;
+}
+
+.physicalDetailsV5105 summary::after {
+  content: "＋";
+  margin-left: auto;
+  color: #a4afc4;
+}
+
+.physicalDetailsV5105[open] summary::after {
+  content: "−";
+}
+
+.physicalDetailsV5105 summary::-webkit-details-marker {
+  display: none;
+}
+
+.physicalDetailsV5105[open] summary {
+  margin-bottom: 15px;
+}
+
+.physicalDetailsV5105 summary svg {
+  width: 22px;
+  height: 22px;
+}
+
+`;
+
+document.head.appendChild(
+  physicalStyleV5105
+);
+
+
+// ==========================================
+// ORGANISATION DE LA PAGE PHYSIQUE
+// ==========================================
+
+const physicalSectionV5105 =
+  physicalContentV4.closest("section");
+
+if (physicalSectionV5105) {
+
+  physicalSectionV5105.classList.add(
+    "premiumPhysicalV5105"
+  );
+
+  const parent = physicalSectionV5105.parentElement;
+
+  const sections = [
+    ...parent.querySelectorAll(":scope > section")
+  ];
+
+  const findSection = title =>
+    sections.find(section =>
+      section.querySelector("h2")
+        ?.textContent.includes(title)
+    );
+
+  const fitbit = findSection(
+    "Ma balance Fitbit"
+  );
+
+  const measures = findSection(
+    "Mes mesures physiques"
+  );
+
+  const evolution = findSection(
+    "Évolution physique"
+  );
+
+  function foldPhysicalV5105(
+    section, label, icon
+  ) {
+
+    if (!section) return;
+
+    const heading = section.querySelector("h2");
+
+    if (!heading) return;
+
+    const details = el(
+      "details",
+      undefined,
+      "physicalDetailsV5105"
+    );
+
+    const summary = el("summary");
+
+    summary.innerHTML =
+      workoutIconV5104(icon);
+
+    summary.appendChild(
+      document.createTextNode(label)
+    );
+
+    details.appendChild(summary);
+
+    [...section.childNodes].forEach(node => {
+
+      if (node !== heading) {
+        details.appendChild(node);
+      }
+
+    });
+
+    heading.remove();
+
+    section.appendChild(details);
+
+  }
+
+  parent.prepend(physicalSectionV5105);
+
+  if (evolution) {
+
+    physicalSectionV5105.after(evolution);
+
+    foldPhysicalV5105(
+      evolution,
+      "Historique et dernières pesées",
+      "history"
+    );
+
+  }
+
+  if (measures) {
+
+    parent.appendChild(measures);
+
+    foldPhysicalV5105(
+      measures,
+      "Ajouter une mesure",
+      "target"
+    );
+
+  }
+
+  if (fitbit) {
+
+    parent.appendChild(fitbit);
+
+    foldPhysicalV5105(
+      fitbit,
+      "Ma balance Fitbit Aria 2",
+      "repeat"
+    );
+
+  }
+
+  const heading =
+    physicalSectionV5105.querySelector("h2");
+
+  if (heading) {
+
+    heading.textContent =
+      "Ma composition corporelle";
+
+  }
+
+}
+
+
+// ==========================================
+// NOUVEAUX GRAPHIQUES VECTORIELS
+// ==========================================
+
+let graphCounterV5105 = 0;
+
+graphV4 = function(
+  box, title, data, key, unit, color
+) {
+
+  const palette = {
+
+    weight: "#72dfb3",
+    fat: "#f58da8",
+    lean: "#60caff",
+    waist: "#b6a0ff"
+
+  };
+
+  color = palette[key] || color;
+
+  const points = data
+    .filter(x =>
+      numericV4(x[key]) !== null
+    )
+    .map(x => ({
+      value: Number(x[key]),
+      time: new Date(
+        x.date + "T12:00:00"
+      ).getTime()
+    }))
+    .filter(x =>
+      Number.isFinite(x.value) &&
+      Number.isFinite(x.time)
+    )
+    .sort((a,b) => a.time-b.time);
+
+  const card = el(
+    "div",
+    undefined,
+    "physicalGraphV5105"
+  );
+
+  const heading = el("h3", title);
+
+  heading.style.color = color;
+
+  card.appendChild(heading);
+
+  box.appendChild(card);
+
+  if (points.length < 2) {
+
+    card.appendChild(
+      el(
+        "small",
+        points.length === 0
+          ? "Aucune mesure sur cette période."
+          : "Une seule mesure sur cette période."
+      )
+    );
+
+    return;
+
+  }
+
+  const values = points.map(p => p.value);
+
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+
+  const padding = Math.max(
+    0.3,
+    (high-low)*0.15
+  );
+
+  const min = low-padding;
+  const max = high+padding;
+
+  const first = points[0].time;
+  const last = points[points.length-1].time;
+
+  const coords = points.map(p => ({
+
+    x: 65 + 510*(p.time-first) /
+      Math.max(1,last-first),
+
+    y: 25 + 170*(max-p.value) /
+      (max-min)
+
+  }));
+
+  const line = coords.map((p,i) =>
+
+    `${i===0?"M":"L"}${p.x.toFixed(2)} ${p.y.toFixed(2)}`
+
+  ).join(" ");
+
+  const area = line +
+    ` L${coords[coords.length-1].x} 195` +
+    ` L${coords[0].x} 195 Z`;
+
+  const gradient =
+    "physicalGradientV5105_" +
+    (++graphCounterV5105);
+
+  const format = n =>
+    n.toLocaleString("fr-FR", {
+      maximumFractionDigits: 1
+    });
+
+  const dateFormat = t =>
+    new Date(t).toLocaleDateString(
+      "fr-FR",
+      {
+        day: "numeric",
+        month: "short",
+        year: "2-digit"
+      }
+    );
+
+  const grid = [0,1,2,3,4].map(i => {
+
+    const y = 25+i*42.5;
+
+    const value = max-(max-min)*i/4;
+
+    return `
+      <line
+        x1="65" y1="${y}"
+        x2="575" y2="${y}"
+        stroke="#354155"
+        stroke-dasharray="4 6"
+      />
+
+      <text
+        x="5" y="${y+5}"
+        fill="#a4afc4"
+        font-size="16">
+        ${format(value)}
+      </text>
+    `;
+
+  }).join("");
+
+  const dots = coords.map(p => `
+    <circle
+      cx="${p.x}" cy="${p.y}"
+      r="3.5"
+      fill="${color}"
+    />
+  `).join("");
+
+  const graphic = el("div");
+
+  graphic.innerHTML = `
+
+    <svg xmlns="http://www.w3.org/2000/svg"
+         viewBox="0 0 600 245"
+         role="img"
+         aria-label="${title}">
+
+      <defs>
+
+        <linearGradient id="${gradient}"
+          x1="0%" y1="0%"
+          x2="0%" y2="100%">
+
+          <stop offset="0%"
+            stop-color="${color}"
+            stop-opacity=".30"/>
+
+          <stop offset="100%"
+            stop-color="${color}"
+            stop-opacity=".02"/>
+
+        </linearGradient>
+
+      </defs>
+
+      ${grid}
+
+      <path d="${area}"
+        fill="url(#${gradient})"/>
+
+      <path d="${line}"
+        fill="none"
+        stroke="${color}"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+      ${dots}
+
+      <text x="65" y="230"
+        fill="#a4afc4"
+        font-size="16">
+        ${dateFormat(first)}
+      </text>
+
+      <text x="575" y="230"
+        text-anchor="end"
+        fill="#a4afc4"
+        font-size="16">
+        ${dateFormat(last)}
+      </text>
+
+    </svg>
+
+  `;
+
+  card.appendChild(graphic);
+
+  const change =
+    points[points.length-1].value -
+    points[0].value;
+
+  const information = el(
+    "small",
+    "Variation : " +
+    (change>0?"+":"") +
+    format(change) +
+    " " + unit +
+    " · " +
+    points.length +
+    " jours de mesure"
+  );
+
+  card.appendChild(information);
+
+};
+
+
+// ==========================================
+// PERIODE INITIALE
+// ==========================================
+
+if (
+  [...physicalPeriodV4.options].some(
+    option => option.value === "90"
+  )
+) {
+
+  physicalPeriodV4.value = "90";
+
+}
+
+if (user) {
+  loadPhysicalV4();
+}
+
+// FIN DE LA V5.10 - PARTIE 5
 </script>
 </body>
 </html>
