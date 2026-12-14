@@ -17248,17 +17248,26 @@ function journalCardV5112(x) {
       "✨ Analyser ce repas",
       async () => {
 
-        const result = validateMeal(
-          await invoke("analyze-meal", {
+
+        const accountId = user.id;
+
+        const response = await invoke(
+          "analyze-meal",
+          {
             description: x.description
-          })
+          }
         );
+
+        const result = validateMeal(response);
 
         const update = {};
 
         nutrients.forEach(k => {
           update[k] = result[k];
         });
+
+        update.protein = result.proteins;
+        update.fat = result.fats;
 
         const summary = nutrients.map(
           (k,i) => labels[i] + " : " +
@@ -17269,15 +17278,50 @@ function journalCardV5112(x) {
           summary + "\n\nEnregistrer ces estimations ?"
         )) return;
 
-        await read(
+        if (user?.id !== accountId) {
+          throw Error("Le compte a changé.");
+        }
+
+        const saved = await read(
           db.from("meals")
             .update(update)
             .eq("id", x.id)
-            .eq("user_id", user.id)
+            .eq("user_id", accountId)
+            .eq("description", x.description)
+            .select("id")
+            .single()
         );
+
+        // V5.12.5 : apprentissage securise
+
+        if (response.receipt_id) {
+
+          try {
+
+            await read(
+              db.rpc(
+                "consume_food_receipt_v5125",
+                {
+                  p_receipt_id: response.receipt_id,
+                  p_meal_id: saved.id
+                }
+              )
+            );
+
+          } catch (error) {
+
+            console.warn(
+              "Apprentissage alimentaire indisponible",
+              error.message
+            );
+
+          }
+
+        }
 
         await loadMeals();
         await loadDaily();
+
 
       }
     );
