@@ -19928,11 +19928,74 @@ $("analyzeMeal").onclick=()=>task(
 
       try{
 
-        data = validateMeal(
-          await invoke("analyze-meal",{
-            description
-          })
-        );
+      
+const accountId = user.id;
+
+let localResult = null;
+
+try{
+
+  if(navigator.onLine){
+
+    await loadFoodLibraryV5125();
+
+  }
+
+  if(user?.id !== accountId){
+
+    throw Error("Le compte a changé.");
+
+  }
+
+  localResult = calculateMealV5125(
+    description
+  );
+
+}catch(libraryError){
+
+  console.warn(
+    "FOOD_LIBRARY_CALCULATION_ERROR",
+    libraryError.message
+  );
+
+}
+
+if(user?.id !== accountId){
+
+  throw Error("Le compte a changé.");
+
+}
+
+if(localResult){
+
+  data = validateMeal(localResult);
+
+  console.log(
+    "FOOD_LIBRARY_HIT",
+    {gemini_requests:0}
+  );
+
+}else{
+
+  $("mealStatus").textContent =
+    "Analyse nutritionnelle avec Gemini…";
+
+  console.log("FOOD_LIBRARY_MISS");
+
+  data = validateMeal(
+    await invoke("analyze-meal",{
+      description
+    })
+  );
+
+}
+
+if(user?.id !== accountId){
+
+  throw Error("Le compte a changé.");
+
+}
+
 
       }catch(error){
 
@@ -21781,6 +21844,480 @@ downloadTrainingDataV58 = async function (...args) {
 };
 
 // FIN V5.12.2 - NETTOYAGE LOCAL
+      
+// MAX COACH IA V5.12.5
+// BIBLIOTHEQUE ALIMENTAIRE PERSONNELLE
+
+let foodLibraryV5125 = [];
+let foodLibraryAccountV5125 = null;
+
+function normalizeFoodV5125(text){
+
+  return String(text ?? "")
+.replace(/œ/gi,"oe").normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g," ")
+    .trim();
+
+}
+
+async function loadFoodLibraryV5125(){
+
+  if(!user || !navigator.onLine){
+
+    foodLibraryV5125 = [];
+    foodLibraryAccountV5125 = null;
+
+    return [];
+
+  }
+
+  const accountId = user.id;
+
+  const rows = [];
+  const pageSize = 500;
+
+  foodLibraryV5125 = [];
+  foodLibraryAccountV5125 = null;
+
+  for(let offset = 0; ; offset += pageSize){
+
+    const page = await read(
+      db.from("food_library")
+        .select("*")
+        .eq("user_id",accountId)
+        .eq("active",true)
+        .order("id",{ascending:true})
+        .range(offset,offset + pageSize - 1)
+    );
+
+    if(user?.id !== accountId){
+      return [];
+    }
+
+    rows.push(...page);
+
+    if(page.length < pageSize){
+      break;
+    }
+
+  }
+
+  if(user?.id !== accountId){
+    return [];
+  }
+
+  foodLibraryV5125 = rows;
+  foodLibraryAccountV5125 = accountId;
+
+  console.log(
+    "FOOD_LIBRARY_LOADED",
+    rows.length
+  );
+
+  return rows;
+
+}
+
+function getFoodLibraryV5125(){
+
+  if(!user ||
+     foodLibraryAccountV5125 !== user.id){
+
+    return [];
+
+  }
+
+  return foodLibraryV5125;
+
+}
+
+const previousLoadAllV5125 = loadAll;
+
+loadAll = async function(...args){
+
+  const result =
+    await previousLoadAllV5125.apply(this,args);
+
+  try{
+
+    await loadFoodLibraryV5125();
+
+  }catch(error){
+
+    console.warn(
+      "FOOD_LIBRARY_LOAD_ERROR",
+      error.message
+    );
+
+  }
+
+  return result;
+
+};
+
+// FIN ETAPE 5.1 V5.12.5
+
+// V5.12.5 - ETAPE 5.2
+// RECONNAISSANCE ALIMENTAIRE LOCALE
+
+function foodAliasesV5125(food){
+
+  const name = normalizeFoodV5125(food.name);
+  const brand = normalizeFoodV5125(food.brand);
+  const preparation = normalizeFoodV5125(food.preparation);
+
+  if(!name)return [];
+
+  const names = new Set([name]);
+
+  const plurals = {
+    "banane":"bananes",
+    "oeuf":"oeufs",
+    "œuf":"oeufs",
+    "pomme":"pommes",
+    "carotte":"carottes",
+    "clementine":"clementines",
+    "orange":"oranges",
+    "pomme de terre":"pommes de terre",
+    "tomate":"tomates"
+  };
+
+  if(plurals[name]){
+    names.add(plurals[name]);
+  }
+
+  const aliases = new Set();
+
+  for(const n of names){
+
+    const prepared =
+      preparation &&
+      !(" "+n+" ").includes(" "+preparation+" ")
+      ? n+" "+preparation
+      : n;
+
+    if(brand){
+
+      aliases.add(prepared+" "+brand);
+      aliases.add(brand+" "+prepared);
+
+    }else{
+
+      aliases.add(prepared);
+
+    }
+
+  }
+
+  return [...aliases];
+
+}
+
+function parseFoodQuantityV5125(text){
+
+  const clean = String(text ?? "")
+    .trim()
+    .replace(/^(une|un)\s+/i,"1 ");
+
+  const match = clean.match(
+    /^(\d+(?:[.,]\d+)?)\s*(?:(kilogrammes?|kilos?|kg|grammes?|g)\b)?\s+(.+)$/i
+  ) || clean.match(
+    /^(\d+(?:[.,]\d+)?)\s*(kg|g)\s*(.+)$/i
+  );
+
+  if(!match)return null;
+
+  const quantity = Number(
+    match[1].replace(",",".")
+  );
+
+  if(!Number.isFinite(quantity) ||
+     quantity <= 0){
+
+    return null;
+
+  }
+
+  const unit = normalizeFoodV5125(match[2]);
+
+  const name = normalizeFoodV5125(
+    match[3].replace(/^d['’]\s*|^de\s+/i,"")
+  ).replace(/\boeufs?\b/g,m=>m);
+
+  if(!name)return null;
+
+  if(["kg","kilo","kilos",
+      "kilogramme","kilogrammes"].includes(unit)){
+
+    return {
+      name,
+      quantity:quantity*1000,
+      unit:"g"
+    };
+
+  }
+
+  if(["g","gramme","grammes"].includes(unit)){
+
+    return {
+      name,
+      quantity,
+      unit:"g"
+    };
+
+  }
+
+  return {
+    name,
+    quantity,
+    unit:"unit"
+  };
+
+}
+
+function recognizeMealV5125(
+  description,
+  library = getFoodLibraryV5125()
+){
+
+  const text = String(description ?? "")
+    .replace(/œ/g,"oe")
+    .replace(/Œ/g,"OE")
+    .trim()
+    .replace(/[.!]+$/,"");
+
+  if(!text || text.length > 10000){
+
+    return {
+      complete:false,
+      foods:[],
+      unknown:[text]
+    };
+
+  }
+
+  const parts = text.split(
+    /\s+(?:et|avec)\s+(?=(?:\d|un[e]?\s))|[;\n+]|,(?!\d)/i
+  ).map(x=>x.trim()).filter(Boolean);
+
+  const foods = [];
+  const unknown = [];
+
+  for(const part of parts){
+
+    const parsed = parseFoodQuantityV5125(part);
+
+    if(!parsed){
+
+      unknown.push(part);
+      continue;
+
+    }
+
+    const matches = library.filter(food=>
+      food.active === true &&
+      foodAliasesV5125(food).includes(parsed.name)
+    );
+
+    if(matches.length !== 1){
+
+      unknown.push(part);
+      continue;
+
+    }
+
+    const food = matches[0];
+
+    let grams = parsed.quantity;
+
+    if(parsed.unit === "unit"){
+
+      const unitWeight = Number(food.unit_weight_g);
+
+      if(!Number.isFinite(unitWeight) ||
+         unitWeight <= 0){
+
+        unknown.push(part);
+        continue;
+
+      }
+
+      grams *= unitWeight;
+
+    }
+
+    if(!Number.isFinite(grams) ||
+       grams <= 0 ||
+       grams > 10000){
+
+      unknown.push(part);
+      continue;
+
+    }
+
+    foods.push({
+      food_id:food.id,
+      food_key:food.food_key,
+      name:food.name,
+      brand:food.brand,
+      preparation:food.preparation,
+      quantity_g:grams,
+      food
+    });
+
+  }
+
+  return {
+    complete:
+      foods.length > 0 &&
+      unknown.length === 0,
+    foods,
+    unknown
+  };
+
+}
+
+// FIN ETAPE 5.2 V5.12.5
+
+// V5.12.5 - ETAPE 6.1
+// CALCUL NUTRITIONNEL LOCAL
+
+function calculateMealV5125(
+  description,
+  library = getFoodLibraryV5125()
+){
+
+  const recognized = recognizeMealV5125(
+    description,
+    library
+  );
+
+  if(!recognized.complete){
+
+    return null;
+
+  }
+
+  const totals = {
+    calories:0,
+    proteins:0,
+    carbs:0,
+    fats:0,
+    fiber:0
+  };
+
+  const details = [];
+
+  for(const item of recognized.foods){
+
+    const food = item.food;
+    const factor = item.quantity_g / 100;
+
+    const values = {};
+
+    for(const key of nutrients){
+
+      const raw = food[key];
+
+      if(raw === null ||
+         raw === undefined ||
+         raw === ""){
+
+        return null;
+
+      }
+
+      const amount = Number(raw);
+
+      const maximum =
+        key === "calories" ? 900 : 100;
+
+      if(!Number.isFinite(amount) ||
+         amount < 0 ||
+         amount > maximum){
+
+        return null;
+
+      }
+
+      values[key] = amount;
+
+    }
+
+    const mass =
+      values.proteins +
+      values.carbs +
+      values.fats +
+      values.fiber;
+
+    if(mass > 102){
+
+      return null;
+
+    }
+
+    const energy =
+      4 * values.proteins +
+      4 * values.carbs +
+      9 * values.fats +
+      2 * values.fiber;
+
+    if(Math.abs(energy-values.calories) >
+       Math.max(15,values.calories*0.20)){
+
+      return null;
+
+    }
+
+    for(const key of nutrients){
+
+      totals[key] += values[key] * factor;
+
+    }
+
+    details.push(
+      Math.round(item.quantity_g*10)/10 +
+      " g - " +
+      food.name +
+      (food.brand ? " ("+food.brand+")" : "") +
+      (food.preparation ? " - "+food.preparation : "")
+    );
+
+  }
+
+  for(const key of nutrients){
+
+    totals[key] =
+      Math.round(totals[key]*10)/10;
+
+  }
+
+  return {
+
+    ...totals,
+
+    source:"food_library",
+
+    estimated:true,
+
+    receipt_id:null,
+
+    gemini_requests:0,
+
+    assumptions:[
+      "Calcul réalisé avec ta bibliothèque alimentaire personnelle.",
+      ...details,
+      "Aucune requête Gemini utilisée."
+    ]
+
+  };
+
+}
+
+// FIN ETAPE 6.1 V5.12.5
+
 </script>
 </body>
 </html>
