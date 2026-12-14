@@ -22318,6 +22318,845 @@ function calculateMealV5125(
 
 // FIN ETAPE 6.1 V5.12.5
 
+// V5.12.5 - ETAPE 7.1
+// INTERFACE BIBLIOTHEQUE ALIMENTAIRE
+
+const foodSectionV5125 = el("section");
+
+foodSectionV5125.id = "foodLibraryV5125";
+
+const foodFoldV5125 = el("details");
+
+const foodTitleV5125 = el(
+  "summary",
+  "📚 Ma bibliothèque alimentaire"
+);
+
+foodTitleV5125.style.fontWeight = "700";
+foodTitleV5125.style.fontSize = "18px";
+foodTitleV5125.style.color = "#ffb66d";
+
+const foodBodyV5125 = el("div");
+
+foodBodyV5125.style.paddingTop = "15px";
+
+const foodCountV5125 = el("h2","—");
+
+foodCountV5125.style.color = "#ffb66d";
+foodCountV5125.style.fontSize = "30px";
+foodCountV5125.style.marginBottom = "4px";
+
+const foodCountLabelV5125 = el(
+  "small",
+  "Aliments mémorisés"
+);
+
+const foodSearchV5125 = el("input");
+
+foodSearchV5125.type = "search";
+
+foodSearchV5125.placeholder =
+  "🔍 Rechercher un aliment...";
+
+foodSearchV5125.style.marginTop = "18px";
+
+const foodListV5125 = el("div");
+
+const foodStatusV5125 = el("p");
+
+foodStatusV5125.style.fontSize = "13px";
+
+const foodRefreshV5125 = el(
+  "button",
+  "Actualiser ma bibliothèque",
+  "secondary"
+);
+
+foodBodyV5125.append(
+  foodCountV5125,
+  foodCountLabelV5125,
+  foodSearchV5125,
+  foodStatusV5125,
+  foodListV5125,
+  foodRefreshV5125
+);
+
+foodFoldV5125.append(
+  foodTitleV5125,
+  foodBodyV5125
+);
+
+foodSectionV5125.appendChild(
+  foodFoldV5125
+);
+
+journalSectionV5112.after(
+  foodSectionV5125
+);
+
+
+// AFFICHAGE DES ALIMENTS
+
+function renderFoodLibraryV5125(){
+
+  const library = getFoodLibraryV5125();
+
+  const search = normalizeFoodV5125(
+    foodSearchV5125.value
+  );
+
+  const loaded =
+    !!user &&
+    foodLibraryAccountV5125 === user.id;
+
+  foodCountV5125.textContent =
+    loaded ? library.length : "—";
+
+  foodListV5125.replaceChildren();
+
+  if(!loaded){
+
+    foodStatusV5125.textContent =
+      "Bibliothèque non chargée.";
+
+    return;
+
+  }
+
+  const filtered = library
+    .filter(food=>{
+
+      const text = normalizeFoodV5125(
+        [
+          food.name,
+          food.brand,
+          food.preparation
+        ].filter(Boolean).join(" ")
+      );
+
+      return text.includes(search);
+
+    })
+    .sort((a,b)=>
+      a.name.localeCompare(
+        b.name,
+        "fr"
+      )
+    );
+
+  foodStatusV5125.textContent =
+    search
+    ? filtered.length+" résultat(s)"
+    : "Valeurs nutritionnelles pour 100 g.";
+
+  if(!filtered.length){
+
+    foodListV5125.appendChild(
+      el(
+        "p",
+        search
+        ? "Aucun aliment correspondant."
+        : "Ta bibliothèque est encore vide. Elle se remplira progressivement avec tes repas."
+      )
+    );
+
+    return;
+
+  }
+
+  for(const food of filtered){
+
+    const card = el("div");
+
+    Object.assign(card.style,{
+      background:"#1b2030",
+      border:"1px solid #30384a",
+      borderRadius:"18px",
+      padding:"15px",
+      margin:"12px 0"
+    });
+
+    const heading = el("div");
+
+    Object.assign(heading.style,{
+      display:"flex",
+      alignItems:"center",
+      justifyContent:"space-between",
+      gap:"10px"
+    });
+
+    const name = el("strong",food.name);
+
+    name.style.fontSize = "17px";
+    name.style.overflowWrap = "anywhere";
+
+    const calories = el(
+      "strong",
+      Number(food.calories).toLocaleString("fr-FR")
+      +" kcal"
+    );
+
+    calories.style.color = "#ffb66d";
+    calories.style.whiteSpace = "nowrap";
+
+    heading.append(name,calories);
+
+    card.appendChild(heading);
+
+    const information = [
+      food.brand,
+      food.preparation,
+      food.unit_weight_g
+      ? food.unit_weight_g+" g par unité"
+      : null
+    ].filter(Boolean).join(" · ");
+
+    if(information){
+
+      card.appendChild(
+        el("p",information)
+      );
+
+    }
+
+    card.appendChild(
+      el("small","Pour 100 g")
+    );
+
+    const macroGrid = el("div");
+
+    Object.assign(macroGrid.style,{
+      display:"grid",
+      gridTemplateColumns:"repeat(4,minmax(0,1fr))",
+      gap:"5px",
+      marginTop:"12px"
+    });
+
+    const macros = [
+      ["Prot.","proteins","#60caff"],
+      ["Gluc.","carbs","#b6a0ff"],
+      ["Lip.","fats","#f58da8"],
+      ["Fibres","fiber","#72dfb3"]
+    ];
+
+    for(const [label,key,color] of macros){
+
+      const cell = el("div");
+
+      const title = el("small",label);
+
+      const amount = el(
+        "div",
+        Number(food[key]).toLocaleString("fr-FR")
+        +" g"
+      );
+
+      amount.style.color = color;
+      amount.style.fontWeight = "700";
+      amount.style.fontSize = "15px";
+
+      cell.append(title,amount);
+
+      macroGrid.appendChild(cell);
+
+    }
+
+    card.appendChild(macroGrid);
+
+    const sources = {
+      gemini:"Apprentissage automatique",
+      manual:"Saisie manuelle",
+      ciqual:"Table CIQUAL",
+      label:"Étiquette nutritionnelle"
+    };
+
+    const source = el(
+      "p",
+      (sources[food.source] || "Source non précisée")
+      +
+      (food.manually_verified
+      ? " · ✓ Vérifié manuellement"
+      : "")
+    );
+
+    source.style.fontSize = "12px";
+
+    source.style.color =
+      food.manually_verified
+      ? "#72dfb3"
+      : "#9ca8bd";
+
+    source.style.marginBottom = "0";
+
+    card.appendChild(source);
+
+    foodListV5125.appendChild(card);
+
+  }
+
+}
+
+
+// ACTUALISATION DE LA BIBLIOTHEQUE
+
+const previousFoodLoadV51257 =
+  loadFoodLibraryV5125;
+
+loadFoodLibraryV5125 = async function(...args){
+
+  try{
+
+    return await previousFoodLoadV51257
+      .apply(this,args);
+
+  }finally{
+
+    renderFoodLibraryV5125();
+
+  }
+
+};
+
+foodSearchV5125.addEventListener(
+  "input",
+  renderFoodLibraryV5125
+);
+
+foodRefreshV5125.onclick = ()=>task(
+  foodRefreshV5125,
+  async()=>{
+
+    await loadFoodLibraryV5125();
+
+  }
+);
+
+foodFoldV5125.addEventListener(
+  "toggle",
+  ()=>{
+
+    if(foodFoldV5125.open){
+
+      loadFoodLibraryV5125()
+        .catch(error=>{
+
+          foodStatusV5125.textContent =
+            "Actualisation impossible : "
+            +error.message;
+
+        });
+
+    }
+
+  }
+);
+
+renderFoodLibraryV5125();
+
+// FIN ETAPE 7.1 V5.12.5
+
+// V5.12.5 - ETAPE 7.2
+// AJOUT MANUEL D'UN ALIMENT
+
+const foodAddButtonV5125 = el(
+  "button",
+  "+ Ajouter un aliment"
+);
+
+foodAddButtonV5125.style.background = "#ffb66d";
+foodAddButtonV5125.style.color = "#141927";
+
+const foodFormV5125 = el("div");
+
+foodFormV5125.hidden = true;
+
+Object.assign(foodFormV5125.style,{
+  background:"#1b2030",
+  border:"1px solid #30384a",
+  borderRadius:"18px",
+  padding:"15px",
+  margin:"15px 0"
+});
+
+foodFormV5125.appendChild(
+  el("h3","Ajouter un aliment")
+);
+
+const foodFieldsV5125 = {};
+
+function addFoodFieldV5125(
+  key,
+  title,
+  placeholder,
+  numeric = false
+){
+
+  const label = el("label",title);
+
+  const input = el("input");
+
+  input.placeholder = placeholder;
+
+  if(numeric){
+
+    input.type = "text";
+    input.inputMode = "decimal";
+
+  }else{
+
+    input.type = "text";
+    input.maxLength = key === "name" ? 200 : 150;
+
+  }
+
+  foodFieldsV5125[key] = input;
+
+  label.appendChild(input);
+
+  foodFormV5125.appendChild(label);
+
+  return input;
+
+}
+
+addFoodFieldV5125(
+  "name",
+  "Nom de l'aliment",
+  "Ex. Blanc de poulet"
+);
+
+addFoodFieldV5125(
+  "brand",
+  "Marque (facultatif)",
+  "Ex. Bjorg"
+);
+
+addFoodFieldV5125(
+  "preparation",
+  "Préparation (si applicable)",
+  "Ex. Cuit, cru, égoutté..."
+);
+
+foodFormV5125.appendChild(
+  el("h3","Valeurs pour 100 g")
+);
+
+addFoodFieldV5125(
+  "calories",
+  "Calories (kcal)",
+  "Ex. 165",
+  true
+).style.color = "#ffb66d";
+
+addFoodFieldV5125(
+  "proteins",
+  "Protéines (g)",
+  "Ex. 31",
+  true
+).style.color = "#60caff";
+
+addFoodFieldV5125(
+  "carbs",
+  "Glucides (g)",
+  "Ex. 0",
+  true
+).style.color = "#b6a0ff";
+
+addFoodFieldV5125(
+  "fats",
+  "Lipides (g)",
+  "Ex. 3,6",
+  true
+).style.color = "#f58da8";
+
+addFoodFieldV5125(
+  "fiber",
+  "Fibres (g)",
+  "Ex. 0",
+  true
+).style.color = "#72dfb3";
+
+addFoodFieldV5125(
+  "unit_weight_g",
+  "Poids d'une unité (facultatif)",
+  "Ex. 120",
+  true
+);
+
+const foodSourceLabelV5125 = el(
+  "label",
+  "Source des valeurs nutritionnelles"
+);
+
+const foodSourceV5125 = el("select");
+
+for(const [key,title] of [
+  ["manual","Saisie manuelle"],
+  ["label","Étiquette nutritionnelle"],
+  ["ciqual","Table CIQUAL"]
+]){
+
+  const option = el("option",title);
+
+  option.value = key;
+
+  foodSourceV5125.appendChild(option);
+
+}
+
+foodSourceLabelV5125.appendChild(
+  foodSourceV5125
+);
+
+foodFormV5125.appendChild(
+  foodSourceLabelV5125
+);
+
+const foodVerifiedLabelV5125 = el("label");
+
+const foodVerifiedV5125 = el("input");
+
+foodVerifiedV5125.type = "checkbox";
+foodVerifiedV5125.style.width = "auto";
+foodVerifiedV5125.style.marginRight = "8px";
+
+foodVerifiedLabelV5125.append(
+  foodVerifiedV5125,
+  document.createTextNode(
+    "J'ai vérifié ces valeurs nutritionnelles."
+  )
+);
+
+foodFormV5125.appendChild(
+  foodVerifiedLabelV5125
+);
+
+const foodSaveButtonV5125 = el(
+  "button",
+  "Enregistrer dans ma bibliothèque"
+);
+
+foodSaveButtonV5125.style.background = "#ffb66d";
+foodSaveButtonV5125.style.color = "#141927";
+
+const foodCancelButtonV5125 = el(
+  "button",
+  "Annuler",
+  "secondary"
+);
+
+foodFormV5125.append(
+  foodSaveButtonV5125,
+  foodCancelButtonV5125
+);
+
+foodBodyV5125.insertBefore(
+  foodAddButtonV5125,
+  foodSearchV5125
+);
+
+foodBodyV5125.insertBefore(
+  foodFormV5125,
+  foodSearchV5125
+);
+
+
+// VALIDATION DES VALEURS
+
+function readFoodNumberV5125(
+  key,
+  maximum,
+  optional = false
+){
+
+  const raw = foodFieldsV5125[key]
+    .value.trim().replace(",",".");
+
+  if(!raw){
+
+    if(optional)return null;
+
+    throw Error(
+      "Renseigne toutes les valeurs nutritionnelles, même si elles sont égales à zéro."
+    );
+
+  }
+
+  if(!/^\d+(?:\.\d+)?$/.test(raw)){
+
+    throw Error("Valeur numérique invalide.");
+
+  }
+
+  const amount = Number(raw);
+
+  if(!Number.isFinite(amount) ||
+     amount < 0 ||
+     amount > maximum){
+
+    throw Error("Valeur nutritionnelle invalide.");
+
+  }
+
+  return amount;
+
+}
+
+function resetFoodFormV5125(){
+
+  Object.values(foodFieldsV5125)
+    .forEach(input=>input.value="");
+
+  foodSourceV5125.value = "manual";
+
+  foodVerifiedV5125.checked = false;
+
+}
+
+let foodFormAccountV5125 = null;
+
+foodAddButtonV5125.onclick = ()=>{
+
+  if(!user || !navigator.onLine){
+
+    alert(
+      "Une connexion Internet est nécessaire pour ajouter un aliment."
+    );
+
+    return;
+
+  }
+
+  resetFoodFormV5125();
+
+  foodFormAccountV5125 = user.id;
+
+  foodFormV5125.hidden = false;
+  foodAddButtonV5125.hidden = true;
+
+  foodFormV5125.scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+
+};
+
+foodCancelButtonV5125.onclick = ()=>{
+
+  resetFoodFormV5125();
+
+  foodFormAccountV5125 = null;
+
+  foodFormV5125.hidden = true;
+  foodAddButtonV5125.hidden = false;
+
+};
+
+
+// ENREGISTREMENT DANS SUPABASE
+
+foodSaveButtonV5125.onclick = ()=>task(
+  foodSaveButtonV5125,
+  async()=>{
+
+    if(!user || !navigator.onLine){
+
+      throw Error("Connexion Internet nécessaire.");
+
+    }
+
+    const accountId = user.id;
+
+    if(foodFormAccountV5125 !== accountId){
+
+      throw Error("Le compte a changé.");
+
+    }
+
+    const name =
+      foodFieldsV5125.name.value.trim();
+
+    const brand =
+      foodFieldsV5125.brand.value.trim();
+
+    const preparation =
+      foodFieldsV5125.preparation.value.trim();
+
+    if(!normalizeFoodV5125(name)){
+
+      throw Error("Indique le nom de l'aliment.");
+
+    }
+
+    const normalizeKey = normalizeFoodV5125;
+
+    const record = {
+
+      user_id:accountId,
+
+      food_key:JSON.stringify([
+        normalizeKey(name),
+        normalizeKey(brand),
+        normalizeKey(preparation)
+      ]),
+
+      name,
+
+      brand:brand || null,
+
+      preparation:preparation || null,
+
+      calories:readFoodNumberV5125(
+        "calories",900
+      ),
+
+      proteins:readFoodNumberV5125(
+        "proteins",100
+      ),
+
+      carbs:readFoodNumberV5125(
+        "carbs",100
+      ),
+
+      fats:readFoodNumberV5125(
+        "fats",100
+      ),
+
+      fiber:readFoodNumberV5125(
+        "fiber",100
+      ),
+
+      unit_weight_g:readFoodNumberV5125(
+        "unit_weight_g",5000,true
+      ),
+
+      source:foodSourceV5125.value,
+
+      manually_verified:
+        foodVerifiedV5125.checked,
+
+      active:true
+
+    };
+
+    if(record.unit_weight_g === 0){
+
+      throw Error(
+        "Le poids unitaire doit être supérieur à zéro."
+      );
+
+    }
+
+    const mass =
+      record.proteins +
+      record.carbs +
+      record.fats +
+      record.fiber;
+
+    if(mass > 102){
+
+      throw Error(
+        "La somme des nutriments dépasse 100 g."
+      );
+
+    }
+
+    const energy =
+      4*record.proteins +
+      4*record.carbs +
+      9*record.fats +
+      2*record.fiber;
+
+    if(Math.abs(energy-record.calories) >
+       Math.max(15,record.calories*0.20)){
+
+      throw Error(
+        "Les calories et les macronutriments ne sont pas cohérents. Vérifie les valeurs pour 100 g."
+      );
+
+    }
+
+    const {data:auth,error:authError} =
+      await db.auth.getUser();
+
+    if(authError ||
+       auth?.user?.id !== accountId ||
+       user?.id !== accountId){
+
+      throw Error("Le compte a changé.");
+
+    }
+
+    const existing = await read(
+      db.from("food_library")
+        .select("id,active")
+        .eq("user_id",accountId)
+        .eq("food_key",record.food_key)
+        .maybeSingle()
+    );
+
+    if(existing){
+
+      throw Error(
+        existing.active
+        ? "Cet aliment existe déjà dans ta bibliothèque."
+        : "Cet aliment existe mais a été désactivé."
+      );
+
+    }
+
+    if(user?.id !== accountId){
+
+      throw Error("Le compte a changé.");
+
+    }
+
+    const {error} = await db
+      .from("food_library")
+      .insert(record);
+
+    if(error){
+
+      if(error.code === "23505"){
+
+        throw Error(
+          "Cet aliment existe déjà dans ta bibliothèque."
+        );
+
+      }
+
+      throw error;
+
+    }
+
+    resetFoodFormV5125();
+
+    foodFormAccountV5125 = null;
+
+    foodFormV5125.hidden = true;
+    foodAddButtonV5125.hidden = false;
+
+    foodSearchV5125.value = "";
+
+    try{
+
+      await loadFoodLibraryV5125();
+
+      status("Aliment enregistré dans ta bibliothèque.");
+
+    }catch(error){
+
+      status(
+        "Aliment enregistré. Actualise la bibliothèque pour le voir."
+      );
+
+    }
+
+  }
+);
+
+// FIN ETAPE 7.2 V5.12.5
+
 </script>
 </body>
 </html>
