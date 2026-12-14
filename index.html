@@ -458,6 +458,7 @@ let goals=null;
 let program=null;
 let analyzedDescription=null;
       let foodReceiptV5125 = null;
+let foodLocalAnalysisV5125 = null;
 let replacementTarget=null;
 let busy=false;
 
@@ -980,6 +981,7 @@ async function loadDaily(){
 // ANALYSE DES REPAS
 
 function resetAnalysis(){
+ foodLocalAnalysisV5125 = null;
         foodReceiptV5125 = null;
  analyzedDescription=null;
  $("nutritionResult").hidden=true;
@@ -17253,12 +17255,9 @@ function journalCardV5112(x) {
 
         const accountId = user.id;
 
-        const response = await invoke(
-          "analyze-meal",
-          {
-            description: x.description
-          }
-        );
+        await loadFoodLibraryV5125();
+        if(user?.id!==accountId) throw Error("Le compte a changé.");
+        const response = calculateMealV5125(x.description) || await invoke("analyze-meal",{description:x.description});
 
         const result = validateMeal(response);
 
@@ -17270,6 +17269,8 @@ function journalCardV5112(x) {
 
         update.protein = result.proteins;
         update.fat = result.fats;
+        update.nutrition_source = response.source === "food_library" ? "food_library" : "gemini";
+        if(response.source === "food_library")update.local_request_group=x.id;
 
         const summary = nutrients.map(
           (k,i) => labels[i] + " : " +
@@ -17290,6 +17291,7 @@ function journalCardV5112(x) {
             .eq("id", x.id)
             .eq("user_id", accountId)
             .eq("description", x.description)
+            .or("calories.is.null,proteins.is.null,carbs.is.null,fats.is.null,fiber.is.null")
             .select("id")
             .single()
         );
@@ -20080,6 +20082,7 @@ if(user?.id !== accountId){
 
             analyzedDescription = description;
 
+      foodLocalAnalysisV5125 = data.source === "food_library" ? {account:user.id,description,values:data} : null;
       foodReceiptV5125 = data.receipt_id
         ? {
             id: data.receipt_id,
@@ -20831,15 +20834,19 @@ offlineMealSaveV5123.onclick = async()=>{
       fiber:null
     };
 
+    const snapshot=await foodCacheReadV5125(accountId).catch(()=>null);
+    const local=calculateMealV5125(description,snapshot?.rows||[]);
+    if(local){for(const k of nutrients)record[k]=local[k];record.protein=local.proteins;record.fat=local.fats;record.nutrition_source="food_library";record.local_request_group=record.id;}
     await storeLocalMealV5123(record);
 
     offlineMealTextV5123.value = "";
+    offlineFoodPreviewV5125.textContent="";
 
     offlineMealStatusV5123.style.color =
       "#72dfb3";
 
     offlineMealStatusV5123.textContent =
-      "✓ Repas sauvegardé sur ton appareil.";
+      "✓ Repas sauvegardé sur ton appareil."+(local?" Calcul local effectué.":" Analyse en attente.");
 
     await renderOfflineMealsV5123();
 
@@ -21078,6 +21085,7 @@ $("saveMeal").onclick = ()=>task(
 
       record.protein = record.proteins;
       record.fat = record.fats;
+      if(foodLocalAnalysisV5125?.account===accountId && foodLocalAnalysisV5125.description===description && nutrients.every(k=>record[k]===foodLocalAnalysisV5125.values[k])) {record.nutrition_source="food_library";record.local_request_group=record.id;}
 
       if (
         foodReceiptV5125 &&
@@ -21480,10 +21488,16 @@ async function analyzeBatchV5124(scope){
       return;
     }
 
-    if(!confirm(
-      "Analyser "+selected.length+" repas "+
-      "avec une seule requête Gemini ?"
-    )){
+    await loadFoodLibraryV5125();
+    if(user?.id!==account) throw Error("Le compte a changé.");
+    const localResults=[];
+    const remote=[];
+    for(const meal of selected){
+      const result=calculateMealV5125(meal.description);
+      if(result) localResults.push({id:meal.id,expected_description:meal.description,...result});
+      else remote.push(meal);
+    }
+    if(!confirm("Analyser "+selected.length+" repas : "+localResults.length+" localement, "+remote.length+" avec Gemini ("+(remote.length?1:0)+" requête) ?")){
       message.textContent = "";
       return;
     }
@@ -21494,13 +21508,14 @@ async function analyzeBatchV5124(scope){
 
     // UNE SEULE REQUETE GEMINI
 
-    const response = await invoke(
-      "analyze-meal",
-      {
-        mode:"batch",
-        meal_ids:selected.map(x=>x.id)
-      }
-    );
+    let localCount=0;
+    if(localResults.length){
+      localCount=await read(db.rpc("save_local_food_batch_v5125",{p_results:localResults,p_request_group:remote.length?null:crypto.randomUUID()}));
+      await loadMeals(); await loadDaily();
+      message.textContent=localCount+" repas locaux enregistrés.";
+    }
+    if(!remote.length){message.textContent=localCount+" repas enregistrés, 0 requête Gemini.";return;}
+    const response = await invoke("analyze-meal",{mode:"batch",meal_ids:remote.map(x=>x.id)});
 
     if(
       response.mode !== "batch" ||
@@ -21510,7 +21525,7 @@ async function analyzeBatchV5124(scope){
     }
 
     const expected = new Map(
-      selected.map(x=>[x.id,x])
+      remote.map(x=>[x.id,x])
     );
 
     const received = new Set();
@@ -21563,7 +21578,7 @@ async function analyzeBatchV5124(scope){
     message.style.color = "#72dfb3";
 
     message.textContent =
-      "✓ "+count+" repas analysé(s) et enregistré(s)."+
+      "✓ "+(count+localCount)+" repas analysé(s) et enregistré(s)."+
       "\n"+response.gemini_requests+
       " requête Gemini utilisée.";
 
@@ -22691,6 +22706,7 @@ function renderFoodLibraryV5125(){
     card.appendChild(deleteButton);
 
 
+    addButton(card,"Réévaluer avec Gemini",()=>reevaluateFoodV5125(food));
     foodListV5125.appendChild(card);
 
   }
@@ -23158,7 +23174,7 @@ foodSaveButtonV5125.onclick = ()=>task(
 
     }
 
-    const normalizeKey = normalizeFoodV5125;
+    const normalizeKey = text => String(text??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 
     const record = {
 
@@ -23259,6 +23275,7 @@ foodSaveButtonV5125.onclick = ()=>task(
 
     
     const editing = foodEditingV5125;
+    if(editing && ["name","brand","preparation"].every(k=>normalizeFoodV5125(editing[k])===normalizeFoodV5125(record[k])))record.food_key=editing.food_key;
 
     if(editing && editing.user_id !== accountId){
       throw Error("Le compte a changé.");
@@ -23356,6 +23373,87 @@ foodSaveButtonV5125.onclick = ()=>task(
 );
 
 // FIN ETAPE 7.2 V5.12.5
+
+
+// V5.12.5 final: cache, restoration, settings, statistics and re-evaluation
+async function foodCacheReadV5125(account){
+  if(await offlineAccountV58()!==account)throw Error("Compte différent.");
+  const database=await openOfflineDatabaseV58();
+  return new Promise((resolve,reject)=>{
+    const req=database.transaction("memories","readonly").objectStore("memories").get([account,"food_library_v5125"]);
+    req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+  });
+}
+const originalFoodLoadFinalV5125=loadFoodLibraryV5125;
+let foodLoadQueueV5125=Promise.resolve();
+loadFoodLibraryV5125=function(){
+  const account=user?.id;
+  const work=async()=>{
+    if(!account||user?.id!==account)return [];
+    if(navigator.onLine){
+      const rows=await originalFoodLoadFinalV5125();
+      if(user?.id===account && foodLibraryAccountV5125===account){
+        try{await offlinePutV58("memories",{id:"food_library_v5125",rows,saved_at:new Date().toISOString()});}catch(e){console.warn("Cache alimentaire",e.message);}
+      }
+      return rows;
+    }
+    const snapshot=await foodCacheReadV5125(account);
+    if(user?.id!==account)return [];
+    foodLibraryV5125=snapshot?.rows||[];foodLibraryAccountV5125=account;
+    renderFoodLibraryV5125();return foodLibraryV5125;
+  };
+  const next=foodLoadQueueV5125.then(work,work);foodLoadQueueV5125=next.catch(()=>{});return next;
+};
+const foodToolsV5125=el("details");foodToolsV5125.appendChild(el("summary","Paramètres, statistiques et aliments supprimés"));
+foodBodyV5125.appendChild(foodToolsV5125);
+const foodSettingsEnabledV5125=el("input");foodSettingsEnabledV5125.type="checkbox";foodSettingsEnabledV5125.style.width="auto";
+const foodSettingsLabelV5125=el("label"," Apprentissage automatique ");foodSettingsLabelV5125.prepend(foodSettingsEnabledV5125);foodToolsV5125.appendChild(foodSettingsLabelV5125);
+const foodThresholdV5125=el("select");for(const n of [2,3,5]){const opt=el("option",n+" repas distincts");opt.value=n;foodThresholdV5125.appendChild(opt);}foodToolsV5125.appendChild(foodThresholdV5125);
+const foodStatsV5125=el("p");const foodTrashV5125=el("div");
+let foodSettingsAccountV5125=null;
+addButton(foodToolsV5125,"Enregistrer les paramètres",async()=>{
+  const account=user?.id;if(!account||!navigator.onLine||foodSettingsAccountV5125!==account)throw Error("Actualise les paramètres en ligne.");
+  await read(db.from("food_learning_settings").upsert({user_id:account,automatic_learning:foodSettingsEnabledV5125.checked,learning_threshold:Number(foodThresholdV5125.value),updated_at:new Date().toISOString()},{onConflict:"user_id"}));status("Paramètres enregistrés.");
+});
+foodToolsV5125.append(foodStatsV5125,foodTrashV5125);
+async function refreshFoodToolsV5125(){
+  const account=user?.id;foodSettingsAccountV5125=null;foodTrashV5125.replaceChildren();foodStatsV5125.textContent="Chargement…";
+  if(!account||!navigator.onLine){foodStatsV5125.textContent="Paramètres disponibles en ligne.";return;}
+  const settings=await read(db.from("food_learning_settings").select("*").eq("user_id",account).maybeSingle());
+  const stats=await read(db.rpc("food_local_stats_v5125"));
+  const trash=[];for(let offset=0;;offset+=500){const page=await read(db.from("food_library").select("*").eq("user_id",account).eq("active",false).order("id").range(offset,offset+499));trash.push(...page);if(page.length<500)break;}
+  if(user?.id!==account)return;
+  foodSettingsEnabledV5125.checked=settings?.automatic_learning??true;
+  const threshold=settings?.learning_threshold??3;if(![...foodThresholdV5125.options].some(o=>Number(o.value)===threshold)){const o=el("option",threshold+" repas distincts");o.value=threshold;foodThresholdV5125.appendChild(o);}foodThresholdV5125.value=threshold;foodSettingsAccountV5125=account;
+  foodStatsV5125.textContent=stats.meals+" repas conservés calculés localement · "+stats.requests+" requêtes Gemini potentiellement économisées (estimation depuis cette mise à jour ; lot mixte : 0).";
+  foodTrashV5125.appendChild(el("h3","Aliments désactivés ("+trash.length+")"));
+  for(const food of trash){const card=el("div",undefined,"exercise");card.appendChild(el("p",[food.name,food.brand,food.preparation].filter(Boolean).join(" · ")));
+    addButton(card,"Restaurer",async()=>{if(user?.id!==account||!navigator.onLine)throw Error("Compte ou connexion indisponible.");if(!confirm("Restaurer "+food.name+" ?"))return;
+      const saved=await read(db.from("food_library").update({active:true,updated_at:new Date().toISOString()}).eq("id",food.id).eq("user_id",account).eq("active",false).eq("updated_at",food.updated_at).select("id").maybeSingle());if(!saved)throw Error("Fiche modifiée. Actualise.");await loadFoodLibraryV5125();await refreshFoodToolsV5125();});foodTrashV5125.appendChild(card);}
+}
+addButton(foodToolsV5125,"Actualiser les paramètres et statistiques",refreshFoodToolsV5125);
+foodToolsV5125.addEventListener("toggle",()=>{if(foodToolsV5125.open)refreshFoodToolsV5125().catch(e=>foodStatsV5125.textContent=e.message);});
+async function reevaluateFoodV5125(food){
+  const account=user?.id;if(!account||food.user_id!==account||!navigator.onLine)throw Error("Connexion requise.");
+  if(!foodFormV5125.hidden)throw Error("Termine la saisie en cours.");
+  if(!confirm("Réévaluer cet aliment avec une requête Gemini ?"))return;
+  const description="100 g de "+[food.name,food.brand,food.preparation].filter(Boolean).join(" ");
+  const result=validateMeal(await invoke("analyze-meal",{mode:"reevaluate",description}));
+  if(user?.id!==account)throw Error("Le compte a changé.");
+  if(!Array.isArray(result.foods)||result.foods.length!==1)throw Error("Gemini n'a pas identifié un seul aliment.");
+  const item=result.foods[0];if(Math.abs(Number(item.quantity_g)-100)>0.01)throw Error("Quantité IA différente de 100 g.");
+  if(normalizeFoodV5125(item.name)!==normalizeFoodV5125(food.name)||normalizeFoodV5125(item.brand)!==normalizeFoodV5125(food.brand)||normalizeFoodV5125(item.preparation)!==normalizeFoodV5125(food.preparation))throw Error("Identité alimentaire différente : aucune modification.");
+  if(!calculateMealV5125("100 g de "+[food.name,food.brand,food.preparation].filter(Boolean).join(" "),[{...food,...Object.fromEntries(nutrients.map(k=>[k,item[k]])),active:true}]))throw Error("Valeurs pour 100 g incohérentes.");
+  const comparison=nutrients.map((k,i)=>labels[i]+" : "+food[k]+" → "+item[k]+" "+units[i]).join("\n");
+  if(!confirm(comparison+"\n\nAccepter ces estimations Gemini ? Les anciens repas ne changent pas."))return;
+  const patch={source:"gemini",manually_verified:false,updated_at:new Date().toISOString()};for(const k of nutrients)patch[k]=item[k];
+  const saved=await read(db.from("food_library").update(patch).eq("id",food.id).eq("user_id",account).eq("active",true).eq("updated_at",food.updated_at).select("id").maybeSingle());if(!saved)throw Error("Fiche modifiée. Actualise.");await loadFoodLibraryV5125();status("Estimations Gemini enregistrées.");
+}
+const offlineFoodBrowseV5125=el("details");offlineFoodBrowseV5125.appendChild(el("summary","Ma bibliothèque alimentaire hors connexion"));const offlineFoodBrowseListV5125=el("div");offlineFoodBrowseV5125.appendChild(offlineFoodBrowseListV5125);nutritionPanelV5123.appendChild(offlineFoodBrowseV5125);
+offlineFoodBrowseV5125.addEventListener("toggle",async()=>{if(!offlineFoodBrowseV5125.open)return;offlineFoodBrowseListV5125.replaceChildren();try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);if(!snap){offlineFoodBrowseListV5125.textContent="Ouvre la bibliothèque en ligne pour la télécharger.";return;}offlineFoodBrowseListV5125.appendChild(el("small","Copie du "+new Date(snap.saved_at).toLocaleString("fr-FR")+" — lecture seule"));for(const food of snap.rows){offlineFoodBrowseListV5125.appendChild(el("p",[food.name,food.brand,food.preparation].filter(Boolean).join(" · ")+" — "+food.calories+" kcal / 100 g"));}}catch(e){offlineFoodBrowseListV5125.textContent=e.message;}});
+const offlineFoodPreviewV5125=el("p");nutritionPanelV5123.insertBefore(offlineFoodPreviewV5125,offlineMealSaveV5123);
+let offlinePreviewSeqV5125=0;
+offlineMealTextV5123.addEventListener("input",async()=>{const seq=++offlinePreviewSeqV5125;try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);const result=calculateMealV5125(offlineMealTextV5123.value,snap?.rows||[]);if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent=result?nutrients.map((k,i)=>labels[i]+" : "+result[k]+" "+units[i]).join(" · ")+" (cache local)":"Analyse ultérieure si aliment inconnu.";}catch(e){if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent="Bibliothèque locale indisponible.";}});
 
 </script>
 </body>
