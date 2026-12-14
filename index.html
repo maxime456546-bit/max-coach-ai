@@ -22590,6 +22590,20 @@ function renderFoodLibraryV5125(){
 
     card.appendChild(source);
 
+    const editButton = el(
+      "button",
+      "✏️ Modifier",
+      "secondary"
+    );
+
+    editButton.style.marginTop = "12px";
+
+    editButton.onclick = ()=>{
+      editFoodV5125(food);
+    };
+
+    card.appendChild(editButton);
+
     foodListV5125.appendChild(card);
 
   }
@@ -22904,6 +22918,14 @@ function readFoodNumberV5125(
 
 function resetFoodFormV5125(){
 
+  foodEditingV5125 = null;
+
+  foodFormV5125.querySelector("h3").textContent =
+    "Ajouter un aliment";
+
+  foodSaveButtonV5125.textContent =
+    "Enregistrer dans ma bibliothèque";
+
   Object.values(foodFieldsV5125)
     .forEach(input=>input.value="");
 
@@ -22915,8 +22937,69 @@ function resetFoodFormV5125(){
 
 let foodFormAccountV5125 = null;
 
-foodAddButtonV5125.onclick = ()=>{
+let foodEditingV5125 = null;
 
+function editFoodV5125(food){
+
+  if(busy)return;
+
+  if(!user || !navigator.onLine){
+    alert("Connexion Internet nécessaire.");
+    return;
+  }
+
+  if(food.user_id !== user.id){
+    alert("Le compte a changé.");
+    return;
+  }
+
+  if(!foodFormV5125.hidden &&
+     !confirm("Remplacer la saisie en cours ?")){
+    return;
+  }
+
+  resetFoodFormV5125();
+
+  foodEditingV5125 = {...food};
+
+  foodFormAccountV5125 = user.id;
+
+  for(const key of Object.keys(foodFieldsV5125)){
+
+    foodFieldsV5125[key].value =
+      food[key] ?? "";
+
+  }
+
+  foodSourceV5125.value =
+    ["manual","label","ciqual"].includes(food.source)
+    ? food.source
+    : "manual";
+
+  foodVerifiedV5125.checked =
+    food.manually_verified === true;
+
+  foodFormV5125.querySelector("h3").textContent =
+    "Modifier un aliment";
+
+  foodSaveButtonV5125.textContent =
+    "Enregistrer les modifications";
+
+  foodFormV5125.hidden = false;
+
+  foodAddButtonV5125.hidden = true;
+
+  foodFoldV5125.open = true;
+
+  foodFormV5125.scrollIntoView({
+    behavior:"smooth",
+    block:"start"
+  });
+
+}
+
+foodAddButtonV5125.onclick = ()=>{
+  if(busy)return;
   if(!user || !navigator.onLine){
 
     alert(
@@ -22942,7 +23025,7 @@ foodAddButtonV5125.onclick = ()=>{
 };
 
 foodCancelButtonV5125.onclick = ()=>{
-
+  if(busy)return;
   resetFoodFormV5125();
 
   foodFormAccountV5125 = null;
@@ -23087,6 +23170,13 @@ foodSaveButtonV5125.onclick = ()=>task(
 
     }
 
+    
+    const editing = foodEditingV5125;
+
+    if(editing && editing.user_id !== accountId){
+      throw Error("Le compte a changé.");
+    }
+
     const existing = await read(
       db.from("food_library")
         .select("id,active")
@@ -23095,7 +23185,7 @@ foodSaveButtonV5125.onclick = ()=>task(
         .maybeSingle()
     );
 
-    if(existing){
+    if(existing && existing.id !== editing?.id){
 
       throw Error(
         existing.active
@@ -23106,28 +23196,51 @@ foodSaveButtonV5125.onclick = ()=>task(
     }
 
     if(user?.id !== accountId){
-
       throw Error("Le compte a changé.");
+    }
+
+    let query;
+
+    if(editing){
+
+      record.updated_at = new Date().toISOString();
+
+      query = db.from("food_library")
+        .update(record)
+        .eq("id",editing.id)
+        .eq("user_id",accountId)
+        .eq("active",true)
+        .eq("updated_at",editing.updated_at);
+
+    }else{
+
+      query = db.from("food_library")
+        .insert(record);
 
     }
 
-    const {error} = await db
-      .from("food_library")
-      .insert(record);
+    const {data:saved,error} = await query
+      .select("id")
+      .maybeSingle();
 
     if(error){
 
       if(error.code === "23505"){
-
         throw Error(
           "Cet aliment existe déjà dans ta bibliothèque."
         );
-
       }
 
       throw error;
 
     }
+
+    if(!saved){
+      throw Error(
+        "Cet aliment a changé. Annule et actualise la bibliothèque avant de réessayer."
+      );
+    }
+
 
     resetFoodFormV5125();
 
