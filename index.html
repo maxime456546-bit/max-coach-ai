@@ -22604,6 +22604,93 @@ function renderFoodLibraryV5125(){
 
     card.appendChild(editButton);
 
+    const deleteButton = el(
+      "button",
+      "Supprimer cet aliment",
+      "danger"
+    );
+
+    deleteButton.onclick = ()=>task(
+      deleteButton,
+      async()=>{
+
+        if(!user || !navigator.onLine){
+          throw Error("Connexion Internet nécessaire.");
+        }
+
+        const accountId = user.id;
+
+        if(food.user_id !== accountId){
+          throw Error("Le compte a changé.");
+        }
+
+        if(!foodFormV5125.hidden){
+          throw Error(
+            "Termine ou annule la saisie en cours."
+          );
+        }
+
+        if(!confirm(
+          "Supprimer cet aliment de ta bibliothèque ?\n\n"+
+          food.name+
+          "\n\nTes anciens repas seront conservés."
+        )){
+          return;
+        }
+
+        const {data:auth,error:authError} =
+          await db.auth.getUser();
+
+        if(authError ||
+           auth?.user?.id !== accountId ||
+           user?.id !== accountId){
+          throw Error("Le compte a changé.");
+        }
+
+        const removed = await read(
+          db.from("food_library")
+            .update({
+              active:false,
+              updated_at:new Date().toISOString()
+            })
+            .eq("id",food.id)
+            .eq("user_id",accountId)
+            .eq("active",true)
+            .eq("updated_at",food.updated_at)
+            .select("id")
+            .maybeSingle()
+        );
+
+        if(!removed){
+          throw Error(
+            "Cet aliment a changé. Actualise la bibliothèque."
+          );
+        }
+
+        foodLibraryV5125 =
+          foodLibraryV5125.filter(
+            item=>item.id !== food.id
+          );
+
+        renderFoodLibraryV5125();
+
+        try{
+          await loadFoodLibraryV5125();
+        }catch(error){
+          console.warn(
+            "FOOD_LIBRARY_REFRESH_ERROR",
+            error.message
+          );
+        }
+
+        status("Aliment supprimé de ta bibliothèque.");
+
+      }
+    );
+
+    card.appendChild(deleteButton);
+
+
     foodListV5125.appendChild(card);
 
   }
