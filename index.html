@@ -457,6 +457,7 @@ let profile=null;
 let goals=null;
 let program=null;
 let analyzedDescription=null;
+      let foodReceiptV5125 = null;
 let replacementTarget=null;
 let busy=false;
 
@@ -979,6 +980,7 @@ async function loadDaily(){
 // ANALYSE DES REPAS
 
 function resetAnalysis(){
+        foodReceiptV5125 = null;
  analyzedDescription=null;
  $("nutritionResult").hidden=true;
  nutrients.forEach(k=>$(k).value="");
@@ -20013,7 +20015,15 @@ $("analyzeMeal").onclick=()=>task(
         $(k).value = data[k];
       });
 
-      analyzedDescription = description;
+            analyzedDescription = description;
+
+      foodReceiptV5125 = data.receipt_id
+        ? {
+            id: data.receipt_id,
+            user_id: user.id,
+            description: description
+          }
+        : null;
 
       $("nutritionResult").hidden = false;
 
@@ -20333,12 +20343,47 @@ async function syncLocalMealsV5123(){
 
       try{
 
+       
+        // V5.12.5 : separation de la preuve
+
+        const {
+          receipt_id: receiptId,
+          ...mealRecord
+        } = record;
+
         await read(
-          db.from("meals").upsert(record,{
+          db.from("meals").upsert(mealRecord,{
             onConflict:"id",
             ignoreDuplicates:true
           })
         );
+
+        // Apprentissage alimentaire securise
+
+        if (receiptId) {
+
+          const { data: currentAuth, error: authError } =
+            await db.auth.getUser();
+
+          if (
+            authError ||
+            currentAuth?.user?.id !== accountId
+          ) {
+            throw Error("Le compte a changé.");
+          }
+
+          await read(
+            db.rpc(
+              "consume_food_receipt_v5125",
+              {
+                p_receipt_id: receiptId,
+                p_meal_id: record.id
+              }
+            )
+          );
+
+        }
+
 
         await removeLocalMealV5123(record.id);
 
@@ -20965,9 +21010,24 @@ $("saveMeal").onclick = ()=>task(
         record[k] = number(k);
       });
 
+      
       validateMeal(record);
 
+      record.protein = record.proteins;
+      record.fat = record.fats;
+
+      if (
+        foodReceiptV5125 &&
+        foodReceiptV5125.user_id === accountId &&
+        foodReceiptV5125.description === description
+      ) {
+
+        record.receipt_id = foodReceiptV5125.id;
+
+      }
+
     }else{
+
 
       if(!confirm(
         "Enregistrer ce repas sans analyse IA ?"
