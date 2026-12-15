@@ -11783,7 +11783,7 @@ renderOfflineTrainingV58 = async function() {
   const seconds =
     memory?.rest_seconds ??
     exercise.rest_seconds ??
-    90;
+    (/developpe|développé|squat|presse|tirage|rowing|traction|pompe/i.test(exercise.name) ? 180 : 120);
 
   addOfflineAlternativesV587(
     card,
@@ -23465,6 +23465,42 @@ function showProposalV5126(){versionBoxV5126.replaceChildren();const p=pendingV5
 $('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message,pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);$('coachAnswer').textContent=data.answer||'Réponse vide.';if(data.proposal){validateProgram(data.proposal.program);pendingV5126=data.proposal;pendingOwnerV5126=uid;}showProposalV5126();}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
 const historyV5126=el('details');historyV5126.appendChild(el('summary','Anciennes versions du programme'));$('activeProgram').after(historyV5126);const historyListV5126=el('div');addButton(historyV5126,'Actualiser les versions',async()=>{const uid=user.id;const rows=await read(db.from('training_programs').select('id,name,created_at,active').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));if(user?.id!==uid)return;historyListV5126.replaceChildren();for(const r of rows){const row=el('div',r.name+' · '+new Date(r.created_at).toLocaleDateString('fr-FR')+(r.active?' · Actif':''),'entry');historyListV5126.appendChild(row);if(!r.active)addButton(row,'Restaurer',async()=>{if(user?.id!==uid)throw Error('Compte modifié');if(!confirm('Restaurer ce programme ? Les préférences du profil restent inchangées.'))return;await applyV5126({expected:program?.id??null},r.id);historyListV5126.replaceChildren();});}});historyV5126.appendChild(historyListV5126);
 const previousActivateV5126=activateRecord;activateRecord=async function(table,record){if(table!=='training_programs')return previousActivateV5126(table,record);return applyV5126({program:record.program,expected:program?.id??null});};
+
+function sportReportV515(rows, now = Date.now()) {
+  const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const groups = new Map(), muscles = new Map(); let unknown=0;
+  const mapping = [ [/developpe.*(militaire|epaules)|overhead press|shoulder press/,['Épaules'],['Triceps']], [/developpe|pompe|bench press|ecarte|pec deck/,['Pectoraux'],['Triceps','Épaules']], [/tirage|rowing|traction|pulldown|pull.up/,['Dos'],['Biceps']], [/squat|presse a cuisses|fente|leg press|split squat/,['Quadriceps','Fessiers'],[]], [/souleve.*roumain|romanian|leg curl|ischio/,['Ischio-jambiers'],['Fessiers']], [/hip thrust|glute bridge|kickback.*fessier/,['Fessiers'],[]], [/leg extension/,['Quadriceps'],[]], [/elevation|oiseau|face pull/,['Épaules'],[]], [/curl.*biceps|curl.*haltere|curl.*barre|curl.*poulie|^curl/,['Biceps'],[]], [/triceps|pushdown|barre au front/,['Triceps'],[]], [/mollet|calf/,['Mollets'],[]], [/crunch|gainage|abdomin|plank/,['Abdominaux'],[]] ];
+  for(const r of rows||[]) {
+    const t=Date.parse(r.created_at), w=Number(r.weight_kg), reps=Number(r.reps); if(!r.exercise||!Number.isFinite(t)||t>now||now-t>90*86400000||r.weight_kg==null||!Number.isFinite(w)||w<0||!Number.isInteger(reps)||reps<1)continue;
+    const k=JSON.stringify([r.exercise,r.weight_type]), sid=r.workout_session_id||r.session_id; if(!groups.has(k))groups.set(k,{exercise:r.exercise,type:r.weight_type,sessions:new Map()}); const g=groups.get(k);
+    if(sid){if(!g.sessions.has(sid))g.sessions.set(sid,[]);g.sessions.get(sid).push({...r,t,w,reps});}
+    if(now-t>7*86400000)continue;
+    const m=mapping.find(x=>x[0].test(norm(r.exercise))); if(!m){unknown++;continue;}
+    for(const [names,factor] of [[m[1],1],[m[2],0.5]])for(const name of names){if(!muscles.has(name))muscles.set(name,[]);muscles.get(name).push({t,factor,pain:r.pain===true,hard:r.rir!=null&&Number(r.rir)<=1});}
+  }
+  const exercises=[];
+  for(const g of groups.values()){
+    const ss=[...g.sessions.values()].sort((a,b)=>Math.max(...a.map(x=>x.t))-Math.max(...b.map(x=>x.t))); const last=ss.at(-1)||[];
+    const comparable=ss.slice(-4); const best=a=>a.reduce((b,x)=>!b||x.w>b.w||(x.w===b.w&&x.reps>b.reps)?x:b,null);
+    const b=comparable.map(best); const pain=last.some(x=>x.pain===true); let state='Historique insuffisant';
+    if(pain)state='Douleur : suspendre le mouvement';
+    else if(b.length===4&&b.every(x=>x.rir!=null&&Number.isFinite(Number(x.rir)))&&comparable.every(a=>a.length===last.length)&&b.at(-1).t-b[0].t>=14*86400000){const same=b.every(x=>x.w===b[0].w&&x.reps===b[0].reps&&Number(x.rir)===Number(b[0].rir));const down=b.slice(1).every(x=>x.w===b[0].w&&x.reps+Number(x.rir)<b[0].reps+Number(b[0].rir));state=same?'Stagnation possible':down?'Baisse répétée — vérifier la fatigue':'Performances variables ou en progression';}
+    const rest=/developpe|squat|presse|tirage|rowing|traction|souleve|pompe/.test(norm(g.exercise))?180:120;
+    exercises.push({exercise:g.exercise,weight_type:g.type,sessions:ss.length,state,rest_seconds:rest,advice:pain?'Ne pas reprendre sans réévaluation.':state==='Stagnation possible'?'Vérifier technique, sommeil et repos; envisager une modification du volume.':'Atteindre le haut de la plage de répétitions sur toutes les séries au RIR cible avant une petite augmentation de charge.'});
+  }
+  const recovery=[...muscles].map(([muscle,a])=>{const latest=Math.max(...a.map(x=>x.t)), recent=a.filter(x=>latest-x.t<=24*3600000), volume=recent.reduce((s,x)=>s+x.factor,0), hours=volume>=8||recent.filter(x=>x.hard).length>=4?72:48;return {muscle,weighted_sets_7d:a.reduce((s,x)=>s+x.factor,0),hours_since:Math.floor((now-latest)/3600000),remaining_hours:Math.max(0,Math.ceil(hours-(now-latest)/3600000)),pain:recent.some(x=>x.pain)};});
+  return {exercises,recovery,unknown,deload:exercises.filter(x=>x.state.startsWith('Baisse répétée')).length>=2,method:'Repères heuristiques, pas de mesure physiologique; séries enregistrées, travail indirect pondéré 0,5; échauffements non identifiables.'};
+}
+
+
+const sportPanelV515=el('details',undefined,'entry');sportPanelV515.appendChild(el('summary','Progression et récupération — V5.15'));$('activeProgram').before(sportPanelV515);
+const sportBodyV515=el('div');sportPanelV515.appendChild(sportBodyV515);
+function paintSportV515(box,rows,label){box.replaceChildren();const report=sportReportV515(rows);box.appendChild(el('p',label+' · '+report.method));for(const m of report.recovery)box.appendChild(el('p',m.muscle+' : '+(m.pain?'douleur signalée, réévaluer':m.remaining_hours?'repère de repos : encore '+m.remaining_hours+' h':'délai indicatif écoulé, vérifier les sensations')+' · '+m.weighted_sets_7d+' séries pondérées / 7 j'));if(report.unknown)box.appendChild(el('p',report.unknown+' séries non classées sur 7 jours.'));if(report.deload)box.appendChild(el('p','Baisse sur plusieurs exercices : envisager une semaine allégée après vérification de la fatigue.'));for(const x of report.exercises){const c=el('div',undefined,'exercise');c.appendChild(el('h3',x.exercise+' · '+x.weight_type));c.appendChild(el('p',x.state+' · '+x.sessions+' séances. '+x.advice+' Repos indicatif : '+x.rest_seconds+' s.'));box.appendChild(c);}if(!report.exercises.length)box.appendChild(el('p','Pas encore de données exploitables.'));}
+let sportSeqV515=0;
+async function refreshSportV515(){const uid=user?.id,seq=++sportSeqV515;sportBodyV515.replaceChildren();if(!uid)return;try{const rows=[];const since=new Date(Date.now()-90*86400000).toISOString();for(let i=0;;i+=500){const page=await read(db.from('training_sets').select('*').eq('user_id',uid).gte('created_at',since).order('id').range(i,i+499));rows.push(...page);if(page.length<500)break;}if(user?.id===uid&&seq===sportSeqV515)paintSportV515(sportBodyV515,rows,'Historique en ligne');}catch(e){if(user?.id===uid&&seq===sportSeqV515)sportBodyV515.textContent='Historique indisponible : '+e.message;}}
+sportPanelV515.addEventListener('toggle',()=>{if(sportPanelV515.open)refreshSportV515();});
+const oldSetsV515=loadSets;loadSets=async function(...args){const result=await oldSetsV515.apply(this,args);if(sportPanelV515.open)await refreshSportV515();return result;};
+const oldOfflineV515=renderOfflineTrainingV58;renderOfflineTrainingV58=async function(...args){await oldOfflineV515.apply(this,args);const box=$('offlineTrainingV58');if(!box||offlineViewV58.hidden)return;try{const uid=await offlineAccountV58();const database=await openOfflineDatabaseV58();const snap=await new Promise((resolve,reject)=>{const req=database.transaction('memories','readonly').objectStore('memories').get([uid,'snapshot']);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const local=await localWorkoutsV58();if(!box.isConnected||await offlineAccountV58()!==uid)return;const rows=new Map((snap?.training_sets||[]).map(r=>[r.id,r]));for(const w of local.filter(w=>w.sync_status!=='synced'))for(const r of w.sets||[])rows.set(r.id,{...r,workout_session_id:w.id});const panel=el('details');panel.appendChild(el('summary','Progression et récupération (local)'));const body=el('div');panel.appendChild(body);paintSportV515(body,[...rows.values()],snap?'Copie du '+new Date(snap.saved_at).toLocaleString('fr-FR'):'Séances locales uniquement');box.appendChild(panel);}catch(e){console.warn('V5.15',e.message);}};
 
 </script>
 </body>
