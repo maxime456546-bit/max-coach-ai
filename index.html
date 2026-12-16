@@ -23502,6 +23502,28 @@ sportPanelV515.addEventListener('toggle',()=>{if(sportPanelV515.open)refreshSpor
 const oldSetsV515=loadSets;loadSets=async function(...args){const result=await oldSetsV515.apply(this,args);if(sportPanelV515.open)await refreshSportV515();return result;};
 const oldOfflineV515=renderOfflineTrainingV58;renderOfflineTrainingV58=async function(...args){await oldOfflineV515.apply(this,args);const box=$('offlineTrainingV58');if(!box||offlineViewV58.hidden)return;try{const uid=await offlineAccountV58();const database=await openOfflineDatabaseV58();const snap=await new Promise((resolve,reject)=>{const req=database.transaction('memories','readonly').objectStore('memories').get([uid,'snapshot']);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const local=await localWorkoutsV58();if(!box.isConnected||await offlineAccountV58()!==uid)return;const rows=new Map((snap?.training_sets||[]).map(r=>[r.id,r]));for(const w of local.filter(w=>w.sync_status!=='synced'))for(const r of w.sets||[])rows.set(r.id,{...r,workout_session_id:w.id});const panel=el('details');panel.appendChild(el('summary','Progression et récupération (local)'));const body=el('div');panel.appendChild(body);paintSportV515(body,[...rows.values()],snap?'Copie du '+new Date(snap.saved_at).toLocaleString('fr-FR'):'Séances locales uniquement');box.appendChild(panel);}catch(e){console.warn('V5.15',e.message);}};
 
+// Diagnostic local V5.15 — aucune écriture ni requête réseau.
+function runSportDiagnosticsV515(){
+ const now=Date.now();
+ const make=(exercise,reps,days=[21,14,7,0],count=3)=>days.flatMap((d,i)=>Array.from({length:count},(_,j)=>({exercise,weight_type:'total',workout_session_id:exercise+'-test-'+i,created_at:new Date(now-d*86400000).toISOString(),weight_kg:70,reps:reps[i],rir:2,pain:false,set_number:j+1})));
+ const bench='Développé couché à la barre', row='Tirage vertical';
+ const stable=sportReportV515(make(bench,[10,10,10,10]),now);
+ const falling=make(bench,[10,9,8,7]);
+ const fatigue=sportReportV515(falling,now);
+ const deload=sportReportV515([...falling,...make(row,[10,9,8,7])],now);
+ const rising=sportReportV515(make(bench,[7,8,9,10]),now);
+ const recovery=sportReportV515(make(bench,[10],[1]),now);
+ const tests=[['Stagnation',stable.exercises[0]?.state==='Stagnation possible',stable.exercises[0]?.state],['Baisse répétée',fatigue.exercises[0]?.state.startsWith('Baisse répétée')&&!fatigue.deload,fatigue.exercises[0]?.state],['Signal de deload',deload.deload===true,'Signal : '+deload.deload],['Progression sans fausse stagnation',rising.exercises[0]?.state==='Performances variables ou en progression',rising.exercises[0]?.state],['Récupération à 24 h',recovery.recovery.find(x=>x.muscle==='Pectoraux')?.remaining_hours===24,'Heures restantes : '+recovery.recovery.find(x=>x.muscle==='Pectoraux')?.remaining_hours],['Repos polyarticulaire',stable.exercises[0]?.rest_seconds===180,'Repos : '+stable.exercises[0]?.rest_seconds+' s']];
+ return tests;
+}
+const diagnosticPanelV515=el('details',undefined,'entry');
+diagnosticPanelV515.appendChild(el('summary','Diagnostic local — tests V5.15'));
+diagnosticPanelV515.appendChild(el('p','Simulations fictives en mémoire uniquement. Aucun historique modifié, aucune requête Gemini.'));
+const diagnosticResultV515=el('div');
+const diagnosticButtonV515=el('button','Lancer les tests locaux');diagnosticButtonV515.type='button';
+diagnosticButtonV515.addEventListener('click',()=>{diagnosticResultV515.replaceChildren();try{const tests=runSportDiagnosticsV515();diagnosticResultV515.appendChild(el('h3',tests.filter(x=>x[1]).length+'/'+tests.length+' tests réussis'));for(const [name,ok,detail] of tests)diagnosticResultV515.appendChild(el('p',(ok?'✓ ':'✗ ')+name+' — '+detail));diagnosticResultV515.appendChild(el('p','Le chronomètre réel reste à vérifier séparément pendant une séance.'));}catch(e){diagnosticResultV515.textContent='Erreur du diagnostic : '+e.message;}});
+diagnosticPanelV515.append(diagnosticButtonV515,diagnosticResultV515);sportPanelV515.after(diagnosticPanelV515);
+
 </script>
 </body>
 </html>
