@@ -17591,6 +17591,7 @@ loadMeals = async function() {
   }
 
   journalDataV5112 = data;
+  journalOwnerV517 = account;
 
   renderJournalV5112();
 
@@ -17880,6 +17881,7 @@ nutritionDashboardV5113.append(
 // CALCUL DES TOTAUX DU JOUR
 
 function renderNutritionDashboardV5113() {
+  refreshIdeasV517?.();
 
   const today = localDate();
 
@@ -18532,6 +18534,8 @@ async function loadHomeSportV512() {
        user?.id!==uid) return;
 
     homeSessionsV512 = result;
+    sportOwnerV517 = uid;
+    refreshIdeasV517?.();
 
     homePendingCountV512 = count ?? 0;
 
@@ -23554,6 +23558,244 @@ function dailyPanelV516(){const p=el('details',undefined,'entry');p.appendChild(
 sportPanelV515.before(dailyPanelV516());
 const offlineDailyV516=renderOfflineTrainingV58;renderOfflineTrainingV58=async function(...args){await offlineDailyV516.apply(this,args);const b=$('offlineTrainingV58');if(b&&!offlineViewV58.hidden)b.appendChild(dailyPanelV516());};
 const budgetPanelV516=el('details',undefined,'entry');budgetPanelV516.appendChild(el('summary','Consommation IA et ressources'));const budgetTextV516=el('p','Ouvre pour actualiser.');budgetPanelV516.appendChild(budgetTextV516);settingsV5106.appendChild(budgetPanelV516);budgetPanelV516.addEventListener('toggle',async()=>{if(!budgetPanelV516.open)return;try{const {data,error}=await db.rpc('ai_status_v516');if(error||!data)throw Error('Compteur indisponible');budgetTextV516.textContent=`Appels réservés : ${data.used}/${data.limit} (jour Pacific). Base : ${(data.database_bytes/1e6).toFixed(1)} Mo / seuil 350 Mo. Objets : ${(data.storage_bytes/1e6).toFixed(1)} Mo / seuil 700 Mo. Mesures indicatives, hors appels externes et trafic.`;}catch(e){budgetTextV516.textContent=e.message;}});
+// V5.17 · Suggestions de repas sur l'accueil
+// Estimations par 100 g, dans l'ordre kcal, protéines, glucides, lipides, fibres.
+function mealIdeasV517(left, hour, trained, history, eaten, excluded, lookup) {
+  const foods = {
+    poulet:["blanc de poulet cuit",165,31,0,3.6,0],
+    riz:["riz cuit",130,2.7,28,0.3,0.4],
+    patates:["pommes de terre vapeur",85,2,18,0.1,1.8],
+    légumes:["légumes grillés sans huile",35,1.5,5,0.5,3],
+    huile:["huile d’olive",900,0,0,100,0],
+    thon:["thon au naturel égoutté",116,26,0,1,0],
+    carottes:["carottes râpées nature",41,0.9,8,0.2,2.8],
+    œufs:["œufs durs sans coquille",155,13,1,11,0],
+    lentilles:["lentilles cuites",116,9,16,0.4,8],
+    banane:["banane sans peau",89,1.1,20,0.3,2.6],
+    pois:["protéines de pois en poudre",390,80,5,6,3],
+    avoine:["flocons d’avoine",375,13,60,7,10],
+    pain:["pain complet",250,9,43,4,7],
+    amandes:["amandes",580,21,9,50,12],
+    pomme:["pomme",52,0.3,12,0.2,2.4]
+  };
+  const recipes = [
+    ["Poulet grillé, riz et légumes",{poulet:140,riz:220,légumes:200,huile:10}],
+    ["Salade de thon aux pommes de terre",{thon:120,patates:300,carottes:150,huile:10}],
+    ["Œufs durs, lentilles et carottes",{œufs:100,lentilles:200,carottes:150,huile:5}],
+    ["Bol de riz aux lentilles",{riz:180,lentilles:150,légumes:150,huile:5}],
+    ["Tartines aux œufs",{œufs:100,pain:80,carottes:100}],
+    ["Porridge à l’eau, banane et amandes",{avoine:60,banane:120,amandes:15}],
+    ["Shake à l’eau, pois et banane",{pois:25,banane:120}],
+    ["Pomme et amandes",{pomme:150,amandes:20}],
+    ["Banane nature",{banane:120}],
+    ["Pomme à croquer",{pomme:150}],
+    ["Shake de pois à l’eau",{pois:25}]
+  ];
+  const snack = left[0]<330 || (hour>=15 && hour<18) || hour>=22;
+  const type = snack ? "Collation" : hour<11 ? "Petit-déjeuner" : hour<15 ? "Déjeuner" : "Dîner";
+  const aim = Math.min(left[0], snack ? (trained?300:230) :
+    hour<11 ? Math.min(520,left[0]*0.32) : hour<15 ? Math.min(800,left[0]*0.48) : 900);
+  const norm = s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("œ","oe");
+  const local=new Set();
+  for(const [k,[name]] of Object.entries(foods)){
+    const row=lookup("100 g de "+name);
+    if(!row)continue;
+    foods[k]=[name,row.calories,row.proteins,row.carbs,row.fats,row.fiber];
+    local.add(k);
+  }
+  const results=[];
+  for(const [title,recipe] of recipes){
+    const keys=Object.keys(recipe);
+    if(keys.some(k=>excluded.includes(k))) continue;
+    const matches=(s,k)=>{
+      const word=k==="patates"?"pommes? de terre":k==="pomme"?"pommes?(?! de terre)":norm(k);
+      return new RegExp("\\b"+word+"s?\\b").test(norm(s));
+    };
+    const familiar=keys.filter(k=>history.some(s=>matches(s,k)) && k!=="huile");
+    const repeated=keys.every(k=>k==="huile" || eaten.some(s=>matches(s,k)));
+    let best;
+    for(const scale of [0.5,0.75,1,1.25,1.5]){
+      const totals=[0,0,0,0,0], parts=[];
+      for(const k of keys){
+        const [name,...values]=foods[k];
+        const unit=k==="œufs"?50:5;
+        const grams=Math.round(recipe[k]*(k==="pois"?Math.min(1,scale):scale)/unit)*unit;
+        if(!grams)continue;
+        parts.push(grams+" g "+(/^[œah]/.test(name)?"d’":"de ")+name);
+        values.forEach((v,i)=>totals[i]+=v*grams/100);
+      }
+      const description=parts.join(", ");
+      const known=keys.every(k=>local.has(k));
+      const values=totals;
+      if(values.some(v=>!Number.isFinite(v)||v<0)||values[0]<35||values[0]>left[0])continue;
+      let score=3*Math.abs(values[0]-aim)/Math.max(aim,100);
+      for(let i=1;i<5;i++){
+        if(left[i]==null)continue;
+        const target=Math.min(left[i],left[i]*values[0]/left[0]*(trained && i<=2?1.35:1));
+        const weight=[0,1.25,0.85,0.65,0.35][i];
+        score+=weight*(Math.abs(values[i]-target)+(i===4?0:Math.max(0,values[i]-left[i])))/[1,35,70,25,10][i];
+      }
+      if(type==="Petit-déjeuner" && (keys.includes("poulet")||keys.includes("thon")||keys.includes("lentilles")))score+=1.2;
+      score+= (repeated?0.65:0)-Math.min(0.24,familiar.length*0.08);
+      if(!best||score<best.score)best={title,description,values,score,type,familiar,keys,known:!!known};
+    }
+    if(best)results.push(best);
+  }
+  return results.sort((a,b)=>a.score-b.score);
+}
+
+// Keep the suggestion independent from the date selected for past reports.
+var journalOwnerV517, sportOwnerV517, refreshIdeasV517;
+(()=>{
+  const card=el("section");
+  card.id="ideasV517";
+  card.hidden=true;
+  $("dailyTotals").closest("section").after(card);
+  const css=el("style");
+  css.textContent=`
+    #ideasV517 {background:linear-gradient(125deg,#203333,#182332 80%);border:1px solid #335451;color:#f5fbff}
+    #ideasV517 h2 {color:#81e7c2;font-size:16px;margin:0 0 12px}
+    #ideasV517 h3 {font-size:20px;margin:8px 0;color:#fff}
+    #ideasV517 p {line-height:1.45;margin:8px 0;font-size:14px;color:#dce7ef}
+    #ideasV517 small {display:block;line-height:1.5;color:#bed1dc}
+    #ideasV517 .facts {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+    #ideasV517 .facts span {background:#121f2b;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600}
+    #ideasV517 .actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0 6px}
+    #ideasV517 button {font-size:14px;min-height:44px;margin:0;padding:9px}
+    #ideasV517 button:first-child {background:#81e7c2;color:#102624}
+    #ideasV517 summary {font-size:13px;color:#bed1dc;cursor:pointer;padding:9px 0}
+    #ideasV517 label {display:inline-flex;align-items:center;margin:4px 12px 4px 0;font-size:14px}
+    #ideasV517 input {width:18px;height:18px;margin:5px}
+  `;
+  document.head.append(css);
+  let owner, day, hour, excluded=[], chosen="", prefsOpen=false;
+  const labels={poulet:"Poulet",riz:"Riz",patates:"Pommes de terre",légumes:"Légumes grillés",huile:"Huile d’olive",thon:"Thon",carottes:"Carottes",œufs:"Œufs",lentilles:"Lentilles",banane:"Banane",pois:"Protéines de pois",avoine:"Avoine",pain:"Pain",amandes:"Amandes",pomme:"Pomme"};
+  function button(label,fn){
+    const b=el("button",label,"secondary");
+    b.type="button";
+    b.onclick=fn;
+    return b;
+  }
+  function draw(){
+    const uid=user?.id, today=localDate();
+    card.hidden=true;
+    card.replaceChildren();
+    if(!uid || journalOwnerV517!==uid || (goals && goals.user_id!==uid))return;
+    const key="meal-exclusions-v517-"+uid;
+    if(owner!==uid){
+      owner=uid;
+      chosen="";prefsOpen=false;excluded=[];
+      try{
+        const saved=JSON.parse(localStorage.getItem(key));
+        if(Array.isArray(saved))excluded=Object.keys(labels).filter(k=>saved.includes(k));
+      }catch{}
+    }
+    if(day!==today || hour!==new Date().getHours()){
+      day=today;hour=new Date().getHours();chosen="";
+    }
+    const title=el("h2","Idée de repas · Aujourd’hui");
+    card.append(title);
+    card.hidden=false;
+    const rows=journalDataV5112.filter(x=>x.user_id===uid);
+    const meals=rows.filter(x=>localDate(new Date(x.created_at))===today);
+    if(!Number.isFinite(Number(goals?.calories)) || !(Number(goals?.calories)>0)){
+      card.append(el("p","Définis ton objectif calorique pour adapter les portions."),button("Mes objectifs",()=>$("editGoals").click()));
+      return;
+    }
+    const left=nutrients.map(k=>{
+      if(!(Number(goals[k])>0))return null;
+      let sum=0;
+      for(const row of meals){
+        const v=row[k]??(k==="proteins"?row.protein:k==="fats"?row.fat:null);
+        if(v==null||v===""||!Number.isFinite(+v)||+v<0)return NaN;
+        sum+=Number(v);
+      }
+      return Math.max(0,goals[k]-sum);
+    });
+    if(left.some(Number.isNaN)){
+      card.append(el("p","Ton bilan est incomplet. Vérifie les repas du jour pour ajuster les portions."),button("Voir les repas",()=>{
+        showPage("nutrition");
+        $("batchTodayCountV5124").closest("section")?.scrollIntoView();
+      }));
+      return;
+    }
+    if(left[0]<40){
+      card.append(el("p",left[0]<1?"Objectif calorique atteint pour aujourd’hui.":"Il te reste environ "+Math.round(left[0])+" kcal, trop peu pour proposer une portion complète."));
+      return;
+    }
+    const trained=sportOwnerV517===uid && homeSessionsV512.some(s=>localDate(new Date(s.finished_at||s.started_at))===today);
+    const history=rows.slice(0,60).map(x=>String(x.description||""));
+    const ideas=mealIdeasV517(left,new Date().getHours(),trained,history,meals.map(x=>String(x.description||"")),excluded,s=>getFoodLibraryV5125().length?calculateMealV5125(s):null);
+    const prefs=el("details");
+    prefs.open=prefsOpen;
+    prefs.append(el("summary","Ingrédients à éviter sur cet appareil"+(excluded.length?" ("+excluded.length+")":"")));
+    prefs.ontoggle=()=>{if(prefs.isConnected)prefsOpen=prefs.open;};
+    for(const [k,name] of Object.entries(labels)){
+      const label=el("label",name), input=el("input");
+      input.type="checkbox";
+      input.checked=excluded.includes(k);
+      input.onchange=()=>{
+        excluded=input.checked?[...excluded,k]:excluded.filter(x=>x!==k);
+        try{localStorage.setItem(key,JSON.stringify(excluded));}catch{}
+        prefsOpen=true;chosen="";refreshIdeasV517();
+      };
+      label.prepend(input);prefs.append(label);
+    }
+    if(!ideas.length){
+      card.append(el("p","Aucune portion compatible avec ton reste et tes préférences."),prefs);
+      return;
+    }
+    const index=Math.max(0,ideas.findIndex(x=>x.title===chosen));
+    const idea=ideas[index], v=idea.values;
+    title.textContent=idea.type+" · Aujourd’hui";
+    const facts=el("div",undefined,"facts");
+    [" kcal"," g prot."," g gluc."," g lip."," g fibres"].forEach((unit,i)=>{
+      const stat=el("span",Math.round(v[i])+unit);
+      stat.style.color=nutritionColorsV511[i];facts.append(stat);
+    });
+    const actions=el("div",undefined,"actions");
+    const note=el("small",idea.known?"Estimation issue de ta bibliothèque.":"Estimation à vérifier selon tes produits.");
+    note.setAttribute("role","status");
+    actions.append(button("Préremplir",()=>{
+      if(user?.id!==uid||localDate()!==today){refreshIdeasV517();return;}
+      const field=$("meal");
+      if(field.disabled||$("mealType").disabled){note.textContent="Analyse en cours. Réessaie dans un instant.";return;}
+      if(field.value.trim() && !confirm("Remplacer ton brouillon dans Nutrition par cette suggestion ?"))return;
+      $("mealType").value=idea.type;
+      $("mealType").dispatchEvent(new Event("change",{bubbles:true}));
+      field.value=idea.description;
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+      showPage("nutrition");
+      field.closest("details")?.setAttribute("open","");
+      mealSectionV511.scrollIntoView({block:"start"});
+    }));
+    if(ideas.length>1)actions.append(button("Autre idée",()=>{
+      chosen=ideas[(index+1)%ideas.length].title;
+      refreshIdeasV517();
+    }));
+    card.append(el("h3",idea.title),el("p",idea.description),facts,
+      el("p","Sur "+Math.round(left[0])+" kcal restantes, il te resterait ≈ "+Math.round(left[0]-v[0])+" kcal"+
+        (left[1]==null?"":" et "+Math.max(0,Math.round(left[1]-v[1]))+" g de protéines")+"."));
+    if(trained||idea.familiar.length)card.append(el("small",[
+      trained?"Séance terminée · priorité aux protéines et glucides selon tes objectifs":"",
+      idea.familiar.length?"Dans tes habitudes · "+idea.familiar.map(k=>labels[k]).join(", "):""
+    ].filter(Boolean).join(" • ")));
+    card.append(actions,note,prefs);
+  }
+  refreshIdeasV517=()=>{
+    try{draw();}catch(e){card.hidden=true;console.warn("Suggestions indisponibles",e);}
+  };
+  const page=showPage;
+  showPage=function(name){
+    page(name);
+    if(name==="home")refreshIdeasV517();
+  };
+  setInterval(()=>{
+    if(!document.hidden && !$("page-home").hidden && (day!==localDate()||hour!==new Date().getHours()))refreshIdeasV517();
+  },60000);
+  refreshIdeasV517();
+})();
+
 </script>
 </body>
 </html>
