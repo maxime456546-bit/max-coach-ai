@@ -1141,6 +1141,7 @@ function renderProgram(box,data,active=false){
  const card=el("div",undefined,"exercise");
 
  card.appendChild(el("h3",ex.name));
+ card.append(guide531(ex));
  card.appendChild(el("p",ex.muscle_group||""));
 
  card.appendChild(el("p",
@@ -1437,6 +1438,7 @@ $("findAlternatives").onclick=()=>task($("findAlternatives"),async()=>{
  const card=el("div",undefined,"exercise");
 
  card.appendChild(el("h3",alt.name));
+    card.append(guide531(alt));
  card.appendChild(el("p",alt.reason||""));
  card.appendChild(el("p",alt.equipment||""));
  card.appendChild(el("p",alt.instructions||""));
@@ -5127,300 +5129,300 @@ const exerciseGroupsV54 = [
 
 ["Pectoraux - développé horizontal",
 [
-["Développé couché à la barre","total"],
-["Développé couché avec haltères","per_dumbbell"],
-["Développé couché à la Smith machine","machine"],
-["Chest press horizontale","machine"],
-["Développé à la machine convergente","machine"],
-["Pompes classiques","bodyweight"],
-["Pompes lestées","bodyweight"]
+["Développé couché à la barre","total","bench"],
+["Développé couché avec haltères","per_dumbbell","bench"],
+["Développé couché à la Smith machine","machine","bench"],
+["Chest press horizontale","machine","press"],
+["Développé à la machine convergente","machine","press"],
+["Pompes classiques","bodyweight","push"],
+["Pompes lestées","bodyweight","push"]
 ]],
 
 ["Pectoraux - développé incliné",
 [
-["Développé incliné à la barre","total"],
-["Développé incliné avec haltères","per_dumbbell"],
-["Développé incliné à la Smith machine","machine"],
-["Chest press inclinée","machine"],
-["Développé incliné à la machine convergente","machine"],
-["Pompes pieds surélevés","bodyweight"]
+["Développé incliné à la barre","total","incline"],
+["Développé incliné avec haltères","per_dumbbell","incline"],
+["Développé incliné à la Smith machine","machine","incline"],
+["Chest press inclinée","machine","highPress"],
+["Développé incliné à la machine convergente","machine","highPress"],
+["Pompes pieds surélevés","bodyweight","raised"]
 ]],
 
 ["Pectoraux - développé décliné",
 [
-["Développé décliné à la barre","total"],
-["Développé décliné avec haltères","per_dumbbell"],
-["Développé décliné à la Smith machine","machine"],
-["Chest press déclinée","machine"],
-["Dips orientés pectoraux","bodyweight"]
+["Développé décliné à la barre","total","decline"],
+["Développé décliné avec haltères","per_dumbbell","decline"],
+["Développé décliné à la Smith machine","machine","decline"],
+["Chest press déclinée","machine","lowPress"],
+["Dips orientés pectoraux","bodyweight","dipChest"]
 ]],
 
 ["Pectoraux - isolation",
 [
-["Écartés avec haltères","per_dumbbell"],
-["Écartés inclinés avec haltères","per_dumbbell"],
-["Écartés à la poulie vis-à-vis","machine"],
-["Écartés à la poulie basse","machine"],
-["Écartés à la poulie haute","machine"],
-["Pec deck","machine"],
-["Écartés à la machine","machine"]
+["Écartés avec haltères","per_dumbbell","lyingFly"],
+["Écartés inclinés avec haltères","per_dumbbell","lyingFly"],
+["Écartés à la poulie vis-à-vis","machine","fly"],
+["Écartés à la poulie basse","machine","lowFly"],
+["Écartés à la poulie haute","machine","highFly"],
+["Pec deck","machine","seatFly"],
+["Écartés à la machine","machine","seatFly"]
 ]],
 
 ["Dos - tirage vertical",
 [
-["Tirage vertical prise neutre","machine"],
-["Tirage vertical prise large","machine"],
-["Tirage vertical prise serrée","machine"],
-["Tirage vertical prise pronation","machine"],
-["Tirage vertical prise supination","machine"],
-["Tirage vertical unilatéral","machine"],
-["Tractions pronation","bodyweight"],
-["Tractions supination","bodyweight"],
-["Tractions prise neutre","bodyweight"],
-["Tractions assistées","machine"]
+["Tirage vertical prise neutre","machine","pull"],
+["Tirage vertical prise large","machine","pull"],
+["Tirage vertical prise serrée","machine","pull"],
+["Tirage vertical prise pronation","machine","pull"],
+["Tirage vertical prise supination","machine","pull"],
+["Tirage vertical unilatéral","machine","pullOne"],
+["Tractions pronation","bodyweight","chin"],
+["Tractions supination","bodyweight","chin"],
+["Tractions prise neutre","bodyweight","chin"],
+["Tractions assistées","machine","chin"]
 ]],
 
 ["Dos - tirage horizontal",
 [
-["Rowing barre","total"],
-["Rowing barre prise supination","total"],
-["Rowing haltère unilatéral","per_dumbbell"],
-["Rowing haltères sur banc incliné","per_dumbbell"],
-["Rowing à la poulie basse","machine"],
-["Rowing poulie prise neutre","machine"],
-["Rowing poulie prise large","machine"],
-["Rowing à la machine","machine"],
-["Rowing machine avec appui thoracique","machine"],
-["Rowing T-bar","machine"],
-["Rowing à la Smith machine","machine"],
-["Rowing inversé","bodyweight"]
+["Rowing barre","total","row"],
+["Rowing barre prise supination","total","row"],
+["Rowing haltère unilatéral","per_dumbbell","row"],
+["Rowing haltères sur banc incliné","per_dumbbell","proneRow"],
+["Rowing à la poulie basse","machine","seatedRow"],
+["Rowing poulie prise neutre","machine","seatedRow"],
+["Rowing poulie prise large","machine","seatedRow"],
+["Rowing à la machine","machine","seatedRow"],
+["Rowing machine avec appui thoracique","machine","seatedRow"],
+["Rowing T-bar","machine","row"],
+["Rowing à la Smith machine","machine","row"],
+["Rowing inversé","bodyweight","inverted"]
 ]],
 
 ["Dos - extension des épaules",
 [
-["Pull-over avec haltère","total"],
-["Pull-over à la poulie haute","machine"],
-["Pull-over à la machine","machine"],
-["Tirage bras tendus à la poulie","machine"],
-["Tirage bras tendus à la corde","machine"]
+["Pull-over avec haltère","total","over"],
+["Pull-over à la poulie haute","machine","straight"],
+["Pull-over à la machine","machine","pulloverMachine"],
+["Tirage bras tendus à la poulie","machine","straight"],
+["Tirage bras tendus à la corde","machine","straight"]
 ]],
 
 ["Épaules - développé vertical",
 [
-["Développé militaire à la barre","total"],
-["Développé épaules avec haltères","per_dumbbell"],
-["Développé Arnold","per_dumbbell"],
-["Développé épaules à la machine","machine"],
-["Développé épaules à la Smith machine","machine"],
-["Développé haltères prise neutre","per_dumbbell"]
+["Développé militaire à la barre","total","oh"],
+["Développé épaules avec haltères","per_dumbbell","oh"],
+["Développé Arnold","per_dumbbell","arnold"],
+["Développé épaules à la machine","machine","seatedOh"],
+["Développé épaules à la Smith machine","machine","oh"],
+["Développé haltères prise neutre","per_dumbbell","neutralPress"]
 ]],
 
 ["Épaules - deltoïdes latéraux",
 [
-["Élévations latérales avec haltères","per_dumbbell"],
-["Élévations latérales à la poulie basse","machine"],
-["Élévations latérales à la machine","machine"],
-["Élévations latérales unilatérales à la poulie","machine"],
-["Élévations latérales assis avec haltères","per_dumbbell"],
-["Élévations latérales inclinées avec haltère","per_dumbbell"]
+["Élévations latérales avec haltères","per_dumbbell","lateral"],
+["Élévations latérales à la poulie basse","machine","lateral"],
+["Élévations latérales à la machine","machine","seatLateral"],
+["Élévations latérales unilatérales à la poulie","machine","lateralOne"],
+["Élévations latérales assis avec haltères","per_dumbbell","seatLateral"],
+["Élévations latérales inclinées avec haltère","per_dumbbell","lateralOne"]
 ]],
 
 ["Épaules - deltoïdes postérieurs",
 [
-["Oiseau avec haltères","per_dumbbell"],
-["Oiseau sur banc incliné","per_dumbbell"],
-["Oiseau à la poulie","machine"],
-["Reverse pec deck","machine"],
-["Face pull à la corde","machine"],
-["Écartés inversés à la poulie","machine"]
+["Oiseau avec haltères","per_dumbbell","rearFly"],
+["Oiseau sur banc incliné","per_dumbbell","rearFly"],
+["Oiseau à la poulie","machine","reverse"],
+["Reverse pec deck","machine","reverse"],
+["Face pull à la corde","machine","face"],
+["Écartés inversés à la poulie","machine","reverse"]
 ]],
 
 ["Épaules - deltoïdes antérieurs",
 [
-["Élévations frontales avec haltères","per_dumbbell"],
-["Élévations frontales à la barre","total"],
-["Élévations frontales à la poulie","machine"],
-["Élévations frontales avec disque","total"]
+["Élévations frontales avec haltères","per_dumbbell","raise"],
+["Élévations frontales à la barre","total","raise"],
+["Élévations frontales à la poulie","machine","raise"],
+["Élévations frontales avec disque","total","raise"]
 ]],
 
 ["Trapèzes",
 [
-["Shrugs avec haltères","per_dumbbell"],
-["Shrugs à la barre","total"],
-["Shrugs à la Smith machine","machine"],
-["Shrugs à la machine","machine"],
-["Shrugs à la poulie","machine"]
+["Shrugs avec haltères","per_dumbbell","shrug"],
+["Shrugs à la barre","total","shrug"],
+["Shrugs à la Smith machine","machine","shrug"],
+["Shrugs à la machine","machine","shrug"],
+["Shrugs à la poulie","machine","shrug"]
 ]],
 
 ["Biceps - flexion classique",
 [
-["Curl barre droite","total"],
-["Curl barre EZ","total"],
-["Curl haltères debout","per_dumbbell"],
-["Curl haltères assis","per_dumbbell"],
-["Curl alterné avec haltères","per_dumbbell"],
-["Curl incliné avec haltères","per_dumbbell"],
-["Curl à la poulie basse","machine"],
-["Curl unilatéral à la poulie","machine"],
-["Curl au pupitre barre EZ","total"],
-["Curl au pupitre avec haltère","per_dumbbell"],
-["Curl à la machine","machine"],
-["Curl concentration","per_dumbbell"],
-["Spider curl","per_dumbbell"]
+["Curl barre droite","total","curl"],
+["Curl barre EZ","total","curl"],
+["Curl haltères debout","per_dumbbell","curl"],
+["Curl haltères assis","per_dumbbell","sitCurl"],
+["Curl alterné avec haltères","per_dumbbell","curl"],
+["Curl incliné avec haltères","per_dumbbell","inclCurl"],
+["Curl à la poulie basse","machine","cableCurl"],
+["Curl unilatéral à la poulie","machine","cableCurl"],
+["Curl au pupitre barre EZ","total","preacher"],
+["Curl au pupitre avec haltère","per_dumbbell","preacher"],
+["Curl à la machine","machine","sitMachineCurl"],
+["Curl concentration","per_dumbbell","concentration"],
+["Spider curl","per_dumbbell","spider"]
 ]],
 
 ["Biceps - prise neutre ou pronation",
 [
-["Curl marteau avec haltères","per_dumbbell"],
-["Curl marteau à la corde","machine"],
-["Curl marteau incliné","per_dumbbell"],
-["Curl inversé à la barre EZ","total"],
-["Curl inversé à la poulie","machine"]
+["Curl marteau avec haltères","per_dumbbell","curl"],
+["Curl marteau à la corde","machine","cableCurl"],
+["Curl marteau incliné","per_dumbbell","inclCurl"],
+["Curl inversé à la barre EZ","total","inverse"],
+["Curl inversé à la poulie","machine","inverse"]
 ]],
 
 ["Triceps - extension vers le bas",
 [
-["Extension triceps à la corde","machine"],
-["Extension triceps à la barre droite","machine"],
-["Extension triceps à la barre en V","machine"],
-["Extension triceps unilatérale à la poulie","machine"],
-["Kickback avec haltère","per_dumbbell"],
-["Kickback à la poulie","machine"]
+["Extension triceps à la corde","machine","pushdown"],
+["Extension triceps à la barre droite","machine","pushdown"],
+["Extension triceps à la barre en V","machine","pushdown"],
+["Extension triceps unilatérale à la poulie","machine","pushdown"],
+["Kickback avec haltère","per_dumbbell","back"],
+["Kickback à la poulie","machine","kick"]
 ]],
 
 ["Triceps - extension au-dessus de la tête",
 [
-["Extension triceps au-dessus de la tête à la corde","machine"],
-["Extension triceps au-dessus de la tête avec haltère","total"],
-["Extension triceps unilatérale avec haltère","per_dumbbell"],
-["Barre au front EZ","total"],
-["Barre au front avec haltères","per_dumbbell"],
-["Extension triceps couchée à la poulie","machine"]
+["Extension triceps au-dessus de la tête à la corde","machine","barExt"],
+["Extension triceps au-dessus de la tête avec haltère","total","extension"],
+["Extension triceps unilatérale avec haltère","per_dumbbell","extension"],
+["Barre au front EZ","total","skull"],
+["Barre au front avec haltères","per_dumbbell","skull"],
+["Extension triceps couchée à la poulie","machine","skull"]
 ]],
 
 ["Triceps - mouvements composés",
 [
-["Développé couché prise serrée","total"],
-["Dips orientés triceps","bodyweight"],
-["Dips assistés","machine"],
-["Pompes diamant","bodyweight"],
-["Dips à la machine","machine"]
+["Développé couché prise serrée","total","closeBench"],
+["Dips orientés triceps","bodyweight","dips"],
+["Dips assistés","machine","dips"],
+["Pompes diamant","bodyweight","diamond"],
+["Dips à la machine","machine","dipMachine"]
 ]],
 
 ["Quadriceps - mouvements composés",
 [
-["Squat à la barre","total"],
-["Front squat","total"],
-["Hack squat","machine"],
-["Presse à cuisses","machine"],
-["Presse à cuisses horizontale","machine"],
-["Squat à la Smith machine","machine"],
-["Belt squat","machine"],
-["Pendulum squat","machine"],
-["Goblet squat","total"],
-["Squat bulgare avec haltères","per_dumbbell"],
-["Fentes avant avec haltères","per_dumbbell"],
-["Fentes arrière avec haltères","per_dumbbell"],
-["Fentes marchées avec haltères","per_dumbbell"],
-["Step-up avec haltères","per_dumbbell"]
+["Squat à la barre","total","squat"],
+["Front squat","total","frontSquat"],
+["Hack squat","machine","squat"],
+["Presse à cuisses","machine","legpress"],
+["Presse à cuisses horizontale","machine","horizontal"],
+["Squat à la Smith machine","machine","smith"],
+["Belt squat","machine","belt"],
+["Pendulum squat","machine","squat"],
+["Goblet squat","total","goblet"],
+["Squat bulgare avec haltères","per_dumbbell","bulgarian"],
+["Fentes avant avec haltères","per_dumbbell","lunge"],
+["Fentes arrière avec haltères","per_dumbbell","lunge"],
+["Fentes marchées avec haltères","per_dumbbell","lunge"],
+["Step-up avec haltères","per_dumbbell","step"]
 ]],
 
 ["Quadriceps - isolation",
 [
-["Leg extension","machine"],
-["Leg extension unilatéral","machine"],
-["Sissy squat","bodyweight"],
-["Reverse Nordic curl","bodyweight"]
+["Leg extension","machine","legExt"],
+["Leg extension unilatéral","machine","legExt"],
+["Sissy squat","bodyweight","sissy"],
+["Reverse Nordic curl","bodyweight","reverseNordic"]
 ]],
 
 ["Ischio-jambiers - flexion du genou",
 [
-["Leg curl assis","machine"],
-["Leg curl allongé","machine"],
-["Leg curl debout","machine"],
-["Leg curl unilatéral assis","machine"],
-["Leg curl unilatéral allongé","machine"],
-["Nordic hamstring curl","bodyweight"],
-["Leg curl avec Swiss ball","bodyweight"]
+["Leg curl assis","machine","legSit"],
+["Leg curl allongé","machine","legLying"],
+["Leg curl debout","machine","legStand"],
+["Leg curl unilatéral assis","machine","legSit"],
+["Leg curl unilatéral allongé","machine","legLying"],
+["Nordic hamstring curl","bodyweight","nordic"],
+["Leg curl avec Swiss ball","bodyweight","ballCurl"]
 ]],
 
 ["Ischio-jambiers - extension de hanche",
 [
-["Soulevé de terre roumain à la barre","total"],
-["Soulevé de terre roumain avec haltères","per_dumbbell"],
-["Soulevé de terre jambes tendues","total"],
-["Soulevé de terre roumain à la Smith machine","machine"],
-["Good morning à la barre","total"],
-["Extension lombaire orientée ischio-jambiers","bodyweight"]
+["Soulevé de terre roumain à la barre","total","hinge"],
+["Soulevé de terre roumain avec haltères","per_dumbbell","hinge"],
+["Soulevé de terre jambes tendues","total","hinge"],
+["Soulevé de terre roumain à la Smith machine","machine","hinge"],
+["Good morning à la barre","total","good"],
+["Extension lombaire orientée ischio-jambiers","bodyweight","hyper"]
 ]],
 
 ["Fessiers - extension de hanche",
 [
-["Hip thrust à la barre","total"],
-["Hip thrust à la machine","machine"],
-["Hip thrust à la Smith machine","machine"],
-["Glute bridge à la barre","total"],
-["Glute bridge au sol","bodyweight"],
-["Kickback fessier à la poulie","machine"],
-["Extension de hanche à la machine","machine"],
-["Pull-through à la poulie","machine"]
+["Hip thrust à la barre","total","thrust"],
+["Hip thrust à la machine","machine","thrust"],
+["Hip thrust à la Smith machine","machine","thrust"],
+["Glute bridge à la barre","total","bridge"],
+["Glute bridge au sol","bodyweight","bridge"],
+["Kickback fessier à la poulie","machine","glute"],
+["Extension de hanche à la machine","machine","glute"],
+["Pull-through à la poulie","machine","pullThrough"]
 ]],
 
 ["Fessiers - abduction",
 [
-["Abduction de hanche à la machine","machine"],
-["Abduction de hanche à la poulie","machine"],
-["Abduction de hanche allongée","bodyweight"]
+["Abduction de hanche à la machine","machine","openSeat"],
+["Abduction de hanche à la poulie","machine","open"],
+["Abduction de hanche allongée","bodyweight","openFloor"]
 ]],
 
 ["Adducteurs",
 [
-["Adduction de hanche à la machine","machine"],
-["Adduction de hanche à la poulie","machine"],
-["Adduction de hanche allongée","bodyweight"]
+["Adduction de hanche à la machine","machine","closeSeat"],
+["Adduction de hanche à la poulie","machine","close"],
+["Adduction de hanche allongée","bodyweight","closeFloor"]
 ]],
 
 ["Mollets - jambes tendues",
 [
-["Mollets debout à la machine","machine"],
-["Mollets debout à la Smith machine","machine"],
-["Mollets à la presse","machine"],
-["Mollets debout avec haltères","per_dumbbell"],
-["Mollets unilatéraux debout","bodyweight"]
+["Mollets debout à la machine","machine","calf"],
+["Mollets debout à la Smith machine","machine","calf"],
+["Mollets à la presse","machine","calfPress"],
+["Mollets debout avec haltères","per_dumbbell","calf"],
+["Mollets unilatéraux debout","bodyweight","calf"]
 ]],
 
 ["Mollets - jambes fléchies",
 [
-["Mollets assis à la machine","machine"],
-["Mollets assis avec haltères","per_dumbbell"],
-["Mollets assis à la Smith machine","machine"]
+["Mollets assis à la machine","machine","sitCalf"],
+["Mollets assis avec haltères","per_dumbbell","sitCalf"],
+["Mollets assis à la Smith machine","machine","sitCalf"]
 ]],
 
 ["Abdominaux - flexion du tronc",
 [
-["Crunch au sol","bodyweight"],
-["Crunch à la poulie haute","machine"],
-["Crunch à la machine","machine"],
-["Crunch sur Swiss ball","bodyweight"],
-["Crunch décliné","bodyweight"]
+["Crunch au sol","bodyweight","crunch"],
+["Crunch à la poulie haute","machine","kneelCrunch"],
+["Crunch à la machine","machine","machineCrunch"],
+["Crunch sur Swiss ball","bodyweight","swiss"],
+["Crunch décliné","bodyweight","declineCrunch"]
 ]],
 
 ["Abdominaux - enroulement du bassin",
 [
-["Relevés de jambes suspendu","bodyweight"],
-["Relevés de genoux suspendu","bodyweight"],
-["Reverse crunch","bodyweight"],
-["Relevés de jambes au sol","bodyweight"],
-["Relevés de genoux à la chaise romaine","bodyweight"]
+["Relevés de jambes suspendu","bodyweight","legUp"],
+["Relevés de genoux suspendu","bodyweight","kneeUp"],
+["Reverse crunch","bodyweight","reverseCrunch"],
+["Relevés de jambes au sol","bodyweight","legFloor"],
+["Relevés de genoux à la chaise romaine","bodyweight","captain"]
 ]],
 
 ["Abdominaux - gainage",
 [
-["Planche abdominale","bodyweight"],
-["Planche latérale","bodyweight"],
-["Ab wheel","bodyweight"],
-["Dead bug","bodyweight"],
-["Pallof press","machine"]
+["Planche abdominale","bodyweight","plank"],
+["Planche latérale","bodyweight","side"],
+["Ab wheel","bodyweight","wheel"],
+["Dead bug","bodyweight","bug"],
+["Pallof press","machine","pallof"]
 ]]
 
 ];
@@ -5429,8 +5431,8 @@ const exerciseGroupsV54 = [
 
 const exerciseLibraryV54 =
 exerciseGroupsV54.flatMap(([group,items]) =>
-  items.map(([name,type]) => ({
-    name,
+  items.map(([name,type,guide]) => ({
+    name,guide,
     type,
     group
   }))
@@ -5528,6 +5530,227 @@ function equipmentV54(ex){
 
   return "Autre matériel";
 
+}
+
+// Bibliothèque vectorielle. Les fiches partagent les mêmes repères et les mêmes articulations.
+// Chaque pose contient six couples x,y : épaule, hanche, genou, cheville, coude, main.
+const pieces531=["27 72 60 72 83 77 83 101 41 77 39 61","27 72 60 72 83 77 83 101 27 56 27 40","Sur le banc horizontal, stabilise les omoplates et les pieds.","Pousse la charge au-dessus des épaules. Redescends vers la poitrine avec contrôle.","Évite de rebondir sur la poitrine ou de décoller le bassin.","M9 80H67M20 81V104M60 81V104","load","32 50 56 73 79 76 79 100 46 55 44 39","32 50 56 73 79 76 79 100 32 34 32 18","Sur le banc incliné, stabilise les omoplates et les pieds.","M14 43L49 80H66M34 67V104M59 81V104","26 80 58 69 80 61 85 84 40 85 38 69","26 80 58 69 80 61 85 84 26 64 26 48","Sur le banc décliné, stabilise les omoplates et les pieds.","M9 94L85 68M21 90V103M67 75V103","43 30 43 63 68 63 68 88 32 45 47 43","43 30 43 63 68 63 68 88 59 33 75 34","Règle le siège pour placer les poignées à hauteur de poitrine.","Pousse les poignées en suivant la trajectoire de la machine, puis reviens lentement.","Garde le dos en appui et les épaules basses.","M34 33V70H59M43 70V92","","30 73 60 84 78 92 96 101 30 89 30 105","30 87 62 93 79 97 96 101 45 96 30 105","Place les mains légèrement plus larges que les épaules. Aligne le bassin et le tronc.","Fléchis les coudes pour descendre le buste puis repousse le sol.","Évite de creuser les lombaires.","30 73 62 72 80 71 97 70 30 89 30 105","30 88 61 80 79 75 97 70 44 96 30 105","Place les mains légèrement plus larges que les épaules. Pose les pieds sur un support stable.","M85 74H105V106","Rapproche les mains sous le sternum, pouces et index en losange si confortable.","Descends le buste puis repousse le sol en gardant les bras près du corps.","Garde le bassin aligné.","49 26 46 58 52 81 32 94 49 42 49 58","49 43 46 75 52 96 31 105 35 50 49 58","Prends appui sur les barres, épaules basses. Garde le buste droit.","Fléchis les coudes dans une amplitude confortable. Repousse les barres pour remonter.","Évite de laisser les épaules rouler vers l’avant.","M39 61H63M49 61V107","58 43 42 72 48 94 26 102 42 44 49 58","Prends appui sur les barres, épaules basses. Incline légèrement le buste.","43 30 43 63 68 63 68 88 31 41 45 46","43 30 43 63 68 63 68 88 41 46 43 62","Assieds-toi et saisis les poignées latérales.","Pousse les poignées vers le bas puis freine la remontée.","Ne hausse pas les épaules.","40 26 44 59 42 82 40 106 23 29 7 33","40 26 44 59 42 82 40 106 38 33 49 31","Stabilise ton buste, bras ouverts.","Rapproche les mains devant la poitrine, puis ouvre lentement.","Conserve une légère flexion des coudes.","front","40 26 44 59 42 82 40 106 23 38 7 51","40 26 44 59 42 82 40 106 38 27 49 18","Rapproche les mains en remontant, puis ouvre lentement.","40 26 44 59 42 82 40 106 23 22 7 18","40 26 44 59 42 82 40 106 38 42 49 48","Rapproche les mains en descendant, puis ouvre lentement.","Place les mains devant toi, épaules basses.","Ouvre les bras sur les côtés, puis ramène-les devant toi.","Allonge-toi sur le banc. Vue de dessus, bras ouverts.","40 41 44 74 40 88 38 107 31 26 24 11","40 41 44 74 40 88 38 107 23 52 24 35","Cale les cuisses, buste légèrement en arrière.","Abaisse les coudes vers les côtes, puis laisse les bras remonter progressivement.","Évite de tirer derrière la nuque ou de te balancer.","M50 0V9","40 43 44 76 40 90 38 108 31 28 24 13","40 22 44 55 40 75 38 96 24 30 24 13","Suspends-toi à la barre en contrôlant les épaules.","Tire les coudes vers le bas pour monter le buste. Redescends lentement.","Ne balance pas les jambes et ne tends pas le cou.","M9 10H91","68 40 40 58 50 81 48 106 68 56 68 72","68 40 40 58 50 81 48 106 52 45 56 60","Bascule le buste depuis les hanches, dos stable.","Tire la charge vers le ventre en ramenant les coudes en arrière, puis redescends.","Évite de redresser le buste à chaque tirage.","63 39 40 63 35 86 31 108 63 55 63 71","63 39 40 63 35 86 31 108 47 40 53 55","Appuie la poitrine contre le banc incliné.","Tire les coudes vers l’arrière et redescends en contrôlant.","Ne décolle pas le torse.","M35 79L80 34M50 65V107","33 42 33 75 56 72 78 81 49 46 65 50","33 42 33 75 56 72 78 81 19 51 34 56","Pose les pieds sur les appuis, bras tendus devant toi.","Ramène les poignées vers les côtes, puis tends les bras.","Garde le buste stable.","M19 82H47M76 88L84 69","36 68 63 85 80 94 98 105 36 52 36 36","43 47 64 72 81 88 98 105 27 50 36 36","Sous une barre fixe, aligne le corps des épaules aux talons.","Tire la poitrine vers la barre puis redescends.","Ne laisse pas tomber le bassin.","M25 35H48","27 72 60 72 83 77 83 101 12 65 0 54","27 72 60 72 83 77 83 101 24 56 27 40","Sur le dos, tiens la charge à deux mains.","Depuis derrière la tête, ramène la charge au-dessus du buste en arc de cercle.","68 40 40 58 50 81 48 106 82 32 96 25","68 40 40 58 50 81 48 106 57 52 44 61","Incline le buste et tends les bras devant toi.","Décris un arc vers les cuisses avec les mains et freine le retour.","M99 8V24","40 42 44 74 42 90 40 108 23 43 23 27","40 42 44 74 42 90 40 108 36 26 33 10","Place les mains à hauteur des épaules, avant-bras verticaux.","Pousse au-dessus de la tête, puis reviens de façon contrôlée.","Garde les côtes basses, sans cambrer.","40 26 44 59 42 82 40 106 36 42 33 58","40 26 44 59 42 82 40 106 23 26 7 28","Bras le long du corps, épaules relâchées.","Écarte les bras jusqu’à hauteur des épaules puis freine la descente.","Évite de hausser les épaules ou de donner un élan.","50 25 50 58 51 82 50 106 53 41 55 57","50 25 50 58 51 82 50 106 66 27 82 26","Tiens la charge devant les cuisses.","Monte les bras devant toi à hauteur d’épaule, puis contrôle la descente.","Ne balance pas le buste.","40 26 44 59 42 82 40 106 36 36 48 32","40 26 44 59 42 82 40 106 24 25 34 13","Ancre la corde à hauteur du visage.","Tire vers le visage en écartant les mains, coudes hauts. Reviens lentement.","Ne projette pas la tête en avant.","40 26 44 59 42 82 40 106 37 42 34 58","40 19 44 59 42 82 40 106 37 35 34 51","Tiens-toi droit, bras relâchés le long du corps.","Monte les épaules vers les oreilles puis abaisse-les lentement.","Ne fais pas rouler les épaules.","50 25 50 58 51 82 50 106 51 41 58 55","50 25 50 58 51 82 50 106 51 41 57 27","Debout, bras près du buste.","Fléchis le coude pour rapprocher la main de l’épaule, puis redescends lentement.","Garde le coude stable et le poignet dans l’axe.","43 30 43 63 68 63 68 88 44 46 51 60","43 30 43 63 68 63 68 88 44 46 50 32","Assieds-toi, bras le long du corps.","31 32 43 63 68 63 68 88 32 48 39 62","31 32 43 63 68 63 68 88 32 48 38 34","M21 20L37 70H60M43 70V93","43 30 43 63 68 63 68 88 56 40 63 54","43 30 43 63 68 63 68 88 56 40 62 26","Pose les bras au pupitre.","M34 33V70H59M43 70V92M48 38L74 57","68 40 40 58 50 81 48 106 69 56 76 70","68 40 40 58 50 81 48 106 69 56 75 42","Appuie le buste contre le banc.","M36 72L79 42","50 25 50 58 51 82 50 106 52 41 68 40","50 25 50 58 51 82 50 106 52 41 55 57","Face à la poulie haute, coudes près des côtes.","Tends les bras vers le bas, puis laisse les avant-bras remonter.","M77 4V20","68 40 40 58 50 81 48 106 53 47 54 63","68 40 40 58 50 81 48 106 53 47 38 53","Buste incliné, bras parallèle au tronc.","Tends le coude vers l’arrière, puis reviens lentement.","50 40 50 73 50 90 50 108 54 24 40 32","50 40 50 73 50 90 50 108 54 24 54 8","Monte les coudes près des oreilles, mains derrière la tête.","Tends les bras vers le plafond et freine la flexion.","27 72 60 72 83 77 83 101 23 56 9 64","27 72 60 72 83 77 83 101 23 56 22 40","Allonge-toi sur le banc, coudes orientés vers le plafond.","Tends les bras, puis ramène la charge près du front avec contrôle.","50 25 50 58 51 82 50 106 58 40 65 26","49 47 33 76 58 81 50 106 60 59 64 44","Pieds stables, pointes légèrement ouvertes.","Fléchis les hanches et les genoux puis pousse le sol pour remonter.","Garde les talons au sol et les genoux dans l’axe des pieds.","16 52 38 77 57 60 74 42 21 68 35 75","16 52 38 77 44 53 69 55 21 68 35 75","Cale le dos et le bassin contre le dossier.","Laisse les genoux fléchir puis repousse le plateau sans verrouiller les genoux.","Évite de décoller le bassin.","M8 50L30 84H51","21 40 31 72 56 72 81 72 23 56 31 70","21 40 31 72 47 53 63 72 23 56 31 70","M12 38L25 80H50","Sur la pointe des pieds, monte puis abaisse les talons.","pressFoot","50 49 50 82 75 82 75 106 51 65 52 81","Place un pied en avant et un en arrière, sur deux lignes parallèles.","Descends le genou arrière vers le sol et repousse avec le pied avant.","Garde le bassin de face.","split","42 25 42 58 67 62 68 86 43 41 44 57","68 7 68 40 68 63 68 86 69 23 70 39","Pose le pied entier sur une marche stable.","Pousse sur la jambe surélevée pour monter puis redescends lentement.","Évite de bondir avec le pied au sol.","M53 90H87V108H53Z","step","43 30 43 63 68 63 68 88 34 44 44 57","43 30 43 63 68 63 93 63 34 44 44 57","Aligne le genou avec le pivot. Place le rouleau devant le bas du tibia.","Déplie le genou puis ramène le tibia vers le bas.","Évite les à-coups.","20 49 42 74 59 93 39 106 36 50 51 44","Tiens un support stable.","Sur l’avant-pied, avance les genoux en inclinant le tronc vers l’arrière puis remonte.","Ne casse pas l’alignement des hanches.","50 25 50 58 50 82 25 82 58 40 63 28","21 34 38 61 50 82 25 82 36 43 41 31","À genoux sur un tapis, bassin aligné avec les cuisses.","Incline le corps en arrière autour des genoux, puis reviens à la verticale.","Limite l’amplitude si tu perds l’alignement.","Cale les cuisses, rouleau derrière les chevilles.","Ramène les talons sous le siège puis contrôle la remontée.","Ne décolle pas le bassin.","77 66 44 66 20 66 -4 66 70 81 86 81","77 66 44 66 20 66 22 42 70 81 86 81","À plat ventre, genoux près du bord et rouleau derrière les chevilles.","Fléchis les genoux, puis redescends lentement.","Garde les hanches en appui.","M11 74H85M24 74V106M65 74V106","50 25 50 58 51 82 50 106 63 35 75 26","50 25 50 58 51 82 29 72 63 35 75 26","Debout, tiens les appuis de la machine.","Ramène le talon vers la fesse puis redescends.","Garde les cuisses parallèles.","M75 26V106","one","50 25 50 58 50 82 25 82 63 35 69 50","94 46 69 66 50 82 25 82 94 62 95 78","À genoux, chevilles solidement fixées sous un support adapté.","Freine la bascule en avant et aide-toi des mains pour revenir.","Garde le tronc et les cuisses alignés.","M20 78H33","17 96 48 84 70 74 92 64 32 102 48 102","17 96 47 82 62 62 83 75 32 102 48 102","Sur le dos, talons sur le ballon, bassin soulevé.","Roule le ballon vers toi en pliant les genoux, puis éloigne-le.","ball","50 25 50 58 51 82 50 106 53 41 56 57","68 40 40 58 50 81 48 106 63 56 58 72","Pieds stables, genoux légèrement fléchis.","Recule les hanches en inclinant le buste puis redresse-toi par les hanches.","Évite d’arrondir le dos ou de te pencher en arrière en haut.","68 40 40 58 50 81 48 106 56 52 65 40","68 40 40 58 50 81 48 106 53 49 39 59","55 34 34 59 18 78 2 97 64 48 51 44","65 73 34 59 18 78 2 97 50 80 46 65","Cale le haut des cuisses sous le pli des hanches.","Bascule le buste vers le bas, puis reviens dans l’axe des jambes.","Évite de dépasser l’alignement en haut.","M4 104L34 67V104","24 69 47 93 71 91 89 106 33 83 46 93","24 69 55 80 80 81 89 106 39 77 54 80","Appuie le haut du dos sur un banc stable, pieds à plat.","Pousse dans les pieds pour relever le bassin, puis redescends.","Évite de finir en cambrant le dos.","M4 77H31V106H4Z","23 98 56 98 77 83 85 106 39 103 54 100","23 98 52 82 77 82 85 106 39 93 53 84","Dos au sol, pieds à plat.","50 25 50 58 51 82 50 106 62 36 76 35","60 27 50 58 35 77 20 96 68 41 80 31","Appuie-toi sur un support fixe.","Conduis la jambe en arrière, puis reviens dans l’axe.","Évite de tourner le bassin.","M78 32V106","40 26 44 59 42 82 40 106 31 40 43 52","40 26 44 59 31 78 19 99 31 40 43 52","Debout, de profil par rapport à la poulie.","Éloigne la jambe de l’axe du corps puis contrôle le retour.","Ne bascule pas le bassin.","Ramène la jambe vers l’axe du corps puis contrôle le retour.","40 26 44 59 44 75 44 99 31 40 43 52","40 26 44 59 26 71 26 95 31 40 43 52","Assieds-toi, bassin calé contre le dossier.","Écarte les cuisses puis contrôle le retour.","Rapproche les cuisses puis contrôle le retour.","23 87 56 87 80 87 104 87 21 103 5 103","23 87 56 87 78 76 100 65 21 103 5 103","Allonge-toi sur le côté, bassin stable.","floor","Soulève la jambe du dessous, pied supérieur posé devant toi puis contrôle le retour.","under","50 25 50 58 51 82 50 106 54 41 56 57","50 17 50 50 51 74 50 98 54 33 56 49","Pose les avant-pieds sur le support, en gardant un appui stable.","Monte les talons, marque une pause, puis abaisse-les lentement.","Ne rebondis pas en bas.","calf","43 30 43 63 68 63 68 88 51 44 64 54","43 30 43 63 67 55 67 80 51 44 64 54","26 98 59 98 77 79 92 102 40 90 31 81","30 81 59 98 77 79 92 102 46 82 41 70","Sur le dos, genoux pliés et nuque relâchée.","Enroule le haut du tronc en rapprochant les côtes du bassin puis redescends.","Ne tire pas sur la tête.","50 25 50 58 50 82 25 82 63 35 57 20","77 52 44 58 50 82 25 82 80 68 85 53","À genoux face à la poulie, corde près des tempes.","Enroule le tronc vers le bassin puis reviens lentement.","Ne tire pas avec les bras.","M90 3V16","43 30 43 63 68 63 68 88 56 40 50 25","68 41 43 63 68 63 68 88 71 57 75 42","Règle le siège et cale le bassin.","Enroule le haut du corps vers les cuisses, puis reviens.","Ne pousse pas avec les bras.","50 46 50 76 50 94 35 108 50 30 50 14","50 46 50 76 72 76 94 76 50 30 50 14","Suspends-toi à la barre, épaules stables.","Monte les jambes en enroulant légèrement le bassin. Redescends sans élan.","Évite de balancer le buste.","M35 12H65","50 46 50 76 72 76 83 94 50 30 50 14","Monte les genoux en enroulant légèrement le bassin. Redescends sans élan.","50 46 50 76 50 94 35 108 48 62 64 62","50 46 50 76 72 76 83 94 48 62 64 62","Avant-bras sur les appuis, dos calé.","M40 65H70M45 65V108","24 97 57 97 57 73 81 73 40 102 56 102","24 97 54 88 41 67 62 58 40 102 56 102","Sur le dos, bras posés au sol, genoux pliés.","Enroule le bassin pour décoller légèrement le sacrum, puis déroule.","Évite de lancer les jambes.","21 97 54 97 78 93 102 89 37 102 53 102","21 97 54 97 54 73 54 49 37 102 53 102","Allonge-toi sur le dos et stabilise le bassin.","Lève les jambes puis abaisse-les seulement tant que le bassin reste stable.","Ne laisse pas le dos se creuser.","29 88 61 94 80 98 99 102 29 104 13 104","En appui sur les avant-bras, coudes sous les épaules.","Soulève le bassin et maintiens la tête, le bassin et les pieds alignés. Respire régulièrement.","Évite de laisser le bassin descendre.","hold","Sur le côté, coude sous l’épaule, pieds superposés ou décalés.","side","60 61 35 82 35 105 13 105 63 77 65 93","67 84 35 91 14 105 0 95 82 89 97 94","À genoux, mains sur les poignées de la roue.","Roule vers l’avant dans une courte amplitude puis ramène la roue.","Arrête la descente avant que le dos ne se creuse.","wheel","31 96 64 96 64 72 88 72 31 80 31 64","31 96 64 96 86 88 108 80 16 90 1 84","Sur le dos, bras verticaux, genoux au-dessus des hanches.","Déploie un bras et la jambe opposée, puis reviens et change de côté.","Garde le bassin stable.","bug","50 25 50 58 51 82 50 106 62 36 54 28","50 25 50 58 51 82 50 106 66 26 82 27","Debout, de profil à la poulie, mains au sternum.","Tends les bras devant toi, résiste à la rotation puis ramène les mains.","Ne tourne pas les épaules.","43 30 43 63 68 63 68 88 58 24 72 16","Cale le dos contre le dossier de la presse inclinée.","43 30 43 63 68 63 68 88 58 36 73 42","Cale le dos contre le dossier de la presse déclinée.","Buste incliné, bras relâchés vers le sol. Vue dans l’axe du buste.","Ouvre les bras sur les côtés puis freine la descente.","Assis, cale le bras contre la face interne de la cuisse.","43 30 43 63 68 63 68 88 44 14 60 15","43 30 43 63 68 63 68 88 53 43 67 36","Assis, place les coudes sur les appuis de la machine.","Ramène les coudes vers le bassin puis freine le retour.","Pose le pied arrière sur un banc stable et avance le pied avant.","M3 83H23V107H3Z","bulgarian","24 59 57 59 81 63 84 87 36 49 24 40","27 45 57 59 81 63 84 87 42 46 37 32","Place le ballon sous le dos, pieds stables.","swiss","25 79 56 68 75 50 85 72 35 65 21 60","26 57 56 68 75 50 85 72 40 56 28 46","Cale les jambes sur le banc décliné.","40 42 44 74 40 85 38 107 23 43 23 27","40 42 44 74 40 85 38 107 36 26 33 10","M29 79H71M34 79V108M66 79V108","Assis, règle les poignées à hauteur de poitrine.","M29 65H71M34 65V108M66 65V108","Assis, pieds à plat et bras le long du corps.","single","Place les pieds de façon stable sous la barre guidée.","M46 7V107","Ajuste la ceinture sur les hanches, pieds à plat.","belt","Tiens la charge contre le sternum à deux mains.","goblet","50 25 50 58 51 82 50 106 66 25 52 21","49 47 33 76 58 81 50 106 65 47 51 43","Barre sur l’avant des épaules, coudes hauts.","40 42 44 74 40 85 38 107 40 57 43 41","Paumes vers toi au départ, haltères devant les épaules.","Ouvre les coudes puis pousse en tournant les paumes vers l’avant. Inverse au retour.","Tiens les haltères près des épaules, paumes face à face.","Sur le banc, place les mains à largeur d’épaules et garde les coudes près du buste.","Debout, paumes vers le sol, bras contre le buste."];
+const poses531={"bench":[0,1,2,3,4,5,6],"incline":[7,8,9,3,4,10,6],"decline":[11,12,13,3,4,14,6],"press":[15,16,17,18,19,20,21],"push":[22,23,24,25,26,21,21],"raised":[27,28,29,25,26,30,21],"diamond":[22,23,31,32,33,21,21],"dips":[34,35,36,37,38,39,21],"dipChest":[34,40,41,37,38,39,21],"dipMachine":[42,43,44,45,46,20,21],"fly":[47,48,49,50,51,21,52],"lowFly":[53,54,49,55,51,21,52],"highFly":[56,57,49,58,51,21,52],"reverse":[48,47,59,60,51,21,52],"lyingFly":[47,48,61,50,51,21,52],"pull":[62,63,64,65,66,67,52],"chin":[68,69,70,71,72,73,52],"row":[74,75,76,77,78,21,6],"proneRow":[79,80,81,82,83,84,6],"seatedRow":[85,86,87,88,89,90,21],"inverted":[91,92,93,94,95,96,21],"over":[97,98,99,100,51,5,6],"straight":[101,102,103,104,51,105,21],"oh":[106,107,108,109,110,21,52],"lateral":[111,112,113,114,115,21,52],"raise":[116,117,118,119,120,21,6],"face":[121,122,123,124,125,21,52],"shrug":[126,127,128,129,130,21,52],"curl":[131,132,133,134,135,21,6],"sitCurl":[136,137,138,134,135,20,6],"inclCurl":[139,140,138,134,135,141,6],"preacher":[142,143,144,134,135,145,6],"spider":[146,147,148,134,135,149,6],"pushdown":[150,151,152,153,135,154,21],"back":[155,156,157,158,135,21,6],"extension":[159,160,161,162,135,21,6],"skull":[163,164,165,166,135,5,6],"squat":[167,168,169,170,171,21,21],"legpress":[172,173,174,175,176,177,21],"horizontal":[178,179,174,175,176,180,21],"calfPress":[172,172,174,181,176,177,182],"lunge":[116,183,184,185,186,21,187],"step":[188,189,190,191,192,193,194],"legExt":[195,196,197,198,199,20,21],"sissy":[167,200,201,202,203,21,21],"reverseNordic":[204,205,206,207,208,21,21],"legSit":[196,195,209,210,211,20,21],"legLying":[212,213,214,215,216,217,21],"legStand":[218,219,220,221,222,223,224],"nordic":[225,226,227,228,229,230,21],"ballCurl":[231,232,233,234,95,21,235],"hinge":[236,237,238,239,240,21,6],"good":[167,241,238,239,240,21,21],"pullThrough":[236,242,238,239,240,21,21],"hyper":[243,244,245,246,247,248,21],"thrust":[249,250,251,252,253,254,21],"bridge":[255,256,257,252,253,21,21],"glute":[258,259,260,261,262,263,224],"open":[264,265,266,267,268,21,52],"close":[265,264,266,269,268,21,52],"openSeat":[270,271,272,273,268,21,52],"closeSeat":[271,270,272,274,268,21,52],"openFloor":[275,276,277,267,268,21,278],"closeFloor":[275,276,277,279,268,21,280],"calf":[281,282,283,284,285,21,286],"sitCalf":[287,288,283,284,285,20,286],"crunch":[289,290,291,292,293,21,21],"kneelCrunch":[294,295,296,297,298,299,21],"machineCrunch":[300,301,302,303,304,20,21],"legUp":[305,306,307,308,309,310,21],"kneeUp":[305,311,307,312,309,310,21],"captain":[313,314,315,312,309,316,21],"reverseCrunch":[317,318,319,320,321,21,21],"legFloor":[322,323,324,325,326,21,21],"plank":[327,327,328,329,330,21,331],"side":[327,327,332,329,330,21,333],"wheel":[334,335,336,337,338,21,339],"bug":[340,341,342,343,344,21,345],"pallof":[346,347,348,349,350,21,21],"highPress":[15,351,352,18,19,20,21],"lowPress":[15,353,354,18,19,20,21],"rearFly":[48,47,355,356,51,21,52],"concentration":[142,143,357,134,135,20,6],"pulloverMachine":[358,359,360,361,51,20,21],"bulgarian":[116,183,362,185,186,363,364],"swiss":[365,366,367,292,293,21,368],"declineCrunch":[369,370,371,292,293,14,21],"seatedOh":[372,373,108,109,110,374,52],"seatFly":[47,48,375,50,51,376,52],"seatLateral":[111,112,377,114,115,376,52],"lateralOne":[111,112,113,114,115,21,378],"pullOne":[62,63,64,65,66,67,378],"smith":[167,168,379,170,171,380,21],"belt":[167,168,381,170,171,21,382],"goblet":[167,168,383,170,171,21,384],"frontSquat":[385,386,387,170,171,21,21],"arnold":[388,373,389,390,110,374,52],"neutralPress":[106,107,391,109,110,21,52],"closeBench":[0,1,392,3,4,5,6],"kick":[155,156,157,158,135,21,21],"barExt":[159,160,161,162,135,21,21],"sitMachineCurl":[136,137,138,134,135,20,21],"cableCurl":[131,132,133,134,135,21,21],"inverse":[131,132,393,134,135,21,6]};
+function norm531(name){
+  return normalizeExerciseV54(name).replace(/\b(avec|aux|au|a|la|le|les|des|du|de|sur|en|un|une|d|l)\b/g," ")
+    .replace(/\bhalteres?\b/g,"haltere").replace(/\b(pompe|traction|ecarte|elevation|fente|mollet|epaule)s\b/g,"$1").replace(/\s+/g," ").trim();
+}
+const index531=new Map(exerciseLibraryV54.map(x=>[norm531(x.name),x]));
+function match531(name){
+  const n=norm531(name),entry=index531.get(n);
+  if(entry)return entry;
+  const aliases={"squat":"squat barre","developpe couche":"developpe couche barre","developpe incline":"developpe incline barre","developpe militaire":"developpe militaire barre","curl haltere":"curl haltere debout","curl biceps haltere":"curl haltere debout","pompe":"pompe classiques","tirage horizontal poulie basse":"rowing poulie basse","tirage vertical":"tirage vertical prise neutre","presse cuisses 45":"presse cuisses","leg press":"presse cuisses","bench press":"developpe couche barre","hip thrust":"hip thrust barre","souleve terre roumain":"souleve terre roumain barre","planche":"planche abdominale","gainage ventral":"planche abdominale","gainage lateral":"planche laterale","crunch":"crunch sol","lat pulldown":"tirage vertical prise large","leg curl couche":"leg curl allonge","rowing haltere":"rowing haltere unilateral","extension triceps poulie corde":"extension triceps corde","face pull":"face pull corde","developpe couche machine convergente":"developpe machine convergente"};
+  // Ne pas substituer une autre variante sur la seule base du muscle.
+  return index531.get(aliases[n])||index531.get(n.replace(/\b(dumbbells?|dumbbell)\b/g,"haltere").replace(/\bsmith$/,"smith machine"));
+}
+function equipment531(item){
+  const n=norm531(item.name);
+  if(n.includes("smith"))return "Smith machine";
+  if(/swiss/.test(n))return "Swiss ball";
+  if(/poulie|corde|pallof|tirage vertical|extension triceps barre/.test(n))return "Poulie";
+  if(/assiste/.test(n))return "Machine assistée";
+  if(/traction|suspendu/.test(n))return "Barre de traction";
+  if(/dips/.test(n)&&!n.includes("machine"))return "Barres parallèles";
+  if(/chaise romaine/.test(n))return "Chaise romaine";
+  if(/ab wheel/.test(n))return "Roue abdominale";
+  if(/disque/.test(n))return "Disque";
+  if(/pompe lest/.test(n))return "Lest";
+  if(/pieds sureleves/.test(n))return "Support stable";
+  if(/nordic hamstring/.test(n))return "Appui pour chevilles";
+  if(/invers[e]$/.test(n)&&n.includes("rowing"))return "Barre fixe";
+  if(/\bt bar\b/.test(n))return "Barre en T";
+  if(/extension lombaire/.test(n))return "Banc à lombaires";
+  if(/goblet/.test(n))return "Haltère ou kettlebell";
+  if(/spider curl|oiseau banc|curl marteau incline/.test(n))return "Banc incliné et haltères";
+  if(/arnold|curl concentration/.test(n))return "Haltères";
+  if(/crunch decline/.test(n))return "Banc décliné";
+  const type=equipmentV54(item);
+  return type==="Autre matériel"?item.type==="total"?"Barre":"Poids du corps":type;
+}
+function draw531(item,finish){
+  const [a,b,,,,prop,mode]=poses531[item.guide].map(i=>pieces531[i]);
+  const [x,y,h,j,k,l,t,u,e,f,w,v]=(finish?b:a).split(" ").map(Number);
+  const key=item.guide,front=mode==="front"||mode==="single",accent="#61efd0",blue="#86baff",body="#e0eaff",shadow="#667fa6",rail="#627795";
+  const line=(d,c,r)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+r+'"/>';
+  const dot=(a,b,r,c)=>'<circle cx="'+a+'" cy="'+b+'" r="'+r+'" fill="'+c+'"/>';
+  const chain=(x,y,k,l,t,u,c,r)=>line('M'+x+' '+y+'L'+k+' '+l+' '+t+' '+u,c,r);
+  const degree=(x,y)=>Math.atan2(y,x);
+  const angle=front?-Math.PI/2:degree(x-h,y-j);
+  const hx=(front?50:x)+Math.cos(angle)*14,hy=y+Math.sin(angle)*14;
+  const mirror=shape=>'<g transform="translate(100 0) scale(-1 1)">'+shape+'</g>';
+  const legs=/Quadriceps|Fessiers|Ischio|Mollets|Adducteurs|Abducteurs/i.test(item.group);
+  const abs=/Abdo|Gainage/i.test(item.group);
+  const colors=legs?accent:body;
+  let out=line("M0 111H106","#334968",1);
+  if(prop)out+=line(prop,rail,4);
+  if(key==="straight"||key==="pushdown"||key==="kneelCrunch")out+=line("M"+w+" "+v+"L"+(key==="straight"?"99 8":key==="pushdown"?"77 4":"90 3"),rail,1.8);
+  if(key==="pull")out+=line("M50 0V"+(v-2),rail,1.8);
+  if(key==="open"||key==="close")out+=line("M"+t+" "+u+"L"+(key==="open"?"92 107":"-3 107"),rail,1.5);
+  if(mode==="swiss")out+=dot(48,88,22,rail);
+  if(mode==="ball")out+=dot(t,u+17,16,rail);
+  if(mode==="wheel")out+=dot(w,v,12,rail)+dot(w,v,7,"#14233b");
+  if(mode==="bug")out+=chain(31,96,31,80,31,64,shadow,6)+chain(64,96,64,72,88,72,shadow,8);
+  if(mode==="one")out+=chain(h,j,50,82,50,106,shadow,8);
+  if(mode==="floor")out+=chain(h,j,80,87,104,87,shadow,8);
+  if(mode==="under")out+=chain(h,j,63,64,78,87,shadow,8);
+  if(mode==="step")out+=chain(h,j,h-1,j+23,h-4,j+46,shadow,8);
+  if(mode==="split"||mode==="bulgarian")out+=chain(h,j,finish?36:30,finish?103:77,finish?13:18,mode==="split"?105:78,shadow,8);
+  if(!front&&!legs&&!abs&&!['hold','side','bug','wheel'].includes(mode))out+=chain(x-3,y+1,e-5,f+2,w-5,v+2,shadow,6);
+  if(mode==="single")out+=chain(60,y,65,y+16,64,y+32,shadow,6);
+  if(mode==="side")out+=chain(x,y,29,72,29,56,blue,6);
+  if(/legpress|horizontal/.test(key))out+=line('M'+(t+1)+' '+(u-11)+'l'+(key==="horizontal"?"0 23":"16 16"),rail,4);
+  let leg=line('M'+h+' '+j+'L'+k+' '+l,colors,10)+line('M'+k+' '+l+'L'+t+' '+u,legs?blue:shadow,7);
+  const toe=mode==="calf"&&finish?[t+10,u+8]:front?[t-5,u+2]:/Lying|Floor|bridge|lying|bug|legExt|legSit|legUp|legpress|horizontal|calfPress|crunch|thrust/.test(key)&&u<96?[t,u-8]:[t+7,u+1];
+  if(mode==="pressFoot"){
+    out+=line("M73 27L98 52",rail,4);
+    leg=line("M38 77L57 60",body,10)+line("M57 60L"+(finish?"70 46":"75 41"),blue,7);
+    leg+=line(finish?"M70 46L81 40":"M75 41L81 40",accent,5);
+  }else leg+=line('M'+t+' '+u+'L'+toe.join(" "),body,5);
+  out+=leg+(front?mirror(["open","close"].includes(key)?chain(44,59,42,82,40,106,shadow,8):leg):"");
+  out+=line("M"+(front?50:h)+" "+j+"L"+hx+" "+hy,shadow,7);
+  const dx=front?1:-Math.sin(angle),dy=front?0:Math.cos(angle),sx=front?50:x,cx=front?50:h,r=front?12:8;
+  out+='<path d="M'+[sx-dx*r,y-dy*r,cx-dx*6,j-dy*6,cx+dx*6,j+dy*6,sx+dx*r,y+dy*r].join(' ')+'Z" fill="'+(abs?accent:legs?body:blue)+'"/>';
+  out+=dot(cx,j,front?8:7,shadow)+dot(hx,hy,7,body);
+  let arm=chain(x,y,e,f,w,v,legs?shadow:accent,6.6)+dot(x,y,4.7,legs?shadow:accent)+dot(w,v,3,body);
+  if(mode==="load"||mode==="goblet"||(/haltère/.test(item.name)&&front))arm+=dot(w,v,5,"#466289")+dot(w,v,2.4,body);
+  if(key==="pull"||key==="pullOne")arm+=line("M"+w+" "+v+"L50 "+(v-2),body,2);
+  out+=arm+(mode==="front"?mirror(arm):"");
+  if(mode==="belt")out+=line("M"+h+" "+j+"v20",rail,3)+dot(h,j+20,7,blue);
+  if(['squat','smith','frontSquat','good'].includes(key)&&/barre|smith|front squat/i.test(item.name))out+=dot(x+(key==="frontSquat"?6:-5),y-2,7,rail)+dot(x+(key==="frontSquat"?6:-5),y-2,3,body);
+  return out;
+}
+function picture531(item,finish){
+  const id="pose531-"+item.guide+"-"+Number(finish)+(/haltère/i.test(item.name)?"h":/barre|smith|front squat/i.test(item.name)?"b":"");
+  let defs=$("defs531");
+  if(!defs){
+    document.body.insertAdjacentHTML("beforeend",'<svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs id="defs531"></defs></svg>');
+    defs=$("defs531");
+  }
+  if(!$(id)){
+    const node=document.createElementNS("http://www.w3.org/2000/svg","g");
+    node.id=id;node.innerHTML=draw531(item,finish);defs.append(node);
+  }
+  return '<svg aria-hidden="true" viewBox="-12 -14 132 134" fill="none" stroke-linecap="round" stroke-linejoin="round"><use href="#'+id+'"/></svg>';
+}
+function guide531(ex){
+  const item=match531(ex.name),button=el("button",undefined,"guide531");
+  button.type="button";button.setAttribute("aria-haspopup","dialog");
+  button.setAttribute("aria-label",(item?"Voir le mouvement · ":"Rechercher la technique · ")+ex.name);
+  if(item){
+    const sample=el("span",undefined,"sample531");
+    sample.innerHTML=picture531(item,true);button.append(sample);
+  }
+  button.append(el("span",item?"Voir le mouvement":"Chercher une fiche"),el("span","›"));
+  button.onclick=event=>{event.stopPropagation();if(item)open531(item,ex);else library531(ex);};
+  return button;
+}
+function dialog531(title){
+  let dialog=$("guideDialog531");
+  if(!dialog){
+    dialog=el("dialog");dialog.id="guideDialog531";document.body.append(dialog);
+    dialog.setAttribute("aria-labelledby","title531");
+    dialog.onclick=e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)dialog.close();}};
+  }
+  const header=el("div",undefined,"bar531"),h=el("h2",title),close=el("button","×");
+  h.id="title531";close.type="button";close.setAttribute("aria-label","Fermer");close.onclick=()=>dialog.close();
+  header.append(h,close);dialog.replaceChildren(header);
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;close.focus({preventScroll:true});return dialog;
+}
+function open531(item,ex,back){
+  const d=dialog531(ex?.name||item.name);
+  const [,,start,move,avoid]=poses531[item.guide].map(i=>pieces531[i]);
+  const hold=["plank","side"].includes(item.guide);
+  const meta=el("div",undefined,"meta531"),muscle=item.group.split(" - ")[0];
+  const backView=["Dos","Trapèzes","Triceps","Fessiers","Ischio-jambiers","Mollets"].includes(muscle)||item.group.includes("postérieurs");
+  const accent="#56f0c7";
+  const figure=figure530(backView,new Map([[muscle,accent]]));
+  if(muscle==="Trapèzes"||muscle==="Adducteurs"){
+    for(const side of figure.children){
+      const shape=document.createElementNS(figure.namespaceURI,"path");
+      shape.setAttribute("fill",accent);
+      shape.setAttribute("d",muscle==="Trapèzes"?"M79 49L71 47Q66 56 50 61L67 72L79 95Z":"M59 155L78 176L75 202L68 178Z");
+      side.append(shape);
+    }
+  }
+  const caption=el("div");
+  caption.append(el("b",item.group.replace(" - "," · ")),el("small",equipment531(item)));
+  meta.append(figure,caption);d.append(meta);
+  const art=el("div",undefined,"art531");
+  for(const end of hold?[false]:[false,true]){
+    const panel=el("div");panel.innerHTML=picture531(item,end);
+    panel.append(el("span",hold?"Maintien":end?"Arrivée":"Départ"));art.append(panel);
+    if(!end&&!hold)art.append(el("b","→"));
+  }
+  d.append(art);
+  const notes=[];
+  if(ex&&norm531(ex.name)!==norm531(item.name))d.append(el("small","Variante illustrée · "+item.name));
+  if(/marteau|neutre/i.test(item.name))notes.push("Paumes face à face.");
+  if(/supination/.test(item.name))notes.push(item.guide==="row"?"Prise en supination, paumes vers l’avant.":"Prise en supination, paumes vers toi.");
+  if(/unilatéral|unilatérales|unilatéraux/.test(item.name))notes.push("Travaille un côté à la fois.");
+  if(/alterné/i.test(item.name))notes.push("Alterne bras droit et bras gauche.");
+  if(/barre ez/i.test(item.name))notes.push("Saisis les parties coudées de la barre.");
+  if(/pendulum|hack squat/i.test(item.name))notes.push("Cale le dos et les épaules sous les appuis de la machine.");
+  if(/appui thoracique/i.test(item.name))notes.push("Garde le sternum contre le coussin.");
+  if(/inclinées avec haltère/i.test(item.name))notes.push("Tiens un support stable de la main libre et incline le corps.");
+  if(/fentes arrière/i.test(item.name))notes.push("Fais le pas vers l’arrière.");
+  if(/fentes avant/i.test(item.name))notes.push("Fais le pas vers l’avant.");
+  if(/fentes marchées/i.test(item.name))notes.push("Avance en alternant les jambes.");
+  if(/prise large/.test(item.name))notes.push("Espace les mains au-delà des épaules.");
+  if(/prise serrée/.test(item.name)&&item.guide==="pull")notes.push("Rapproche les mains sur la poignée.");
+  if(/inclinés avec/i.test(item.name))notes.push("Incline le dossier du banc.");
+  if(/convergente/.test(item.name))notes.push("Accompagne le rapprochement des poignées.");
+  if(/rowing.*unilatéral/i.test(item.name))notes.push("Prends appui avec la main libre.");
+  if(/assis/.test(item.name))notes.push("Maintiens le bassin en appui sur le siège.");
+  if(/prise pronation|tractions pronation/i.test(item.name))notes.push("Paumes dirigées vers l’avant.");
+  if(/lestées/.test(item.name)&&item.guide==="push")notes.push("Stabilise le lest avant de commencer.");
+  for(const [label,text] of [["Placement",[start,...notes].join(" ")],["Mouvement",move],["Respiration",hold?"Respire régulièrement pendant le maintien.":"Souffle pendant l’effort, inspire au retour."],["À surveiller",avoid]]){
+    const p=el("p");p.append(el("strong",label),document.createTextNode(text));d.append(p);
+  }
+  if(ex?.instructions)d.append(el("p",ex.instructions));
+  d.append(el("small","Schéma simplifié du geste. Les appuis et le matériel varient selon la version. Interromps tout mouvement douloureux."));
+  const link=el("button",back?"Retour à la liste":"Parcourir les exercices","secondary");
+  link.type="button";link.onclick=back||(()=>library531());d.append(link);
+}
+function library531(ex,query="",offset=0){
+  const d=dialog531("Exercices illustrés"),search=el("input"),results=el("div");
+  if(ex){
+    d.append(el("p","Aucune fiche exacte pour « "+ex.name+" ». Cherche le mouvement à consulter."));
+    if(ex.instructions)d.append(el("p",ex.instructions));
+  }
+  search.type="search";search.value=query;search.placeholder="Exercice, muscle ou matériel";search.setAttribute("aria-label",search.placeholder);
+  const count=el("small");
+  d.append(search,count,results);
+  const paint=()=>{
+    results.replaceChildren();
+    const words=normalizeExerciseV54(search.value).split(" ");
+    const choices=exerciseLibraryV54.filter(x=>{
+      const text=normalizeExerciseV54(x.name+" "+x.group+" "+equipment531(x));
+      return words.every(w=>text.includes(w));
+    });
+    count.textContent=choices.length+" exercice"+(choices.length===1?"":"s");
+    let limit=0;
+    const more=el("button","Afficher la suite","secondary");more.type="button";
+    function page(){
+      more.remove();
+      for(const entry of choices.slice(limit,limit+16)){
+        const button=guide531(entry);button.children[1].textContent=entry.name;
+        button.onclick=()=>{const scroll=d.scrollTop;open531(entry,null,()=>library531(ex,search.value,scroll));};
+        results.append(button);
+      }
+      limit+=16;
+      if(limit<choices.length)results.append(more);
+    }
+    more.onclick=page;page();
+    while(offset&&limit<choices.length&&d.scrollHeight<offset+d.clientHeight)page();
+    d.scrollTop=offset;offset=0;
+  };
+  search.oninput=paint;paint();
 }
 
 // FIN DE LA BIBLIOTHEQUE V5.4
@@ -5739,8 +5962,7 @@ function showAlternativesV54(){
 
     ex.group === group &&
 
-    normalizeExerciseV54(ex.name) !==
-      normalizeExerciseV54(original) &&
+    norm531(ex.name) !== norm531(original) &&
 
     (
       equipment === "Tous les matériels" ||
@@ -5772,6 +5994,7 @@ function showAlternativesV54(){
     const card = el("div",undefined,"exercise");
 
     card.appendChild(el("h3",alt.name));
+    card.append(guide531(alt));
 
     card.appendChild(el("p",
       "Matériel : "+equipmentV54(alt)
@@ -8177,8 +8400,7 @@ function showGuidedAlternativesV565(box, index) {
 
         alt.group === family.value &&
 
-        normalizeExerciseV54(alt.name) !==
-          normalizeExerciseV54(ex.name) &&
+        norm531(alt.name) !== norm531(ex.name) &&
 
         (
 
@@ -8211,6 +8433,7 @@ function showGuidedAlternativesV565(box, index) {
       card.style.marginBottom = "10px";
 
       card.appendChild(el("h3", alt.name));
+      card.append(guide531(alt));
 
       card.appendChild(
 
@@ -9879,6 +10102,7 @@ async function showOfflineViewV58() {
         );
 
         card.appendChild(el("h3", ex.name));
+        card.append(guide531(ex));
 
         card.appendChild(
           el("p", ex.muscle_group || "")
@@ -10785,8 +11009,7 @@ function addOfflineAlternativesV587(card, index, exercise) {
   const alternatives = exerciseLibraryV54.filter(
     item =>
       item.group === family &&
-      normalizeExerciseV54(item.name) !==
-        normalizeExerciseV54(exercise.name)
+      norm531(item.name) !== norm531(exercise.name)
   );
 
   if (!family || !alternatives.length) {
@@ -10844,10 +11067,12 @@ function addOfflineAlternativesV587(card, index, exercise) {
       }
 
       filtered.forEach(alternative => {
-
+        const option=el("div",undefined,"alt531");
+        option.append(el("strong",alternative.name),guide531(alternative));
+        list.append(option);
         offlineButtonV58(
-          list,
-          alternative.name,
+          option,
+          "Choisir",
           async () => {
 
             if (!confirm(
@@ -23413,6 +23638,8 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   const plan=div("plan519"),performance=el("section",undefined,"v519");
   sessionBoxV55.classList.add("v519");
   unifiedTrainingButtonV581.before(plan);
+  const browse531=btn("Bibliothèque des exercices",()=>library531());
+  browse531.id="browse531";sessionBoxV55.append(browse531);
   sessionBoxV55.after(performance);
   const next529=el("button");
   next529.type="button";next529.id="next529";next529.hidden=true;
@@ -23468,7 +23695,10 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       b.setAttribute("aria-pressed",String(i===index));cards.append(b);
     });
     const details=el("details"),list=el("ol");
-    for(const ex of day.exercises)list.append(el("li",ex.name+" · "+ex.sets+" × "+ex.reps_min+"–"+ex.reps_max));
+    for(const ex of day.exercises){
+      const item=el("li",ex.name+" · "+ex.sets+" × "+ex.reps_min+"–"+ex.reps_max);
+      item.append(guide531(ex));list.append(item);
+    }
     details.append(el("summary","Aperçu de la séance sélectionnée"),list);
     plan.append(kicker("Aujourd’hui · à toi de choisir"),cards,details);
     unifiedTrainingButtonV581.textContent="Ouvrir la séance "+(index+1);
@@ -24436,7 +24666,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     const recovery=recovery527(ex,memory);
     if(!p.blocked)title.append(el("small","Repos prévu · "+time527(recovery.seconds)+" · "+recovery.source));
     target530(title,ex.name);
-    panel.append(title);
+    panel.append(title,guide531(ex));
     if(!done.length&&!p.priority&&feel==="normal"){
       const option=w.planned_exercises.findIndex((x,k)=>{
         if(w.exercise_states[k]||k===i||series524(w,k).length||!priority524(muscles524(x.name)?.[1]||[],priorities))return false;
@@ -25001,6 +25231,42 @@ html.light528 :is(.map530,#gym524){--skin530:#d0daea;--idle530:#99abc3;--line530
  .pair530 [data-group]{transition:stroke .18s,fill .18s}
  .detail530{transition:border-color .2s}
 }
+</style>
+<style>
+body:has(#guideDialog531[open]){overflow:hidden}
+html body :is(#dashboard,#activeProgram,#gym524,#guideDialog531,main) button.guide531{
+ display:flex!important;align-items:center;gap:10px;width:100%;margin:7px 0;padding:4px 10px 4px 5px!important;border-radius:14px!important;
+ min-height:46px;color:var(--txt528)!important;background:color-mix(in srgb,var(--soft528) 84%,#57bfff 6%)!important;
+ font-size:13px!important;font-weight:630;line-height:1.32;text-align:left;border:1px solid var(--edge528)!important;box-shadow:none;white-space:normal
+}
+.guide531 .sample531{display:grid;place-items:center;flex:none;width:44px;height:40px;border-radius:10px;background:linear-gradient(145deg,#283d5d,#0e172c)}
+html body button.guide531 .sample531 svg{width:41px!important;height:41px!important;margin:0!important;display:block}
+.guide531>span:last-child{font-size:22px;color:var(--dim528);margin-left:auto}
+#gym524 .alt531{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 6px;padding:12px 0;border-top:1px solid var(--edge528)}
+#gym524 .alt531>strong{grid-column:1/-1;font-size:15px;color:var(--txt528)}
+#gym524 .alt531 button.secondary{margin:0;padding:8px;min-height:44px;width:auto;font-size:13px}
+#dashboard #browse531{background:none!important;color:var(--premium-accent)!important;font-size:14px;min-height:44px;margin:6px 0 0;padding:6px}
+#guideDialog531{position:fixed;inset:0;margin:auto;padding:0 18px 18px;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;width:min(440px,94vw);max-width:94vw;background:var(--card528);color:var(--txt528);border:1px solid var(--edge528);border-radius:24px;box-shadow:0 24px 70px #0005;text-align:left}
+#guideDialog531::backdrop{background:#050a18a6;backdrop-filter:blur(8px)}
+#guideDialog531 .bar531{background:var(--card528);position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 9px;z-index:1}
+#guideDialog531 .bar531 button{width:42px;height:42px;min-height:42px;flex-shrink:0;margin:0;padding:0;font:24px/1 system-ui;background:var(--soft528);color:var(--txt528);border-radius:50%}
+#guideDialog531 h2{color:inherit;font-size:20px;letter-spacing:-.6px;line-height:1.2;overflow-wrap:anywhere;margin:0}
+#guideDialog531 small{display:block;color:var(--dim528);font-size:12px;line-height:1.45}
+#guideDialog531 p{font-size:14px;line-height:1.47;color:var(--txt528);margin:13px 0;overflow-wrap:anywhere}
+#guideDialog531 strong{display:block;font-size:13px;color:var(--hit528);margin-bottom:2px}
+#guideDialog531 input,#guideDialog531 button.secondary{color:var(--txt528);background:var(--soft528);border:1px solid var(--edge528);min-height:46px;font-size:16px}
+#guideDialog531 input::placeholder{color:var(--dim528)}
+#guideDialog531 input{margin:5px 0 12px}
+.art531{display:flex;justify-content:center;align-items:center;border:1px solid #536e9133;border-radius:18px;background:radial-gradient(ellipse at 50% 0,#223859,#0c192c);margin:14px 0;color:#dcecff;padding:8px 4px 13px}
+.art531 div{text-align:center;width:45%;font-size:12px;font-weight:650}
+.art531 svg{display:block;width:100%;max-height:180px;margin:0 auto}
+.art531 b{font-size:22px;color:#68ead3}
+@media(prefers-reduced-motion:no-preference){#guideDialog531[open]{animation:enter528 .2s ease-out}}
+.meta531{display:flex;align-items:center;gap:12px;margin:2px 0 10px}
+.meta531 svg{height:61px;width:48px;flex-shrink:0;border-radius:12px;background:#101d31;--skin530:#32445b;--idle530:#617794;padding:3px}
+.meta531 b{font-size:14px;line-height:1.4;color:var(--txt528)}
+.meta531 small{margin-top:3px}
+#guideDialog531 .art531{margin-top:10px}
 </style>
 </body>
 </html>
