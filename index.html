@@ -1843,8 +1843,6 @@ const memoryBoxV3 = el("div", undefined, "exercise");
 $("weightType").after(memoryBoxV3);
 
 let memoryRequestV3 = 0;
-let restTimerV3 = null;
-let restEndV3 = 0;
 let recommendedRestV3 = 90;
 
 async function getExerciseMemoryV3(exercise, type) {
@@ -2194,79 +2192,6 @@ $("adaptExercise").onclick = () =>
       }, ""
     );
   });
-
-// CHRONOMETRE DE RECUPERATION
-
-const timerBoxV3 = el("div", undefined, "exercise");
-$("addSet").after(timerBoxV3);
-
-timerBoxV3.appendChild(
-  el("h3", "⏱️ Chronomètre de récupération")
-);
-
-const timerDisplayV3 = el("h2", "01:30");
-timerDisplayV3.style.textAlign = "center";
-timerDisplayV3.style.color = "#c1ed85";
-timerBoxV3.appendChild(timerDisplayV3);
-
-const timerDurationV3 = document.createElement("select");
-
-[30,45,60,75,90,120,150,180,240,300].forEach(s => {
-  const option = el("option", s + " secondes");
-  option.value = s;
-  timerDurationV3.appendChild(option);
-});
-
-timerDurationV3.value = "90";
-timerBoxV3.appendChild(timerDurationV3);
-
-function stopTimerV3() {
-  clearInterval(restTimerV3);
-  restTimerV3 = null;
-}
-
-function displayTimerV3(seconds) {
-  timerDisplayV3.textContent =
-    String(Math.floor(seconds / 60)).padStart(2,"0") +
-    ":" +
-    String(seconds % 60).padStart(2,"0");
-}
-
-function startTimerV3(seconds) {
-  stopTimerV3();
-
-  restEndV3 = Date.now() + seconds * 1000;
-
-  const tick = () => {
-    const remaining = Math.max(
-      0, Math.ceil((restEndV3 - Date.now()) / 1000)
-    );
-
-    displayTimerV3(remaining);
-
-    if (remaining === 0) {
-      stopTimerV3();
-      timerDisplayV3.textContent = "✓ Repos terminé";
-      if (navigator.vibrate) navigator.vibrate(300);
-    }
-  };
-
-  restTimerV3 = setInterval(tick, 250);
-  tick();
-}
-
-addButton(timerBoxV3, "Démarrer le repos", async () => {
-  startTimerV3(Number(timerDurationV3.value));
-}, "");
-
-addButton(timerBoxV3, "Utiliser le repos recommandé", async () => {
-  startTimerV3(recommendedRestV3);
-});
-
-addButton(timerBoxV3, "Arrêter / Réinitialiser", async () => {
-  stopTimerV3();
-  displayTimerV3(Number(timerDurationV3.value));
-});
 
 // MODIFICATION ET SUPPRESSION DES DONNEES
 
@@ -3619,61 +3544,12 @@ function refreshCurrentAnatomyV32() {
   }
 }
 
-// SYNCHRONISATION DU CHRONOMETRE
-
-let lastTimerContextV32 = "";
-
-function syncTimerV32() {
-
-  if(!user || restTimerV3 !== null) return;
-
-  const seconds = Number(recommendedRestV3);
-
-  if(!Number.isFinite(seconds) ||
-     seconds < 15 || seconds > 600) return;
-
-  const context =
-    value("exercise")+"|"+
-    value("weightType")+"|"+seconds;
-
-  if(context === lastTimerContextV32) return;
-
-  lastTimerContextV32 = context;
-
-  const exists = [...timerDurationV3.options]
-    .some(option=>Number(option.value)===seconds);
-
-  if(!exists) {
-
-    const option = el(
-      "option",seconds+" secondes"
-    );
-
-    option.value = String(seconds);
-
-    timerDurationV3.appendChild(option);
-  }
-
-  timerDurationV3.value = String(seconds);
-
-  displayTimerV3(seconds);
-}
-
-timerDurationV3.addEventListener("change",()=>{
-
-  if(restTimerV3 === null) {
-    displayTimerV3(
-      Number(timerDurationV3.value)
-    );
-  }
-});
 
 setInterval(()=>{
 
   if(!user) return;
 
   refreshCurrentAnatomyV32();
-  syncTimerV32();
 
 },500);
 
@@ -3683,97 +3559,6 @@ document.querySelector("header h1").textContent =
   "MAX COACH AI V3.2";
 
 // FIN DE LA V3.2
-// ==========================================
-// MAX COACH AI V3.2.1
-// CORRECTION DU CHRONOMETRE
-// ==========================================
-
-function applyRestV321(seconds) {
-
-  seconds = Number(seconds);
-
-  if (!Number.isFinite(seconds) ||
-      seconds < 15 || seconds > 600) return;
-
-  recommendedRestV3 = seconds;
-
-  if (restTimerV3 !== null) return;
-
-  const exists = [...timerDurationV3.options]
-    .some(o => Number(o.value) === seconds);
-
-  if (!exists) {
-    const option = document.createElement("option");
-    option.value = String(seconds);
-    option.textContent = seconds + " secondes";
-    timerDurationV3.appendChild(option);
-  }
-
-  timerDurationV3.value = String(seconds);
-  displayTimerV3(seconds);
-}
-
-document.addEventListener("click", async event => {
-
-  const button = event.target.closest("button");
-
-  if (!button) return;
-
-  if (button.textContent.trim() !==
-      "Commencer mon exercice") return;
-
-  const card = button.closest(".exercise");
-
-  if (!card) return;
-
-  const name = card.querySelector("h3")?.textContent;
-
-  const exercises = program?.program?.days
-    ?.flatMap(day => day.exercises) || [];
-
-  const exercise = exercises.find(
-    ex => ex.name === name
-  );
-
-  if (!exercise) return;
-
-  const type = resolveWeightTypeV31(exercise);
-
-  let seconds = exercise.rest_seconds ?? 90;
-
-  try {
-
-    if (type) {
-      const memory = await getExerciseMemoryV3(
-        name, type
-      );
-
-      seconds = memory?.rest_seconds ?? seconds;
-    }
-
-  } catch (e) {
-    console.warn(e);
-  }
-
-  for (let i = 1; i <= 30; i++) {
-
-    setTimeout(() => {
-
-      if (value("exercise") === name &&
-          restTimerV3 === null) {
-
-        applyRestV321(seconds);
-      }
-
-    }, i * 100);
-  }
-
-}, true);
-
-document.querySelector("header h1").textContent =
-  "MAX COACH AI V3.2.1";
-
-// FIN DE LA V3.2.1
  // ==========================================
 // MAX COACH AI V4.0
 // STATISTIQUES NUTRITIONNELLES ET PHYSIQUES
@@ -5297,9 +5082,6 @@ if (themeMetaV53) {
   themeMetaV53.content = "#10131c";
 }
 
-// COULEUR DU CHRONOMETRE
-
-timerDisplayV3.style.color = "#60caff";
 
 // COULEURS DES GRAPHIQUES PHYSIQUES
 
@@ -5883,20 +5665,6 @@ async function selectExerciseV54(alt,original,target,permanent){
 
   recommendedRestV3 = rest;
 
-  if(restTimerV3 === null){
-
-    if(![...timerDurationV3.options].some(
-      option=>Number(option.value)===rest
-    )){
-      const option = el("option",rest+" secondes");
-      option.value = String(rest);
-      timerDurationV3.appendChild(option);
-    }
-
-    timerDurationV3.value = String(rest);
-    displayTimerV3(rest);
-
-  }
 
   replacementTarget = null;
 
@@ -7546,35 +7314,6 @@ async function openGuidedExerciseV56(index, scroll = true) {
 
     90;
 
-  if (restTimerV3 === null) {
-
-    const seconds = recommendedRestV3;
-
-    if (![...timerDurationV3.options].some(
-
-      option => Number(option.value) === seconds
-
-    )) {
-
-      const option = el(
-
-        "option",
-
-        seconds + " secondes"
-
-      );
-
-      option.value = String(seconds);
-
-      timerDurationV3.appendChild(option);
-
-    }
-
-    timerDurationV3.value = String(seconds);
-
-    displayTimerV3(seconds);
-
-  }
 
   openedExerciseV56 = session.id + "|" + index;
 
@@ -8985,26 +8724,6 @@ async function loadTargetsV57() {
 
   recommendedRestV3 = rest;
 
-  if (restTimerV3 === null) {
-
-    if (![...timerDurationV3.options].some(
-      option => Number(option.value) === rest
-    )) {
-
-      const option = el(
-        "option",
-        rest + " secondes"
-      );
-
-      option.value = String(rest);
-
-      timerDurationV3.appendChild(option);
-    }
-
-    timerDurationV3.value = String(rest);
-
-    displayTimerV3(rest);
-  }
 
 }
 
@@ -10449,7 +10168,6 @@ async function persistWorkoutV58(workout) {
   });
 
   offlineWorkoutV58 = record;
-  restAlerts525.change(record);
 
   return record;
 
@@ -11063,195 +10781,6 @@ if (!navigator.onLine) {
 
 // ==========================================
 // MAX COACH AI V5.8 - PARTIE 7
-// ALTERNATIVES ET CHRONOMETRE HORS CONNEXION
-// ==========================================
-
-let offlineRestIntervalV587 = null;
-let offlineRestEndV587 = 0;
-let offlineRestContextV587 = "";
-
-// CHRONOMETRE LOCAL
-
-function addOfflineTimerV587(card, seconds, context) {
-
-  if (offlineRestContextV587 !== context) {
-
-    clearInterval(offlineRestIntervalV587);
-    offlineRestIntervalV587 = null;
-    offlineRestEndV587 = 0;
-    offlineRestContextV587 = context;
-
-  }
-
-  const timer = el("div", undefined, "exercise");
-
-  timer.style.textAlign = "center";
-
-  timer.appendChild(
-    el("h3", "⏱️ Chronomètre de repos")
-  );
-
-  const display = el("div");
-
-  display.style.fontSize = "42px";
-  display.style.fontWeight = "bold";
-  display.style.color = "#60caff";
-  display.style.fontVariantNumeric = "tabular-nums";
-
-  timer.appendChild(display);
-
-  const duration = el("select");
-
-  const recommended = Number(seconds) || 90;
-
-  const durations = [...new Set([
-    30, 45, 60, 90, 120, 150,
-    180, 240, 300, recommended
-  ])].sort((a, b) => a - b);
-
-  durations.forEach(value => {
-
-    const option = el(
-      "option",
-      value + " secondes" +
-      (value === recommended ? " · recommandé" : "")
-    );
-
-    option.value = String(value);
-
-    duration.appendChild(option);
-
-  });
-
-  duration.value = String(recommended);
-
-  timer.appendChild(duration);
-
-  function showTime(value) {
-
-    const remaining = Math.max(0, Math.ceil(value));
-
-    display.textContent =
-      String(Math.floor(remaining / 60))
-        .padStart(2, "0") +
-      ":" +
-      String(remaining % 60)
-        .padStart(2, "0");
-
-  }
-
-  function tick() {
-
-    const remaining = Math.max(
-      0,
-      Math.ceil((offlineRestEndV587 - Date.now()) / 1000)
-    );
-
-    showTime(remaining);
-
-    if (remaining === 0) {
-
-      clearInterval(offlineRestIntervalV587);
-
-      offlineRestIntervalV587 = null;
-      offlineRestEndV587 = 0;
-
-      display.style.color = "#72dfb3";
-
-      if (navigator.vibrate) {
-        navigator.vibrate(200);
-      }
-
-    }
-
-  }
-
-  function startTimer(value) {
-
-    clearInterval(offlineRestIntervalV587);
-
-    offlineRestEndV587 =
-      Date.now() + Number(value) * 1000;
-
-    display.style.color = "#60caff";
-
-    tick();
-
-    offlineRestIntervalV587 =
-      setInterval(tick, 250);
-
-  }
-
-  duration.onchange = () => {
-
-    if (!offlineRestEndV587) {
-
-      showTime(Number(duration.value));
-
-    }
-
-  };
-
-  offlineButtonV58(
-    timer,
-    "▶️ Démarrer le repos",
-    async () => startTimer(duration.value)
-  );
-
-  offlineButtonV58(
-    timer,
-    "🎯 Utiliser le repos recommandé",
-    async () => {
-
-      duration.value = String(recommended);
-
-      startTimer(recommended);
-
-    },
-    "secondary"
-  );
-
-  offlineButtonV58(
-    timer,
-    "↺ Réinitialiser",
-    async () => {
-
-      clearInterval(offlineRestIntervalV587);
-
-      offlineRestIntervalV587 = null;
-      offlineRestEndV587 = 0;
-
-      display.style.color = "#60caff";
-
-      showTime(Number(duration.value));
-
-    },
-    "secondary"
-  );
-
-  clearInterval(offlineRestIntervalV587);
-
-  offlineRestIntervalV587 = null;
-
-  if (offlineRestEndV587 > Date.now()) {
-
-    tick();
-
-    offlineRestIntervalV587 =
-      setInterval(tick, 250);
-
-  } else {
-
-    offlineRestEndV587 = 0;
-
-    showTime(recommended);
-
-  }
-
-  card.appendChild(timer);
-
-}
-
 // ALTERNATIVES LOCALES
 
 function addOfflineAlternativesV587(card, index, exercise) {
@@ -11446,73 +10975,6 @@ renderOfflineTrainingV58 = async function() {
     small.style.marginBottom = "8px";
 
   }
-
-  const workout = offlineWorkoutV58;
-
-  const index = workout?.current_exercise_index ?? -1;
-
-  if (!workout || index < 0) {
-
-    clearInterval(offlineRestIntervalV587);
-
-    offlineRestIntervalV587 = null;
-    offlineRestEndV587 = 0;
-    offlineRestContextV587 = "";
-
-    return;
-
-  }
-
-  const exercise = workout.planned_exercises[index];
-
-  const card = [...box.children].find(
-    item => item.classList.contains("exercise")
-  );
-
-  if (!card || !exercise) return;
-
-  const database = await openOfflineDatabaseV58();
-
-  const snapshot = await new Promise((resolve, reject) => {
-
-    const request = database
-      .transaction("memories", "readonly")
-      .objectStore("memories")
-      .get([workout.user_id, "snapshot"]);
-
-    request.onsuccess = () =>
-      resolve(request.result || null);
-
-    request.onerror = () => reject(request.error);
-
-  });
-
-  if (!card.isConnected ||
-      offlineWorkoutV58?.id !== workout.id ||
-      offlineWorkoutV58?.current_exercise_index !== index ||
-      offlineWorkoutV58?.planned_exercises[index]?.name !==
-        exercise.name) return;
-
-  const memory =
-    (snapshot?.recommendations || []).find(
-      item =>
-        item.exercise === exercise.name &&
-        item.weight_type === exercise.weight_type
-    );
-
-  const seconds = restRecommendationV5151(exercise, memory, (workout.sets||[]).filter(r=>r.exercise===exercise.name && r.weight_type===exercise.weight_type));
-
-  addOfflineAlternativesV587(
-    card,
-    index,
-    exercise
-  );
-
-  addOfflineTimerV587(
-    card,
-    seconds,
-    workout.id + "|" + index + "|" + exercise.name
-  );
 
 };
 
@@ -13040,53 +12502,6 @@ workoutStyleV5103.textContent = `
 }
 
 
-/* CHRONOMETRE PREMIUM */
-
-.premiumTimerV5103 {
-  background: linear-gradient(
-    145deg,
-    #14243a,
-    #101827
-  ) !important;
-
-  border: 1px solid #60caff25 !important;
-  border-radius: 22px !important;
-  padding: 16px !important;
-  margin: 16px 0 !important;
-}
-
-.premiumTimerV5103 h3 {
-  font-size: 14px;
-  color: #a4afc4;
-  font-weight: 600;
-  margin: 0 0 12px;
-}
-
-.premiumTimerV5103 select {
-  font-size: 13px;
-  text-align: center;
-}
-
-.premiumTimerV5103 button {
-  font-size: 13px;
-  min-height: 44px;
-}
-
-.timerControlsV5103 {
-  display: grid;
-  grid-template-columns: 1fr 48px;
-  gap: 8px;
-}
-
-.timerControlsV5103 button:first-child {
-  background: #60caff !important;
-  color: #101827 !important;
-}
-
-.timerControlsV5103 button:last-child {
-  background: #273247 !important;
-  color: white !important;
-}
 
 
 /* VALIDATION DES SERIES */
@@ -13259,62 +12674,6 @@ function styleWorkoutV5103() {
 
 
 // ==========================================
-// HABILLAGE DU CHRONOMETRE EXISTANT
-// ==========================================
-
-const previousTimerV5103 =
-  addOfflineTimerV587;
-
-addOfflineTimerV587 = function(
-  card, seconds, context
-) {
-
-  previousTimerV5103(
-    card, seconds, context
-  );
-
-  const timer = card.lastElementChild;
-
-  if (!timer) return;
-
-  timer.classList.add(
-    "premiumTimerV5103"
-  );
-
-  const buttons = [
-    ...timer.querySelectorAll("button")
-  ];
-
-  if (buttons.length !== 3) return;
-
-  const [start, recommended, reset] =
-    buttons;
-
-  const controls = el(
-    "div",
-    undefined,
-    "timerControlsV5103"
-  );
-
-  start.textContent = "▶ Démarrer";
-
-  reset.textContent = "↺";
-
-  reset.setAttribute(
-    "aria-label",
-    "Réinitialiser le chronomètre"
-  );
-
-  recommended.textContent =
-    "Utiliser le repos recommandé";
-
-  timer.appendChild(controls);
-
-  controls.append(start, reset);
-
-  timer.appendChild(recommended);
-
-};
 
 
 // ==========================================
@@ -13455,18 +12814,6 @@ finishingStyleV5104.textContent = `
   vertical-align: middle;
 }
 
-.premiumTimerV5103 {
-  padding: 12px !important;
-  margin: 10px 0 !important;
-}
-
-.premiumTimerV5103 h3 {
-  margin-bottom: 5px;
-}
-
-.premiumTimerV5103 select {
-  margin: 5px 0;
-}
 
 .premiumWorkoutV5103 textarea {
   min-height: 60px;
@@ -13510,10 +12857,6 @@ function workoutIconV5104(name) {
       <path d="m8 12 3 3 5-6"/>
     `,
 
-    timer: `
-      <circle cx="12" cy="14" r="8"/>
-      <path d="M12 10v4l3 2M9 2h6M12 2v4"/>
-    `,
 
     history: `
       <path d="M3 12a9 9 0 1 1 3 7"/>
@@ -13693,25 +13036,6 @@ function finishWorkoutDesignV5104() {
     b.textContent.includes("Remplacer cet exercice")
   );
 
-  const timer = card.querySelector(
-    ".premiumTimerV5103"
-  );
-
-  if (timer && add) {
-
-    add.after(timer);
-
-    const heading = timer.querySelector("h3");
-
-    if (heading) {
-
-      heading.innerHTML =
-        workoutIconV5104("timer") +
-        " Chronomètre de repos";
-
-    }
-
-  }
 
   if (save) {
 
@@ -15838,34 +15162,6 @@ multicolorSportV5110.textContent = `
 }
 
 
-/* CHRONOMETRE ORANGE */
-
-.premiumTimerV5103 {
-  background: linear-gradient(
-    145deg, #392d29, #24232d
-  ) !important;
-
-  border: 1px solid #ffb66d35 !important;
-  border-radius: 18px !important;
-}
-
-.premiumTimerV5103 h3,
-.premiumTimerV5103 h3 svg,
-.premiumTimerV5103 strong {
-  color: #ffb66d !important;
-}
-
-.premiumTimerV5103 button:not(.secondary) {
-  background: linear-gradient(
-    135deg, #ffad60, #ffd09b
-  ) !important;
-
-  color: #302014 !important;
-}
-
-.premiumTimerV5103 select {
-  border-color: #ffb66d35 !important;
-}
 
 
 /* COULEURS DES CHAMPS DE SERIES */
@@ -23353,13 +22649,6 @@ function sportReportV515(rows, now = Date.now()) {
 
 const sportPanelV515=el('details',undefined,'entry');sportPanelV515.appendChild(el('summary','Progression et récupération'));programSectionV5108.before(sportPanelV515); sportPanelV515.classList.add("sportFoldV5108");
 const sportBodyV515=el('div');sportPanelV515.appendChild(sportBodyV515);
-function restRecommendationV5151(exercise,memory,sets=[]){
- const name=String(exercise.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const compound=/developpe|squat|presse|tirage|rowing|traction|souleve|pompe|fente|hip thrust|bench press|deadlift|leg press/.test(name);
- const valid=[exercise.rest_seconds,memory?.rest_seconds].map(Number).filter(x=>Number.isFinite(x)&&x>=15&&x<=600);
- const hard=sets.some(r=>r.rir!=null&&Number(r.rir)<=1);
- return Math.min(600,Math.max(compound?180:120,...valid,compound&&hard?240:0));
-}
 function renderCoachTextV5151(box,answer){
  box.replaceChildren();for(const line of String(answer).split('\n')){const p=el('div');p.style.minHeight='0.5em';for(const [i,part] of line.split(/\*\*([^*]+)\*\*/g).entries()){if(i%2)p.appendChild(el('strong',part));else p.appendChild(document.createTextNode(part.replace(/`([^`]+)`/g,'$1')));}box.appendChild(p);}
 }
@@ -23401,7 +22690,7 @@ diagnosticPanelV515.appendChild(el('summary','Diagnostic local — tests V5.15')
 diagnosticPanelV515.appendChild(el('p','Simulations fictives en mémoire uniquement. Aucun historique modifié, aucune requête Gemini.'));
 const diagnosticResultV515=el('div');
 const diagnosticButtonV515=el('button','Lancer les tests locaux');diagnosticButtonV515.type='button';
-diagnosticButtonV515.addEventListener('click',()=>{diagnosticResultV515.replaceChildren();try{const tests=runSportDiagnosticsV515();diagnosticResultV515.appendChild(el('h3',tests.filter(x=>x[1]).length+'/'+tests.length+' tests réussis'));for(const [name,ok,detail] of tests)diagnosticResultV515.appendChild(el('p',(ok?'✓ ':'✗ ')+name+' — '+detail));diagnosticResultV515.appendChild(el('p','Le chronomètre réel reste à vérifier séparément pendant une séance.'));}catch(e){diagnosticResultV515.textContent='Erreur du diagnostic : '+e.message;}});
+diagnosticButtonV515.addEventListener('click',()=>{diagnosticResultV515.replaceChildren();try{const tests=runSportDiagnosticsV515();diagnosticResultV515.appendChild(el('h3',tests.filter(x=>x[1]).length+'/'+tests.length+' tests réussis'));for(const [name,ok,detail] of tests)diagnosticResultV515.appendChild(el('p',(ok?'✓ ':'✗ ')+name+' — '+detail));}catch(e){diagnosticResultV515.textContent='Erreur du diagnostic : '+e.message;}});
 diagnosticPanelV515.append(diagnosticButtonV515,diagnosticResultV515);settingsV5106.appendChild(diagnosticPanelV515);
 
 
@@ -24099,9 +23388,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
 #dashboard #page-sport .v519 ol{padding-left:22px;line-height:1.55;font-size:14px}
 #dashboard .v519 .exercise519{margin-top:12px;background:#101b2b;border:1px solid #ffffff0e;border-radius:15px;padding:12px}
 #dashboard .v519 select{font-size:16px}
-.premiumTimerV5103>div:first-of-type{font-size:clamp(50px,14vw,66px)!important;letter-spacing:-2px;line-height:1.2}
-#clock519{position:fixed;z-index:110;bottom:calc(12px + env(safe-area-inset-bottom));right:16px;width:auto;min-width:122px;background:#9bdcff;color:#091929;padding:11px 16px;border:1px solid #d6f1ff;box-shadow:0 5px 24px #040e20aa;font-size:18px;font-variant-numeric:tabular-nums;border-radius:30px}
-#clock519[hidden],#dashboard [hidden]{display:none!important}
+#dashboard [hidden]{display:none!important}
 @media(max-width:379px){#dashboard .v519 .tile519{padding:9px 6px}#dashboard .v519 .tiles519{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 @media (max-width:365px){#dashboard #page-nutrition .jump518{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -24191,18 +23478,6 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       select.dispatchEvent(new Event("change",{bubbles:true}));
     }
   };
-  const clock=btn("",()=>offlineViewV58.querySelector(".premiumTimerV5103")?.scrollIntoView({block:"center"}));
-  clock.id="clock519";clock.hidden=true;document.body.append(clock);
-  function clockTick(){
-    const rest=Math.ceil((offlineRestEndV587-Date.now())/1000);
-    const timer=offlineViewV58.hidden||!offlineWorkoutV58||rest<=0?null:offlineViewV58.querySelector(".premiumTimerV5103");
-    const bounds=timer?.getBoundingClientRect();
-    clock.hidden=!bounds || (bounds.top>=0 && bounds.top+120<innerHeight);
-    if(clock.hidden)return;
-    const label="Repos  "+Math.floor(rest/60)+":"+String(rest%60).padStart(2,"0");
-    if(label!==clock.textContent)clock.textContent=label;
-  }
-  setInterval(()=>{if(!document.hidden && (offlineRestEndV587 || !clock.hidden))clockTick();},400);
   let exerciseKey="";
   function paintPerformance(rows){
     const report=sportReportV515(rows);
@@ -24897,43 +24172,6 @@ function advance524(w,i,state){
   w.exercise_states[i]=state;
   w.current_exercise_index=nextOfflineExerciseV58(w);
 }
-let sound524,tick524;
-function timer524(panel,w){
-  clearInterval(tick524);
-  if(!w.rest524||w.rest524<Date.now()-3000)return;
-  const timer=el("div",undefined,"rest524"),clock=el("strong"),label=el("span","Repos");
-  timer.setAttribute("role","timer");
-  timer.append(label,clock);
-  panel.append(timer);
-  const stop=offlineButtonV58(timer,"Passer",async()=>{
-    const fields=[...panel.querySelectorAll("input,textarea,details,select")];
-    const draft=fields.map(f=>[f.value,f.checked,f.open]);
-    await commit524(w,d=>{d.rest524=0;});
-    $("gym524")?.querySelectorAll("input,textarea,details,select").forEach((f,j)=>{
-      const [v,c,o]=draft[j]||[];
-      if(v!==undefined)f.value=v;
-      if(c!==undefined)f.checked=c;
-      if(o!==undefined)f.open=o;
-    });
-  },"secondary");
-  function tick(){
-    if(!timer.isConnected||offlineViewV58.hidden){clearInterval(tick524);return;}
-    const left=Math.max(0,Math.ceil((w.rest524-Date.now())/1000));
-    clock.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
-    if(left)return;
-    clearInterval(tick524);timer.classList.add("ready524");
-    label.textContent="Repos terminé";stop.textContent="OK";
-    if(Date.now()-w.rest524>3000||offlineWorkoutV58?.rest524!==w.rest524||offlineWorkoutV58?.status!=="in_progress")return;
-    restAlerts525.local(w).catch(()=>{});
-    navigator.vibrate?.([180,80,180]);
-    if(sound524?.state==="running"){
-      const tone=sound524.createOscillator(),gain=sound524.createGain();
-      gain.gain.value=.09;tone.frequency.value=740;tone.connect(gain);gain.connect(sound524.destination);
-      tone.start();tone.stop(sound524.currentTime+.36);
-    }
-  }
-  tick524=setInterval(tick,250);tick();
-}
 function gym524(box,w,snapshot,workouts,priorities){
   const i=w.current_exercise_index,ex=w.planned_exercises[i];
   const history=history524(snapshot,workouts,w);
@@ -24943,8 +24181,6 @@ function gym524(box,w,snapshot,workouts,priorities){
     const record=record524(previous,[...history,...w.sets.slice(0,-1)]);
     panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+previous.weight_kg+" kg × "+previous.reps,"saved524"));
   }
-  timer524(panel,w);
-  restAlerts525.mount(panel,w);
   if(ex){
     const memory=snapshot?.recommendations?.find(r=>r.exercise===ex.name&&r.weight_type===ex.weight_type);
     const done=series524(w,i),last=done.at(-1);
@@ -25012,7 +24248,6 @@ function gym524(box,w,snapshot,workouts,priorities){
         for(const input of [kg,reps,rir]){
           if((input!==rir&&input.value==="")||!input.checkValidity()){input.focus();throw Error("Vérifie la charge, les répétitions et le RIR.");}
         }
-        try{sound524??=new AudioContext();sound524.resume().catch(()=>{});}catch{}
         const set={id:crypto.randomUUID(),planned_exercise_index:i,exercise:ex.name,weight_type:ex.weight_type,
           set_number:done.length+1,weight_kg:+kg.value,reps:+reps.value,rir:rir.value===""?null:+rir.value,
           difficulty:difficulty.value,pain:pain.checked,notes:notes.value,created_at:new Date().toISOString()};
@@ -25020,7 +24255,6 @@ function gym524(box,w,snapshot,workouts,priorities){
           if(d.sets.length>=500)throw Error("Limite de 500 séries atteinte.");
           d.sets.push(set);
           if(set.pain||set.set_number>=p.count)advance524(d,i,"completed");
-          d.rest524=d.current_exercise_index<0||set.pain?0:Date.now()+120000;
         });
       });
       save.classList.add("primary524");
@@ -25058,7 +24292,7 @@ function gym524(box,w,snapshot,workouts,priorities){
   if(previous)offlineButtonV58(panel,"Annuler la dernière série",async()=>{
     if(!confirm("Retirer la dernière série de "+previous.exercise+" ?"))return;
     await commit524(w,d=>{
-      d.sets.pop();d.rest524=0;const k=previous.planned_exercise_index;
+      d.sets.pop();const k=previous.planned_exercise_index;
       delete d.exercise_states[k];d.current_exercise_index=k;
     });
   },"secondary");
@@ -25092,143 +24326,14 @@ function gym524(box,w,snapshot,workouts,priorities){
 #gym524 .fields524 input{font-size:23px;font-weight:700;text-align:center;padding:12px 0;min-width:0;width:100%;margin:5px 0;background:#101a2d;border:1px solid #536280;border-radius:14px}
 #gym524 summary{cursor:pointer;padding:13px 0;color:#a6d9ff;font-size:14px}
 #gym524 button.primary524{background:var(--mint)!important;color:#0d2730!important;font-size:17px;font-weight:750;min-height:56px;border-radius:16px;margin:4px 0 10px}
-#gym524 .rest524{display:flex;position:sticky;top:6px;z-index:5;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:16px;background:#1a3551;box-shadow:0 6px 18px #0003}
-#gym524 .rest524 strong{font-size:26px;font-variant-numeric:tabular-nums;color:#9bdcff}
-#gym524 .ready524 strong{color:var(--mint)}
-#gym524 .rest524 button{width:auto;margin:0;padding:9px 14px;min-height:44px}
 </style>
 <script>
-// V5.25 · Options de fin de repos propres à cet appareil et à ce compte.
-const restAlerts525=(()=>{
-  let seq=0,active="",message="",current=null;
-  const key=w=>"rest525:"+w.user_id;
-  function pref(w){
-    try{return JSON.parse(localStorage.getItem(key(w)))||{};}catch{return {};}
+// Nettoyage des préférences du minuteur retiré en V5.26.
+try {
+  for (const k of Object.keys(localStorage)) {
+    if (k.startsWith("rest525:")) localStorage.removeItem(k);
   }
-  function save(w,v){localStorage.setItem(key(w),JSON.stringify(v));}
-  function show(w,text){
-    if(offlineWorkoutV58?.id!==w.id)return;
-    message=text;
-    const hint=$("hint525");if(hint)hint.textContent=text;
-  }
-  const enabled=w=>pref(w).on&&window.Notification?.permission==="granted";
-  const version=()=>seq=Math.max(Date.now(),seq+1);
-  function send(w,cancel=false){
-    const v=pref(w);
-    if(!v.device||!v.on)return;
-    const until=cancel||w.status!=="in_progress"?0:w.rest524||0;
-    const marker=w.id+"/"+until;
-    if(active===marker)return;
-    active=marker;
-    const stamp=version();
-    const update=text=>{if(seq===stamp)show(w,text);};
-    (async()=>{
-      if(!navigator.onLine)throw Error();
-      const reg=await navigator.serviceWorker.getRegistration();
-      const sub=until&&enabled(w)?await reg?.pushManager?.getSubscription():null;
-      const seconds=Math.min(120,(until-Date.now())/1000);
-      if(stamp!==seq)return;
-      if(!sub||seconds<1){
-        if(!until||v.armed){
-          await invoke("rest-timer",{op:"cancel",device:v.device,version:stamp});
-          if(seq===stamp){save(w,{...v,armed:0});update("");}
-        }
-        if(until)update("Alerte locale uniquement · garde l’application ouverte.");
-        return;
-      }
-      const result=await invoke("rest-timer",{op:"arm",subscription:sub.toJSON(),seconds,version:stamp,device:v.device});
-      if(!result.ok)throw Error();
-      if(stamp!==seq)return;
-      save(w,{...v,armed:until});
-      update("Notification programmée pour la fin du repos.");
-    })().catch(()=>{
-      if(stamp!==seq)return;
-      active="";
-      update(until?"Alerte locale uniquement · garde l’application ouverte.":"Annulation à distance non confirmée.");
-    });
-  }
-  function change(w){
-    try{
-      if(w.id!==current?.id){message="";active="";}
-      const old=current;current=w;
-      if(!enabled(w)||!pref(w).remote)return;
-      if(w.status==="in_progress"&&w.rest524>Date.now()){
-        if(pref(w).armed!==w.rest524)send(w);
-      }else if(old?.rest524>Date.now()||pref(w).armed>Date.now())send(w,true);
-      else if(old?.rest524)message="";
-    }catch{}
-  }
-  async function local(w){
-    if(!enabled(w)||pref(w).armed===w.rest524||!w.rest524)return;
-    const reg=await navigator.serviceWorker.getRegistration();
-    if(!reg||offlineWorkoutV58?.id!==w.id||offlineWorkoutV58.rest524!==w.rest524||!enabled(w))return;
-    if(pref(w).shown===w.rest524||pref(w).armed===w.rest524)return;
-    save(w,{...pref(w),shown:w.rest524});
-    await reg.showNotification("Repos terminé",{body:"Tu peux reprendre ta séance.",tag:"rest525",data:{type:"rest525"}});
-  }
-  function mount(panel,w){
-    change(w);
-    const section=el("details"),summary=el("summary"),hint=el("small");
-    hint.id="hint525";hint.setAttribute("role","status");
-    section.append(summary);panel.append(section,hint);
-    const supported="Notification" in window&&"serviceWorker" in navigator;
-    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
-    const install=ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone)").matches;
-    const button=el("button",undefined,"secondary");
-    section.append(el("small","Une alerte à la fin des 2 minutes. Écran verrouillé, l’envoi nécessite Internet et peut être retardé."),button);
-    function draw(){
-      const on=!!enabled(w);
-      summary.textContent="Notifications du repos · "+(on?"activées":"désactivées");
-      button.textContent=on?"Désactiver les notifications":"Activer les notifications";
-      button.disabled=!supported||install;
-      hint.textContent=message||(on?(pref(w).remote?"Alertes de fin de repos activées.":"Alerte locale uniquement · garde l’application ouverte."):"");
-      if(install||!supported)section.firstElementChild.nextElementSibling.textContent=ios?
-       "Dans Safari, touche Partager puis Sur l’écran d’accueil. Ouvre Max Coach AI depuis son icône.":"Notifications indisponibles ici. Le minuteur reste utilisable.";
-      if(window.Notification?.permission==="denied")hint.textContent="Notifications bloquées dans les réglages de l’appareil.";
-    }
-    let setup=null;
-    section.addEventListener("toggle",async()=>{
-      if(!section.open||install||!supported||enabled(w)||setup||!navigator.onLine)return;
-      button.disabled=true;
-      try{
-        const reg=await navigator.serviceWorker.getRegistration();
-        if(reg?.pushManager){
-          const data=await invoke("rest-timer",{op:"key"});
-          if(data?.key)setup={reg,key:data.key};
-        }
-      }catch{}finally{button.disabled=false;}
-    });
-    button.onclick=async()=>{
-      button.disabled=true;
-      try{
-        const v=pref(w);
-        if(enabled(w)){
-          const id=version();active="";message="";
-          save(w,{device:v.device,on:false});
-          try{
-            const reg=await navigator.serviceWorker.getRegistration();
-            const sub=await reg?.pushManager?.getSubscription();
-            await Promise.all([sub?.unsubscribe(),v.remote?invoke("rest-timer",{op:"cancel",device:v.device,version:id}):null]);
-          }catch{message="Une alerte déjà programmée pourrait encore arriver.";}
-          return;
-        }
-        const next={on:true,device:v.device||crypto.randomUUID(),remote:false};
-        if(setup){
-          await setup.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:setup.key});
-          next.remote=true;
-        }else if(await Notification.requestPermission()!=="granted"){
-          message="Autorise les notifications dans les réglages de l’appareil.";return;
-        }
-        save(w,next);active="";message="";
-        if(offlineWorkoutV58?.id===w.id)change(offlineWorkoutV58);
-      }catch{message="Activation impossible. Vérifie les autorisations et réessaie.";}
-      finally{draw();}
-    };
-    draw();
-  }
-  window.addEventListener("online",()=>{if(current&&current.status==="in_progress")change(current);});
-  return {change,mount,local};
-})();
+} catch {}
 </script>
 </body>
 </html>
