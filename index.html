@@ -21791,7 +21791,7 @@ async function loadFoodLibraryV5125(){
     return [];
   }
 
-  foodLibraryV5125 = rows;
+  foodLibraryV5125 = mergeFoods520(rows,accountId);
   foodLibraryAccountV5125 = accountId;
 
   console.log(
@@ -21845,7 +21845,116 @@ loadAll = async function(...args){
 // V5.12.5 - ETAPE 5.2
 // RECONNAISSANCE ALIMENTAIRE LOCALE
 
+// V5.20 · Valeurs indicatives pour 100 g comestibles. Portions unitaires estimées.
+// ANSES, table Ciqual 2020, codes alimentaires et données dérivées, valeurs arrondies.
+// https://ciqual.anses.fr/ · https://github.com/Vvignali/App_alim-sport/blob/HEAD/Alimentation/csv/Ciqual/ciqual_clean.csv
+// BULK : exemple de formulation, https://www.bulk.com/fr/products/isolat-de-proteine-de-pois/bpb-sppi-0000
+// MIX : estimation de la recette de légumes déjà utilisée dans les suggestions.
+const baseFoods520=[
+  ["Protéines","36017","Blanc de poulet cru|filet de poulet cru|poulet cru",110,23.4,0,1.5,0,null],
+  ["Protéines","36018","Blanc de poulet cuit|filet de poulet cuit|poulet cuit|blanc de poulet poêlé",141,30.1,0,2,0,null],
+  ["Protéines","36306","Escalope de dinde cuite|dinde cuite",124,28.5,0,1.09,0,null],
+  ["Protéines","6250","Steak haché 5 % cru|steak haché cru 5%",130,21.9,0.3,4.59,0,null],
+  ["Protéines","6251","Steak haché 5 % cuit|steak haché cuit 5%",155,25.5,0,5.85,0,null],
+  ["Protéines","22000","Œuf cru|œufs crus",140,12.7,0.27,9.83,0,50],
+  ["Protéines","22010","Œuf dur|œufs durs|œufs durs sans coquille|œuf|œufs",134,13.5,0.52,8.62,0,50],
+  ["Protéines","22001","Blanc d’œuf cru|blancs d’œufs crus|blanc d’œuf|blancs d’œufs",48.1,10.8,0.85,0.19,0,33],
+  ["Protéines","22008","Blanc d’œuf cuit|blancs d’œufs cuits",47.3,10.3,1.12,0.17,0,30],
+  ["Protéines","22505","Œuf au plat sans matière grasse|œufs au plat sans matière grasse",147,13.8,1.01,9.72,0,50],
+  ["Protéines","26039","Thon au naturel égoutté|thon au naturel|thon en boîte au naturel",111,26.8,0,0.4,0,null],
+  ["Protéines","26036","Saumon cru",194,20.5,0,12.4,0,null],
+  ["Protéines","25996","Saumon cuit",205,23,0,12.5,0,null],
+  ["Protéines","25997","Cabillaud cuit",98.9,23.1,0,0.73,0,null],
+  ["Protéines","10007","Crevettes cuites|crevette cuite",93.8,19,1.87,1.16,0,null],
+  ["Protéines","26034","Sardines à l’huile égouttées|sardines à l'huile en boîte égouttées",207,24.4,0.49,12,0,null],
+  ["Protéines","20904","Tofu nature|tofu",143,13.4,2.87,8.5,0.25,null],
+  ["Protéines","BULK","Protéines de pois en poudre|protéine de pois|protéines de pois|isolat de pois|isolat de protéine de pois|isolat de protéines de pois|protéine de pois en poudre",394,80,3,6,4.1,null],
+  ["Féculents et légumineuses","9100","Riz blanc cru|riz cru|riz sec",352,7.04,78,0.91,1.05,null],
+  ["Féculents et légumineuses","9104","Riz blanc cuit|riz cuit",144,2.92,31.8,0.41,0.8,null],
+  ["Féculents et légumineuses","9103","Riz complet cuit",157,3.21,32.6,1,2.3,null],
+  ["Féculents et légumineuses","9810","Pâtes crues|pâtes sèches",336,11.5,65.8,1.79,3,null],
+  ["Féculents et légumineuses","9811","Pâtes cuites",125,3.99,25,0.55,1.9,null],
+  ["Féculents et légumineuses","9871","Pâtes complètes cuites",127,4.55,23.4,0.9,3.3,null],
+  ["Féculents et légumineuses","9340","Quinoa cru",354,13.2,58.1,6.07,7,null],
+  ["Féculents et légumineuses","9341","Quinoa cuit",148,4.66,27.9,1.1,3.8,null],
+  ["Féculents et légumineuses","9691","Boulgour cuit",110,3.73,21.7,0.5,2.2,null],
+  ["Féculents et légumineuses","9311","Flocons d’avoine|flocon d’avoine",364,13.3,57.9,6.51,10.2,null],
+  ["Féculents et légumineuses","7110","Pain complet|pain intégral",241,8.38,44.3,1.8,6.9,null],
+  ["Féculents et légumineuses","4003","Pommes de terre vapeur|pommes de terre à l’eau|pommes de terre bouillies|pomme de terre vapeur",80.5,1.8,16.7,0.34,1.8,null],
+  ["Féculents et légumineuses","4002","Pommes de terre au four sans peau|pommes de terre au four",91.9,1.96,20.1,0.1,1.5,null],
+  ["Féculents et légumineuses","4035","Pommes noisettes cuites|pommes noisettes au four|pommes noisette cuites",191,2.81,28.5,6.6,3.4,null],
+  ["Féculents et légumineuses","4102","Patate douce cuite|patates douces cuites",62.8,1.69,12.2,0.15,2.9,null],
+  ["Féculents et légumineuses","20505","Lentilles cuites|lentille cuite",104,9.02,12.2,0.38,7.9,null],
+  ["Féculents et légumineuses","20532","Pois chiches en conserve égouttés|pois chiches en boîte égouttés",122,6.74,15,2.68,5.45,null],
+  ["Féculents et légumineuses","20503","Haricots rouges cuits",116,9.63,12.3,0.6,11.6,null],
+  ["Fruits","13005","Banane|banane sans peau|bananes sans peau",90.5,1.06,19.7,0.25,2.7,120],
+  ["Fruits","13039","Pomme|pomme avec peau",53.4,0.25,11.6,0.25,1.4,150],
+  ["Fruits","13024","Clémentine|mandarine|mandarines",47.3,0.81,9.17,0.25,1.7,70],
+  ["Fruits","13034","Orange",45.5,0.75,8.03,0.25,2.7,150],
+  ["Fruits","13021","Kiwi|kiwis",60.5,0.88,11,0.6,2.4,75],
+  ["Fruits","13014","Fraises|fraise",38.6,0.63,6.03,0.25,3.8,null],
+  ["Fruits","13015","Framboises|framboise",49.2,1.19,5.83,0.8,4.3,null],
+  ["Fruits","13028","Myrtilles|myrtille",57.7,0.87,10.6,0.33,2.4,null],
+  ["Légumes","20009","Carotte crue|carottes crues|carotte|carottes|carottes râpées nature|carottes râpées",40.2,0.63,7.59,0.25,2.7,100],
+  ["Légumes","20008","Carotte cuite|carottes cuites",18.9,0.55,2.6,0.1,2.8,null],
+  ["Légumes","20006","Brocoli cuit|brocolis cuits",22.8,2.1,1.1,0.78,1.5,null],
+  ["Légumes","20030","Haricots verts cuits",29.4,2,3,0.17,4,null],
+  ["Légumes","20021","Courgette cuite|courgettes cuites",15.5,0.93,1.4,0.36,1.5,null],
+  ["Légumes","20027","Épinards cuits",21.5,3.2,0.5,0.14,2.7,null],
+  ["Légumes","20047","Tomate|tomate crue|tomates crues",19.3,0.86,2.49,0.26,1.2,120],
+  ["Légumes","20019","Concombre|concombre cru",15.6,0.64,2.54,0.11,0.6,null],
+  ["Légumes","20087","Poivron rouge cru",36.6,1.06,5.98,0.25,3.2,null],
+  ["Légumes","20125","Champignons de Paris poêlés sans huile|champignons poêlés sans huile",38.4,4.44,4.53,0.6,0.9,null],
+  ["Légumes","20274","Poêlée de légumes grillés surgelée assaisonnée|poêlée de légumes grillés surgelée",48,1.61,4.33,1.77,4.14,null],
+  ["Légumes","25018","Ratatouille cuisinée|ratatouille",57.2,1.22,4.97,3.15,2.03,null],
+  ["Légumes","MIX","Légumes grillés sans huile|légumes grillés sans matière grasse",35,1.5,5,0.5,3,null],
+  ["Matières grasses et collations","17270","Huile d’olive|huile d’olive vierge extra",900,0,0,100,0,null],
+  ["Matières grasses et collations","13004","Avocat|avocats",205,1.56,0.83,20.6,3.6,null],
+  ["Matières grasses et collations","15000","Amandes|amande",600,18.8,9.51,51.3,12.5,null],
+  ["Matières grasses et collations","15005","Cerneaux de noix|noix",700,13.3,6.88,67.3,6.7,null],
+  ["Matières grasses et collations","15054","Noix de cajou non salées|noix de cajou",606,17.4,21.3,48.1,8.4,null],
+  ["Matières grasses et collations","15053","Cacahuètes grillées non salées",623,23.4,11.3,51.9,8.67,null],
+  ["Matières grasses et collations","15202","Beurre de cacahuète|beurre de cacahuètes|purée de cacahuètes",636,22.2,16.1,52.5,5,null],
+  ["Matières grasses et collations","15047","Graines de chia|graine de chia",442,16.5,7.72,30.7,34.4,null],
+  ["Matières grasses et collations","31074","Chocolat noir 70 %|chocolat noir 70% cacao",591,10.4,26.9,46.3,12.8,null],
+  ["Matières grasses et collations","31008","Miel",326,0.56,81.7,0,0,null]
+].map(([category,code,names,calories,proteins,carbs,fats,fiber,unit_weight_g])=>{
+  const [name,...also]=names.split("|");
+  const source=code==="MIX"?"Recette estimée":code==="BULK"?"Exemple Bulk · vérifie ton étiquette":"Estimation Ciqual · "+code;
+  return {category,code,name,also,calories,proteins,carbs,fats,fiber,unit_weight_g,
+    id:"base-"+code,food_key:"base-"+code,active:true,builtin520:true,reference520:source};
+});
+
+function mergeFoods520(rows,uid){
+  const personal=rows.filter(f=>!f.builtin520 && f.active===true && f.user_id===uid);
+  const owners=new Map();
+  for(const item of personal){
+    for(const alias of foodAliasesV5125(item)){
+      owners.set(alias,owners.has(alias)?null:item);
+    }
+  }
+  const expanded=new Map();
+  const extra=[];
+  for(const item of baseFoods520){
+    const labels=foodAliasesV5125(item);
+    const primary=normalizeFoodV5125(item.name);
+    if(owners.has(primary)){
+      const custom=owners.get(primary);
+      if(custom){
+        const aliases=new Set(expanded.get(custom)||foodAliasesV5125(custom));
+        for(const label of labels)if(!owners.has(label))aliases.add(label);
+        expanded.set(custom,[...aliases]);
+      }
+      continue;
+    }
+    const aliases=labels.filter(label=>!owners.has(label));
+    extra.push({...item,user_id:uid,aliases520:aliases});
+  }
+  return [...personal.map(item=>expanded.has(item)?{...item,aliases520:expanded.get(item)}:item),...extra];
+}
+
 function foodAliasesV5125(food){
+  if(food.aliases520)return food.aliases520;
 
   const name = normalizeFoodV5125(food.name);
   const brand = normalizeFoodV5125(food.brand);
@@ -21853,7 +21962,7 @@ function foodAliasesV5125(food){
 
   if(!name)return [];
 
-  const names = new Set([name]);
+  const names = new Set([name,...(food.builtin520?food.also.map(normalizeFoodV5125):[])]);
 
   const plurals = {
     "banane":"bananes",
@@ -22163,7 +22272,7 @@ function calculateMealV5125(
     details.push(
       Math.round(item.quantity_g*10)/10 +
       " g - " +
-      food.name +
+      food.name + (food.builtin520?" ("+food.reference520+")":"") +
       (food.brand ? " ("+food.brand+")" : "") +
       (food.preparation ? " - "+food.preparation : "")
     );
@@ -22190,7 +22299,7 @@ function calculateMealV5125(
     gemini_requests:0,
 
     assumptions:[
-      "Calcul réalisé avec ta bibliothèque alimentaire personnelle.",
+      "Calcul réalisé avec ta bibliothèque alimentaire.",
       ...details,
       "Aucune requête Gemini utilisée."
     ]
@@ -22280,6 +22389,61 @@ journalSectionV5112.after(
 
 // AFFICHAGE DES ALIMENTS
 
+function baseCard520(food){
+  const card=el("details",undefined,"baseFood520");
+  const title=el("summary");
+  title.append(el("strong",food.name),el("span",Math.round(food.calories)+" kcal"));
+  const text=el("small",food.reference520+" · pour 100 g"+(food.unit_weight_g?" · 1 unité ≈ "+food.unit_weight_g+" g":""));
+  const values=el("p",["Protéines","Glucides","Lipides","Fibres"].map((label,i)=>
+    label+" "+Number(food[nutrients[i+1]]).toLocaleString("fr-FR")+" g").join(" · "));
+  const action=el("div",undefined,"foodPortion520");
+  const grams=el("input");
+  grams.type="number";grams.min="0.1";grams.max="10000";grams.step="0.1";grams.inputMode="decimal";
+  grams.value=String(food.unit_weight_g||({BULK:30,"17270":5,"15202":20,"15047":10,"15000":20,"31008":10}[food.code]??100));
+  grams.setAttribute("aria-label","Quantité en grammes de "+food.name);
+  const add=el("button","Ajouter au brouillon");
+  add.type="button";
+  add.onclick=()=>{
+    if(user?.id!==food.user_id || busy)return;
+    const field=$("meal");
+    if(field.disabled)return;
+    const amount=Number(grams.value);
+    if(!grams.reportValidity()||!(amount>0)){grams.focus();return;}
+    const name=food.name.toLocaleLowerCase("fr");
+    const phrase=amount+" g "+(/^[aâeéèêëhiîoœu]/i.test(name)?"d’":"de ")+name;
+    field.value=[field.value.trim(),phrase].filter(Boolean).join(" + ");
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    jumpV518("nutrition",field);
+  };
+  action.append(grams,el("span","g"),add);
+  const edit=el("button","Créer ma fiche personnalisée","secondary");
+  edit.type="button";
+  edit.onclick=()=>editFoodV5125(food);
+  card.append(title,text,values,action,edit);
+  return card;
+}
+const category520=el("select");
+category520.setAttribute("aria-label","Filtrer les aliments");
+for(const label of ["Tous les aliments","Mes fiches",...new Set(baseFoods520.map(x=>x.category))]){
+  category520.append(el("option",label));
+}
+category520.onchange=()=>renderFoodLibraryV5125();
+foodSearchV5125.after(category520,el("small","Indique cru ou cuit pour le riz, les pâtes et le poulet. Les unités sans poids sont estimées. Les fiches personnelles sont prioritaires."));
+const style520=el("style");
+style520.textContent=`
+#foodLibraryV5125 .baseFood520{background:#101b2b;padding:2px 12px;border:1px solid #ffffff12;border-radius:14px;margin:7px 0}
+#foodLibraryV5125 .baseFood520 summary{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:14px;color:#eff6ff;min-height:52px;list-style:none}
+#foodLibraryV5125 .baseFood520 summary::-webkit-details-marker{display:none}
+#foodLibraryV5125 .baseFood520 summary span{flex-shrink:0;font-size:13px;color:#ffca94}
+#foodLibraryV5125 .baseFood520 summary span::after{content:" ＋"}
+#foodLibraryV5125 .baseFood520[open] summary span::after{content:" −"}
+#foodLibraryV5125 .baseFood520 p{font-size:14px;line-height:1.55}
+#foodLibraryV5125 .foodPortion520{display:grid;grid-template-columns:78px auto minmax(0,1fr);align-items:center;gap:7px}
+#foodLibraryV5125 .baseFood520 button{font-size:14px;padding:10px 6px}
+#foodLibraryV5125 .foodPortion520 input{padding:10px 5px;text-align:center;min-width:0}
+`;
+document.head.append(style520);
+
 function renderFoodLibraryV5125(){
 
   const library = getFoodLibraryV5125();
@@ -22306,8 +22470,12 @@ function renderFoodLibraryV5125(){
 
   }
 
+  const own=library.filter(f=>!f.builtin520).length;
+  foodCountLabelV5125.textContent=own+" fiches personnelles · "+(library.length-own)+" références intégrées";
   const filtered = library
     .filter(food=>{
+      if(category520.selectedIndex===1 && food.builtin520)return false;
+      if(category520.selectedIndex>1 && food.category!==category520.value)return false;
 
       const text = normalizeFoodV5125(
         [
@@ -22317,7 +22485,7 @@ function renderFoodLibraryV5125(){
         ].filter(Boolean).join(" ")
       );
 
-      return text.includes(search);
+      return text.includes(search)||foodAliasesV5125(food).some(s=>s.includes(search));
 
     })
     .sort((a,b)=>
@@ -22330,7 +22498,7 @@ function renderFoodLibraryV5125(){
   foodStatusV5125.textContent =
     search
     ? filtered.length+" résultat(s)"
-    : "Valeurs nutritionnelles pour 100 g.";
+    : filtered.length+" résultats · valeurs pour 100 g.";
 
   if(!filtered.length){
 
@@ -22339,7 +22507,7 @@ function renderFoodLibraryV5125(){
         "p",
         search
         ? "Aucun aliment correspondant."
-        : "Ta bibliothèque est encore vide. Elle se remplira progressivement avec tes repas."
+        : "Aucune fiche dans cette catégorie."
       )
     );
 
@@ -22348,7 +22516,7 @@ function renderFoodLibraryV5125(){
   }
 
   for(const food of filtered){
-
+    if(food.builtin520){foodListV5125.appendChild(baseCard520(food));continue;}
     const card = el("div");
 
     Object.assign(card.style,{
@@ -22931,7 +23099,7 @@ function editFoodV5125(food){
 
   resetFoodFormV5125();
 
-  foodEditingV5125 = {...food};
+  foodEditingV5125 = food.builtin520 ? null : {...food};
 
   foodFormAccountV5125 = user.id;
 
@@ -22951,10 +23119,10 @@ function editFoodV5125(food){
     food.manually_verified === true;
 
   foodFormV5125.querySelector("h3").textContent =
-    "Modifier un aliment";
+    food.builtin520?"Personnaliser un aliment":"Modifier un aliment";
 
   foodSaveButtonV5125.textContent =
-    "Enregistrer les modifications";
+    food.builtin520?"Ajouter à mes fiches":"Enregistrer les modifications";
 
   foodFormV5125.hidden = false;
 
@@ -23249,7 +23417,11 @@ async function foodCacheReadV5125(account){
   const database=await openOfflineDatabaseV58();
   return new Promise((resolve,reject)=>{
     const req=database.transaction("memories","readonly").objectStore("memories").get([account,"food_library_v5125"]);
-    req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const snapshot=req.result;
+      resolve({...snapshot,rows:mergeFoods520(snapshot?.rows||[],account)});
+    };
+    req.onerror=()=>reject(req.error);
   });
 }
 const originalFoodLoadFinalV5125=loadFoodLibraryV5125;
@@ -23318,7 +23490,7 @@ async function reevaluateFoodV5125(food){
   const saved=await read(db.from("food_library").update(patch).eq("id",food.id).eq("user_id",account).eq("active",true).eq("updated_at",food.updated_at).select("id").maybeSingle());if(!saved)throw Error("Fiche modifiée. Actualise.");await loadFoodLibraryV5125();status("Estimations Gemini enregistrées.");
 }
 const offlineFoodBrowseV5125=el("details");offlineFoodBrowseV5125.appendChild(el("summary","Ma bibliothèque alimentaire hors connexion"));const offlineFoodBrowseListV5125=el("div");offlineFoodBrowseV5125.appendChild(offlineFoodBrowseListV5125);nutritionPanelV5123.appendChild(offlineFoodBrowseV5125);
-offlineFoodBrowseV5125.addEventListener("toggle",async()=>{if(!offlineFoodBrowseV5125.open)return;offlineFoodBrowseListV5125.replaceChildren();try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);if(!snap){offlineFoodBrowseListV5125.textContent="Ouvre la bibliothèque en ligne pour la télécharger.";return;}offlineFoodBrowseListV5125.appendChild(el("small","Copie du "+new Date(snap.saved_at).toLocaleString("fr-FR")+" — lecture seule"));for(const food of snap.rows){offlineFoodBrowseListV5125.appendChild(el("p",[food.name,food.brand,food.preparation].filter(Boolean).join(" · ")+" — "+food.calories+" kcal / 100 g"));}}catch(e){offlineFoodBrowseListV5125.textContent=e.message;}});
+offlineFoodBrowseV5125.addEventListener("toggle",async()=>{if(!offlineFoodBrowseV5125.open)return;offlineFoodBrowseListV5125.replaceChildren();try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);if(!snap){offlineFoodBrowseListV5125.textContent="Ouvre la bibliothèque en ligne pour la télécharger.";return;}offlineFoodBrowseListV5125.appendChild(el("small",snap.saved_at?"Copie du "+new Date(snap.saved_at).toLocaleString("fr-FR")+" — lecture seule":"Catalogue intégré · lecture seule"));for(const food of snap.rows){offlineFoodBrowseListV5125.appendChild(el("p",[food.name,food.brand,food.preparation].filter(Boolean).join(" · ")+" — "+food.calories+" kcal / 100 g"));}}catch(e){offlineFoodBrowseListV5125.textContent=e.message;}});
 const offlineFoodPreviewV5125=el("p");nutritionPanelV5123.insertBefore(offlineFoodPreviewV5125,offlineMealSaveV5123);
 let offlinePreviewSeqV5125=0;
 offlineMealTextV5123.addEventListener("input",async()=>{const seq=++offlinePreviewSeqV5125;try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);const result=calculateMealV5125(offlineMealTextV5123.value,snap?.rows||[]);if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent=result?nutrients.map((k,i)=>labels[i]+" : "+result[k]+" "+units[i]).join(" · ")+" (cache local)":"Analyse ultérieure si aliment inconnu.";}catch(e){if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent="Bibliothèque locale indisponible.";}});
