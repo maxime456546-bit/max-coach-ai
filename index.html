@@ -496,6 +496,7 @@ async function task(button,fn){
  if(busy)return;
  busy=true;
  button.disabled=true;
+ button.setAttribute?.("aria-busy","true");
  $("logout").disabled=true;
  try{
  await fn();
@@ -505,6 +506,7 @@ async function task(button,fn){
  }finally{
  busy=false;
  button.disabled=false;
+ button.removeAttribute?.("aria-busy");
  $("logout").disabled=false;
  }
 }
@@ -932,7 +934,7 @@ async function loadDaily(){
   end.setDate(end.getDate()+1);
   box.setAttribute("aria-busy","true");
   if(box.dataset.day!==day || box.dataset.owner!==uid){
-    box.replaceChildren(el("small","Chargement du bilan…"));
+    box.replaceChildren(el("small","Chargement du bilan…","loading529"));
     $("dailyWarning").hidden=true;
   }
   try{
@@ -12360,9 +12362,11 @@ function renderDailyV518(rows, day) {
       row.style.setProperty("--ink",nutritionColorsV511[i]);
       const track=el("div",undefined,"track518");
       const fill=el("div");
-      fill.style.width=s.percent+"%";
+      row.style.setProperty("--progress529",s.percent+"%");
+      fill.textContent=s.available && s.target ? Math.round(100*s.total/s.target)+"%"+(s.complete?"":"*"):"—";
+      track.setAttribute("aria-hidden","true");
       track.append(fill);
-      track.hidden=!s.target;
+      track.hidden=false;
       const number=el("span");
       if(balance && s.left!==null){
         number.textContent=s.left<0?"+"+fmt(-s.left)+" g au-dessus":fmt(s.left)+" g";
@@ -12380,6 +12384,7 @@ function renderDailyV518(rows, day) {
   switcher.onclick=()=>{balance=!balance;paint();count.textContent=balance?"Reste du jour":(rows.length?rows.length+" repas":"Aucun repas");};
   footer.append(count,switcher);
   box.replaceChildren(hero,list,footer);
+  if(typeof animateEnergy529==="function")animateEnergy529(info,energy,fmt);
   const notes=[];
   if(missing)notes.push(missing+" repas à compléter"+(stats.some(s=>!s.complete&&s.available)?" · * Total partiel":""));
   if(!goals)notes.push("Aucun objectif actif");
@@ -16778,7 +16783,7 @@ const nutritionDashboardContentV5113 =
   el("div");
 
 nutritionDashboardContentV5113.appendChild(
-  el("p", "Chargement de ta journée...")
+  el("p", "Chargement de ta journée…","loading529")
 );
 
 nutritionDashboardV5113.append(
@@ -17445,6 +17450,7 @@ async function loadHomeSportV512() {
 
     homeSessionsV512 = result;
     sportOwnerV517 = uid;
+    window.dispatchEvent(new Event("sportReady529"));
     refreshIdeasV517?.();
 
     homePendingCountV512 = count ?? 0;
@@ -23426,6 +23432,17 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   sessionBoxV55.classList.add("v519");
   unifiedTrainingButtonV581.before(plan);
   sessionBoxV55.after(performance);
+  const next529=el("button");
+  next529.type="button";next529.id="next529";next529.hidden=true;
+  $("day518").after(next529);
+  next529.onclick=()=>homeShortcut5191("sport",sessionBoxV55);
+  function preview529(title,name,detail){
+    const copy=el("span");
+    copy.append(el("small",title),el("strong",name),el("span",detail));
+    next529.innerHTML=iconV510("sport");
+    next529.append(copy,el("span","›"));
+    next529.hidden=false;
+  }
   let picked=null,planId=null,planSeq=0;
   async function workout(){
     const uid=user?.id,seq=++planSeq;
@@ -23437,11 +23454,14 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(planId!==program?.id){picked=null;planId=program?.id;}
     plan.replaceChildren();
     if(current){
+      const n=current.sets?.length||0;
+      preview529("Séance en cours",current.name||"Entraînement",n+" série"+(n===1?"":"s")+" · Reprendre");
       plan.append(kicker("En cours"),el("h3",current.name),el("p",(current.sets?.length||0)+" séries enregistrées sur cet appareil"));
       unifiedTrainingButtonV581.textContent="Reprendre ma séance";
       return;
     }
     if(!days.length){
+      next529.hidden=true;
       plan.append(el("p","Choisis un programme pour afficher tes séances."),btn("Mon programme",()=>jumpV518("sport",programFoldV5108)));
       unifiedTrainingButtonV581.textContent="Ouvrir l’entraînement";
       return;
@@ -23450,13 +23470,16 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     const done=sportOwnerV517===uid?homeSessionsV512.filter(s=>new Date(s.started_at)>=start):[];
     const matched=days.map(d=>done.some(s=>s.name && s.name===d.name));
     const key=uid+"|"+program.id+"|"+localDate();
-    if(picked?.key!==key || !days[picked.index]){
+    if(picked?.key!==key || !picked.manual || !days[picked.index]){
       picked={key,index:Math.max(0,matched.indexOf(false))};
     }
     const index=picked.index,day=days[index];
+    const n=day.exercises.length;
+    preview529(matched.every(Boolean)?"Semaine terminée":matched[index]?"Séance déjà réalisée":"Prochaine séance",
+      day.name||"Séance "+(index+1),n+" exercice"+(n===1?"":"s")+" · Voir le programme");
     const cards=div("days519");
     days.forEach((d,i)=>{
-      const b=btn("",()=>{picked={key,index:i};workout();});
+      const b=btn("",()=>{picked={key,index:i,manual:true};workout();});
       const desc=el("span",d.name||"Séance "+(i+1));
       desc.append(el("small",d.exercises.length+" exercices"+(matched[i]?" · faite cette semaine":"")));
       b.append(el("b",String(i+1).padStart(2,"0")),desc);
@@ -23522,7 +23545,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   async function sport(){
     workout();
     const uid=user?.id,seq=++sportSeq;
-    performance.replaceChildren(el("small","Chargement des séries…"));
+    performance.replaceChildren(el("small","Chargement des séries…","loading529"));
     if(!uid)return;
     try{
       const data=await readSport519(uid);
@@ -23753,20 +23776,22 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   function refreshPage(){
     if(!user||$("dashboard").hidden)return;
     if(accountId!==user.id){
-      accountId=user.id;exerciseKey="";picked=null;
+      accountId=user.id;exerciseKey="";picked=null;next529.hidden=true;
       summary.replaceChildren();performance.replaceChildren();plan.replaceChildren();recentBox.replaceChildren();
       if(bodyUid!==accountId){samples=[];bodyUid=null;body.hidden=true;body.replaceChildren();physicalSectionV5105.hidden=false;}
       info.textContent="";
     }
+    if(!$("page-home").hidden)workout();
     if(!$("page-sport").hidden)sport();
     if(!$("page-profile").hidden)profileView();
     if(!$("page-physical").hidden)drawBody();
     if(!$("page-nutrition").hidden)refreshMeals();
   }
+  window.addEventListener("sportReady529",()=>{if(!$("page-home").hidden)workout();});
   const oldShow=showPage;
   showPage=function(page){oldShow(page);refreshPage();};
   new MutationObserver(()=>{
-    if(!$("page-sport").hidden && user)workout();
+    if((!$("page-sport").hidden||!$("page-home").hidden) && user)workout();
   }).observe($("activeProgram"),{childList:true});
   new MutationObserver(()=>{
     if(!$("page-nutrition").hidden && repeat.open)refreshMeals();
@@ -24342,6 +24367,7 @@ function gym524(box,w,snapshot,workouts,priorities){
           if(set.pain||set.set_number>=p.count)advance524(d,i,"completed");
           start527(d,set,recovery.seconds);
         });
+        document.querySelector("#gym524 .saved524")?.classList.add("confirmed529");
       });
       save.classList.add("primary524");
     }
@@ -24560,6 +24586,7 @@ html.light528 #dashboard .page .jump518 button{color:var(--txt528)}
  const cards=[
   ["quick","Raccourcis",home.querySelector(".quick518")],
   ["meal","Idée de repas",$("ideasV517")],
+  ["next","Prochaine séance",$("next529")],
   ["sport","Activité sportive",homeSportV512],
   ["physical","Évolution physique",homePhysicalV512],
   ["weekly","Bilan hebdomadaire",$("weeklyReview").closest("section")],
@@ -24599,6 +24626,17 @@ html.light528 #dashboard .page .jump518 button{color:var(--txt528)}
    }
    sync();sheet.append(el("h3","Apparence"),row);
    toggle("Balayer entre les rubriques",pref.swipe,x=>pref.swipe=x);
+   if(user){
+     const key="maxcoach:name529:"+user.id;
+     const label=el("label","Prénom sur l’accueil"),input=el("input");
+     input.id="name529";input.type="text";input.maxLength=24;input.placeholder="Facultatif";
+     input.value=name529();
+     input.oninput=()=>{
+       try{localStorage.setItem(key,input.value.trim());greet529();}
+       catch{notice.textContent="Impossible de mémoriser le prénom.";}
+     };
+     label.append(input);sheet.append(label);
+   }
    sheet.append(el("h3","Afficher sur l’accueil"));
    for(const [key,name] of cards)toggle(name,!pref.hidden.includes(key),on=>{
      pref.hidden=pref.hidden.filter(x=>x!==key);if(!on)pref.hidden.push(key);
@@ -24649,6 +24687,128 @@ html.light528 #dashboard #ideasV517 .facts span:first-child{color:#934300!import
 html.light528 #dashboard #page-coach #askCoach{color:white!important;background:#5847b7!important}
 #dashboard #page-coach .answer:empty{display:none}
 </style>
+<style>
+@property --sweep529{syntax:"<percentage>";inherits:false;initial-value:0%}
+html body{
+ background:radial-gradient(ellipse 75% 540px at 10% 0,color-mix(in srgb,#8466ff 20%,transparent),transparent),
+ radial-gradient(ellipse 65% 580px at 95% 390px,color-mix(in srgb,#1ab2cb 13%,transparent),transparent),var(--bg528);
+}
+html.light528 body{background:radial-gradient(ellipse 85% 500px at 10% 0,#e0dcff,transparent),radial-gradient(ellipse 78% 600px at 100% 470px,#d1f4fc,transparent),var(--bg528)}
+:root{--surface529:linear-gradient(130deg,#ffffff0b,transparent 58%),#162138bc;--rim529:inset 0 1px 0 #ffffff17,0 12px 30px #03081624;--track529:#c5d6ff22}
+html.light528{--surface529:linear-gradient(130deg,#ffffffba,transparent),#ffffffad;--rim529:inset 0 1px 0 white,0 10px 24px #293e7110;--track529:#263c7818}
+html body #dashboard .page>section,html body #login,html body #dashboard #page-home :is(#day518,#ideasV517,#week523),html body #dashboard .page>details.entry,html body main.premiumWorkoutV5103>section{
+ background:var(--surface529)!important;box-shadow:var(--rim529);border-color:color-mix(in srgb,var(--txt528) 11%,transparent)!important;
+}
+html body #dashboard #page-home #day518{background:radial-gradient(ellipse at 10% 0,#928aff18,transparent 65%),var(--surface529)!important}
+body #navigation,header #look528,#dashboard .jump518,#dashboard .quick518 button,#dashboard .quick518 button:first-child{
+ background:color-mix(in srgb,var(--card528) 82%,transparent);box-shadow:var(--rim529);
+ -webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%)
+}
+body #navigation{background:color-mix(in srgb,var(--card528) 92%,transparent);box-shadow:var(--rim529),0 6px 26px #03061533}
+#dashboard #greet529{display:flex;align-items:center;justify-content:space-between;margin:0 6px 14px;gap:6px;color:var(--txt528)}
+#greet529 strong{font-size:clamp(23px,6.6vw,32px);line-height:1.16;letter-spacing:-1px;overflow-wrap:anywhere}
+#greet529 svg{width:88px;height:44px;flex-shrink:0;filter:drop-shadow(0 1px 9px #ffbd8640)}
+#sheet528 #name529{width:44%;height:40px;padding:4px 10px;font-size:16px;border:1px solid var(--edge528);background:var(--field528);border-radius:11px;color:var(--txt528)}
+#sheet528 #name529:before{display:none}
+#dashboard #page-home.past518 :is(#greet529,#next529){display:none}
+html body #dashboard #day518 .ring518,html body #dashboard #day518 .track518{
+ background:none;box-shadow:none;position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;overflow:visible
+}
+html body #dashboard #day518 .ring518{width:clamp(102px,31vw,144px);--ink:#ffac6e;--end529:#ffe2a6}
+html.light528 #dashboard #day518 .ring518{--ink:#db6114;--end529:#fca638}
+#dashboard #day518 :is(.ring518,.track518):before{
+ content:"";position:absolute;inset:0;border-radius:50%;
+ background:conic-gradient(var(--ink),var(--end529,var(--ink)) var(--sweep529),var(--track529) var(--sweep529));
+ -webkit-mask:radial-gradient(closest-side,transparent 82%,black 84%);mask:radial-gradient(closest-side,transparent 82%,black 84%);
+ --sweep529:var(--progress529,var(--arc));pointer-events:none
+}
+html body #dashboard #day518 .ring518 strong{background:none;font-size:clamp(22px,6vw,31px);letter-spacing:-1px}
+#dashboard #day518 .macros518{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-block:15px}
+#dashboard #day518 .row518{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:clamp(11px,3.05vw,14px);line-height:1.3;text-align:center}
+#dashboard #day518 .track518{order:-1;width:clamp(49px,14.4vw,70px);margin-bottom:3px}
+#dashboard #day518 .track518 div{box-shadow:none;animation:none;background:none;height:auto;color:var(--txt528);font-weight:680;letter-spacing:-.4px}
+#dashboard #day518 .row518>span:last-child{text-align:center;font-size:clamp(10px,2.85vw,13px);font-variant-numeric:tabular-nums}
+html.light528 #dashboard #day518 .row518:nth-child(1){--ink:#118bc4!important}
+html.light528 #dashboard #day518 .row518:nth-child(2){--ink:#8162df!important}
+html.light528 #dashboard #day518 .row518:nth-child(3){--ink:#e05078!important}
+html.light528 #dashboard #day518 .row518:nth-child(4){--ink:#0b9972!important}
+html.light528 #dashboard #day518 .row518>span:first-child{color:var(--txt528)!important}
+#dashboard #next529{display:flex;align-items:center;gap:14px;text-align:left;width:100%;margin:0 0 15px;padding:15px 16px;border-radius:22px;border:1px solid #60cfff36;background:linear-gradient(110deg,#32c8ff12,transparent),var(--surface529);color:var(--txt528);box-shadow:var(--rim529)}
+#dashboard #next529[hidden]{display:none}
+#next529 svg{width:42px;height:42px;padding:9px;color:#75d6ff;background:#50bcff21;border-radius:15px;flex-shrink:0}
+#next529>span:first-of-type{display:grid;gap:2px;overflow-wrap:anywhere}
+#next529 small{font-size:12px;font-weight:650;color:#86d9ff}
+html.light528 #next529 :is(svg,small){color:#006997}
+#next529 strong{font-size:17px;letter-spacing:-.4px}
+#next529 span span{font-size:12px;font-weight:450;color:var(--dim528)}
+#next529>span:last-child{margin-left:auto;font-size:26px;font-weight:400;color:var(--dim528)}
+.loading529:after,button[aria-busy="true"]:after{content:"";display:inline-block;width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-left:.5em;vertical-align:middle}
+@keyframes spin529{to{rotate:1turn}}
+@media(prefers-reduced-motion:no-preference){.loading529:after,button[aria-busy="true"]:after{animation:spin529 .78s linear infinite}}
+@keyframes sweep529{from{--sweep529:0%}}
+@keyframes confirm529{0%{opacity:.55;translate:0 4px}35%{background-color:#42e3a926}100%{translate:none}}
+@keyframes rise529{from{opacity:0;translate:0 5px}}
+@media(prefers-reduced-motion:no-preference){
+ #dashboard #day518 :is(.ring518,.track518):before{animation:sweep529 .8s cubic-bezier(.16,.76,.33,1)}
+ #dashboard #day518 .row518:nth-child(even) .track518:before{animation-duration:.95s}
+ body button:not(:disabled){transition:scale .16s ease,box-shadow .2s}
+ body button:not(:disabled):active{scale:.965}
+ #navigation button.selected svg,#sheet528[open] .item528,#greet529{animation:rise529 .27s ease-out}
+ .confirmed529{animation:confirm529 .68s ease-out}
+}
+@media(prefers-reduced-transparency:reduce){html body{--surface529:linear-gradient(var(--card528),var(--card528))}body #navigation{background:var(--card528)}}
+</style>
+<script>
+function name529(){
+ if(!user)return "";
+ try{
+   const saved=localStorage.getItem("maxcoach:name529:"+user.id);
+   if(saved!==null)return saved.slice(0,24);
+ }catch{}
+ const m=user.user_metadata||{};
+ const first=String(m.first_name||m.given_name||m.full_name||m.name||"").trim().split(/\s/)[0];
+ return first.includes("@")?"":first.slice(0,24);
+}
+function greet529(){
+ const node=$("greet529");
+ if(!node)return;
+ const h=new Date().getHours(),night=h>=18||h<5,name=name529();
+ node.firstChild.textContent=(night?"Bonsoir":"Bonjour")+(name?" "+name:"");
+ node.querySelector("#moon529").style.display=night?"":"none";
+ node.querySelector("#sun529").style.display=night?"none":"";
+}
+function animateEnergy529(info,energy,fmt){
+ const n=energy.left,field=info.querySelector("strong");
+ if(!n||!energy.complete||matchMedia("(prefers-reduced-motion: reduce)").matches||$("page-home").hidden)return;
+ const start=performance.now(),final=field.textContent;
+ field.setAttribute("aria-label",final);
+ const frame=t=>{
+   if(!field.isConnected)return;
+   const f=Math.min(1,Math.max(0,(t-start)/540));
+   field.textContent=f===1?final:fmt(Math.round(Math.abs(n)*(1-(1-f)**3)));
+   if(f<1)requestAnimationFrame(frame);
+ };
+ requestAnimationFrame(frame);
+}
+(()=>{
+ const greet=el("div");greet.id="greet529";
+ greet.innerHTML='<strong></strong><svg viewBox="0 0 96 48" aria-hidden="true"><defs><linearGradient id="sky529" x2="1" y2="1"><stop stop-color="#ffe4ac"/><stop offset="1" stop-color="#ff9957"/></linearGradient></defs><g id="sun529" fill="url(#sky529)"><circle cx="56" cy="21" r="13"/><circle cx="56" cy="21" r="18" opacity=".17"/></g><g id="moon529"><path fill="url(#sky529)" d="M66 4a15 15 0 1 0 12 23A16 16 0 0 1 66 4"/><path fill="#978aff" d="M29 5l1.5 5.5L36 12l-5.5 1.5L29 19l-1.5-5.5L22 12l5.5-1.5zM81 7l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/></g><path fill="#9682ff" opacity=".74" d="M3 42Q28 10 54 28T96 28V42Z"/><path fill="#38bde2" opacity=".75" d="M10 42Q32 42 57 29T96 26V42Z"/></svg>';
+ $("page-home").querySelector(".quick518").before(greet);
+ greet529();
+ const watcher=new MutationObserver(greet529);
+ for(const id of ["dashboard","page-home"])watcher.observe($(id),{attributes:true,attributeFilter:["hidden"]});
+ document.addEventListener("visibilitychange",greet529);
+ setInterval(greet529,60000);
+ const status=$("mealStatus");
+ new MutationObserver(()=>{
+   status.classList.remove("confirmed529");
+   if(/repas (enregistré|sauvegardé)/i.test(status.textContent)){
+     void status.offsetWidth;
+     status.classList.add("confirmed529");
+   }
+ }).observe(status,{childList:true});
+})();
+</script>
 </body>
 </html>
 
