@@ -24737,6 +24737,209 @@ async function readSport519(uid){
   refreshPage();
 })();
 </script>
+<script>
+// V5.22 · Photo du repas
+function cropMeal522(w,h,point){
+  const side=Math.max(1,Math.round(Math.min(w,h)*(point?.zoom||1)));
+  const x=Math.max(0,Math.min(w-side,Math.round((point?.x??w/2)-side/2)));
+  const y=Math.max(0,Math.min(h-side,Math.round((point?.y??h/2)-side/2)));
+  return {x,y,side};
+}
+function mealLine522(name,quantity,unit){
+  const food=name.trim().replace(/\s+/g," ").replace(/^./u,c=>c.toLocaleLowerCase("fr"));
+  if(!food||!Number.isFinite(quantity)||quantity<=0||quantity>10000)throw Error("Indique un aliment et sa quantité.");
+  const amount=String(quantity).replace(".",",");
+  if(unit==="unité")return amount+" "+food;
+  return amount+" "+unit+(/^[aâeéèêëhiîoœu]/i.test(food)?" d’":" de ")+food;
+}
+(()=>{
+  const style=el("style");
+  style.textContent=`
+#photo522{margin:8px 0 12px;border:1px solid #ffbc7d33;background:#111b2b;border-radius:16px;padding:0 12px}
+#photo522 summary{display:flex;align-items:center;gap:10px;color:#ffca94;min-height:50px;font-weight:650;font-size:15px;list-style:none}
+#photo522 summary::-webkit-details-marker{display:none}
+#photo522 summary::after{content:"＋";margin-left:auto}
+#photo522[open] summary::after{content:"−"}
+#photo522 p,#photo522 small{display:block;color:#bbc9dd;font-size:13px;line-height:1.5;margin:6px 0 10px}
+#photo522 .pair522{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:center}
+#photo522 button{min-height:44px;font-size:14px;padding:10px 6px;margin:4px 0;border-radius:12px;overflow-wrap:anywhere}
+#photo522 .shot522{position:relative;max-width:320px;margin:12px auto;border-radius:14px;overflow:hidden}
+#photo522 canvas{display:block;width:100%;height:auto;max-height:330px;object-fit:fill;cursor:crosshair;touch-action:manipulation}
+#photo522 .marker522{position:absolute;pointer-events:none;border:2px solid #ffdbac;box-shadow:0 0 0 600px #020a1777;border-radius:12px}
+#photo522 .choices522{display:flex;gap:6px;flex-wrap:wrap}
+#photo522 .choices522 button{padding:9px 12px;color:#ffdaaf;background:#352d29;border:1px solid #ffcb9840;margin:0}
+#photo522 .portion522{padding:10px 0;border-top:1px solid #ffffff17}
+#photo522 .amount522{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px}
+#photo522 input,#photo522 select{margin:4px 0;padding:10px;min-width:0;min-height:44px}
+#photo522 .message522{font-size:14px;color:#93e5c4;white-space:pre-line}
+#photo522 .message522:empty{margin:0}
+#photo522 .error522{color:#ffb897}
+#photo522 [hidden]{display:none!important}
+`;
+  document.head.append(style);
+  const panel=el("details");panel.id="photo522";
+  const title=el("summary");
+  title.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>Identifier un plat en photo';
+  $("meal").before(panel);
+  const row=cls=>el("div",undefined,cls);
+  const button=(name,action,cls="secondary")=>{
+    const b=el("button",name,cls);b.type="button";b.onclick=action;return b;
+  };
+  const pick=row("pair522"),review=row(""),shot=row("shot522"),marker=row("marker522");
+  const canvas=el("canvas"),msg=el("p","","message522"),choices=row("choices522"),items=row("");
+  msg.setAttribute("role","status");
+  canvas.setAttribute("aria-label","Photo du repas · touche un aliment pour le cadrer");
+  shot.append(canvas,marker);
+  let worker=null,point=null,owner=null,serial=0,waiting=false,timeout,idle;
+  const say=(text,error=false)=>{msg.textContent=text;msg.classList.toggle("error522",error);};
+  function stop(){
+    clearTimeout(timeout);clearTimeout(idle);
+    worker?.terminate();worker=null;waiting=false;
+  }
+  function clear(){
+    serial++;stop();owner=null;point=null;canvas.width=canvas.height=1;
+    choices.replaceChildren();items.replaceChildren();review.hidden=true;confirmFood.hidden=true;
+    say("");pick.hidden=false;
+  }
+  function updateCrop(){
+    const {width:w,height:h}=canvas;
+    const {x,y,side}=cropMeal522(w,h,point);
+    Object.assign(marker.style,{left:100*x/w+"%",top:100*y/h+"%",width:100*side/w+"%",height:100*side/h+"%"});
+    run.textContent=point?"Identifier cette zone":"Identifier le plat";
+    whole.hidden=!point;
+    choices.replaceChildren();say("");
+  }
+  async function loadPhoto(file){
+    if(!file||!user)return;
+    clear();
+    if(file.size>32*1024*1024){say("Photo trop volumineuse. Choisis une image de moins de 32 Mo.",true);return;}
+    if(file.type && !/^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i.test(file.type)){
+      say("Choisis une photo JPEG, PNG, HEIC ou WebP.",true);return;
+    }
+    const token=serial;
+    owner=user.id;
+    const url=URL.createObjectURL(file),img=new Image();
+    say("Ouverture de la photo…");
+    try{
+      img.src=url;await img.decode();
+      if(token!==serial||owner!==user?.id)return;
+      const scale=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=canvas.getContext("2d",{alpha:false});
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      shot.style.maxWidth=Math.min(320,330*canvas.width/canvas.height)+"px";
+      pick.hidden=true;review.hidden=false;run.disabled=false;updateCrop();
+    }catch{
+      if(token===serial)say("Impossible de lire la photo. Réessaie avec un JPEG ou une capture d’écran.",true);
+    }finally{URL.revokeObjectURL(url);img.removeAttribute("src");}
+  }
+  function picker(label,camera){
+    const input=el("input");input.type="file";input.hidden=true;
+    input.accept="image/*";
+    if(camera)input.setAttribute("capture","environment");
+    input.onchange=()=>{const file=input.files?.[0];input.value="";if(file)loadPhoto(file);};
+    pick.append(button(label,()=>input.click()),input);
+  }
+  picker("Prendre une photo",true);picker("Photothèque",false);
+  function portion(name){
+    if(owner!==user?.id)return;
+    const entry=row("portion522"),food=el("input"),qty=el("input"),unit=el("select"),group=row("amount522");
+    food.type="text";food.maxLength=120;food.value=name;food.placeholder="Aliment ou plat";
+    food.setAttribute("aria-label","Aliment ou plat à vérifier");
+    qty.type="number";qty.inputMode="decimal";qty.placeholder="Quantité";qty.min="0.1";qty.max="10000";qty.step="any";qty.required=true;
+    qty.setAttribute("aria-label","Quantité");
+    unit.setAttribute("aria-label","Unité");
+    for(const k of ["g","unité","ml"])unit.append(el("option",k));
+    unit.value="g";
+    const remove=button("×",()=>{entry.remove();confirmFood.hidden=!items.childElementCount;},"danger");
+    remove.setAttribute("aria-label","Retirer cet aliment");
+    group.append(qty,unit,remove);
+    entry.append(food,group);items.append(entry);confirmFood.hidden=false;
+    entry.line=()=>{
+      if(!food.value.trim()){food.focus();throw Error("Précise le nom du plat.");}
+      if(!qty.reportValidity()){qty.focus();throw Error("Précise chaque quantité avant de continuer.");}
+      return mealLine522(food.value,qty.valueAsNumber,unit.value);
+    };
+    (name?qty:food).focus();
+  }
+  function finish(){
+    clearTimeout(timeout);waiting=false;run.disabled=false;
+    clearTimeout(idle);idle=setTimeout(stop,120000);
+  }
+  function failed(){
+    finish();stop();
+    say("Reconnaissance indisponible. Vérifie ta connexion et réessaie, ou complète la liste à la main.",true);
+  }
+  function recognize(){
+    if(waiting||!owner||user?.id!==owner)return;
+    choices.replaceChildren();waiting=true;run.disabled=true;
+    say("Chargement du modèle sur ton appareil…");
+    clearTimeout(idle);
+    try{
+      if(!worker)worker=new Worker("./meal-vision-v522.js",{type:"module"});
+      const current=worker;
+      worker.onerror=()=>{if(current===worker)failed();};
+      worker.onmessage=({data})=>{
+        if(current!==worker||!waiting)return;
+        if(!owner||owner!==user?.id){clear();return;}
+        if(data.message){say(data.message);return;}
+        if(data.failed||!Array.isArray(data.choices)){failed();return;}
+        finish();
+        say(data.choices.length?"Choisis une proposition à vérifier ou saisis le plat manuellement.":"Plat non identifié. Essaie une autre zone ou ajoute un aliment.");
+        for(const name of data.choices){
+          const b=button(name,()=>portion(name));
+          choices.append(b);
+        }
+      };
+      const {x,y,side}=cropMeal522(canvas.width,canvas.height,point);
+      const sample=el("canvas");sample.width=sample.height=224;
+      const ctx=sample.getContext("2d");
+      ctx.imageSmoothingQuality="high";
+      ctx.drawImage(canvas,x,y,side,side,0,0,224,224);
+      const pixels=ctx.getImageData(0,0,224,224).data;
+      timeout=setTimeout(failed,240000);
+      worker.postMessage(pixels,[pixels.buffer]);
+    }catch{failed();}
+  }
+  const whole=button("Recadrer au centre",()=>{if(!waiting){point=null;updateCrop();}});
+  const run=button("Identifier le plat",recognize,"");
+  canvas.onclick=e=>{
+    if(waiting)return;
+    const r=canvas.getBoundingClientRect();
+    point={x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height,zoom:.48};
+    updateCrop();
+  };
+  const confirmFood=button("Ajouter au repas",()=>{
+    if(!owner||owner!==user?.id){clear();return;}
+    const field=$("meal");
+    if(busy||field.disabled){say("Attends la fin de l’analyse en cours.",true);return;}
+    if(!items.childElementCount)return;
+    try{
+      const lines=Array.from(items.children,item=>item.line());
+      const next=[field.value.trim(),...lines].filter(Boolean).join(" + ");
+      if(next.length>10000){say("Description trop longue. Réduis le nombre d’aliments.",true);return;}
+      if(!$("nutritionResult").hidden && !confirm("Ajouter ces aliments et recalculer les valeurs du brouillon ?"))return;
+      field.value=next;field.dispatchEvent(new Event("input",{bubbles:true}));
+      clear();panel.open=false;field.scrollIntoView({block:"center"});
+    }catch(e){say(e.message,true);}
+  },"");
+  const actions=row("pair522");
+  actions.append(button("Saisie manuelle",()=>portion("")),button("Retirer la photo",()=>{
+    if(!items.childElementCount||confirm("Retirer la photo et sa liste d’aliments ?"))clear();
+  }));
+  review.append(shot,el("small","Centre le plat dans le cadre ou touche une zone pour l’isoler. Tu peux répéter l’opération pour chaque aliment."),whole,run);
+  panel.append(title,el("small","La photo reste sur l’appareil. Premier chargement du modèle ≈ 154 Mo hors moteur, Wi-Fi conseillé."),pick,review,msg,choices,items,confirmFood,actions,
+    el("small","Vérifie les aliments, le poids et la cuisson. Pense aux huiles et aux sauces. Seul le texte ajouté au repas pourra ensuite être analysé avec Gemini."));
+  const sync=()=>{actions.hidden=review.hidden;};
+  new MutationObserver(sync).observe(review,{attributes:true,attributeFilter:["hidden"]});
+  clear();sync();
+  window.addEventListener("pagehide",clear);
+  $("logout").addEventListener("click",clear);
+  new MutationObserver(()=>{if($("dashboard").hidden||$("page-nutrition").hidden)clear();})
+    .observe($("dashboard"),{subtree:true,attributes:true,attributeFilter:["hidden"]});
+})();
+</script>
 </body>
 </html>
 
