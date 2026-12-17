@@ -156,3 +156,23 @@ self.addEventListener("fetch", event => {
 });
 
 // FIN SERVICE WORKER V5.8
+
+// V5.25 · Une seule notification, sans données de séance.
+self.addEventListener("push",event=>{
+  let msg;
+  try{msg=event.data?.json();}catch{return;}
+  if(msg?.type!=="rest525")return;
+  event.waitUntil(self.registration.showNotification("Repos terminé",{
+    body:"Tu peux reprendre ta séance.",tag:"rest525",data:{type:"rest525"}
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  if(event.notification.data?.type!=="rest525")return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    const tab=tabs.find(t=>t.url.startsWith(self.registration.scope));
+    if(tab)return tab.focus();
+    return self.clients.openWindow(self.registration.scope);
+  })());
+});
