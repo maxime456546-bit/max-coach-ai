@@ -477,6 +477,7 @@ function addButton(parent,text,fn,cls="secondary"){
 }
 
 function showPage(name){
+ clearShortcut5191();
  document.querySelectorAll(".page").forEach(p=>{
  p.hidden=p.id!=="page-"+name;
  });
@@ -23440,6 +23441,31 @@ function syncDayV518(){
   $("today").hidden=today;
   $("next518").disabled=raw>=localDate();
 }
+// V5.19.1 · Afficher la saisie en premier, même si les graphiques changent de hauteur.
+let activeShortcut5191=null;
+function clearShortcut5191(){
+  if(!activeShortcut5191)return;
+  const {root,section}=activeShortcut5191;
+  root.classList.toggle("fromHome5191",false);
+  section.classList.toggle("first5191",false);
+  activeShortcut5191=null;
+}
+function homeShortcut5191(page,node){
+  clearShortcut5191();
+  showPage(page);
+  const root=$("page-"+page);
+  const section=node.closest("section")||node;
+  for(let parent=node;parent && parent!==root;parent=parent.parentElement){
+    if(parent.tagName==="DETAILS")parent.open=true;
+  }
+  root.classList.toggle("fromHome5191",true);
+  section.classList.toggle("first5191",true);
+  activeShortcut5191={root,section};
+  const field=page!=="sport"&&!node.disabled;
+  if(!field)section.setAttribute("tabindex","-1");
+  (field?node:section).focus({preventScroll:true});
+  section.scrollIntoView({block:"start",behavior:"instant"});
+}
 function jumpV518(page,node){
   if($("page-"+page).hidden)showPage(page);
   for(let parent=node;parent;parent=parent.parentElement){
@@ -23488,6 +23514,12 @@ button:focus-visible,summary:focus-visible{outline:2px solid #a7d5ff;outline-off
 #navigation button{color:#a7b6cc;gap:4px;padding:8px 0;font-size:clamp(9px,2.7vw,12px);min-height:54px}
 #navigation button.selected{background:color-mix(in srgb,var(--nav-accent) 13%,transparent);color:var(--nav-accent)}
 #navigation button.selected svg{filter:none;stroke-width:2.2}
+#dashboard .page.fromHome5191:not([hidden]){display:flex;flex-direction:column;animation:none}
+#dashboard .page.fromHome5191>section.first5191{order:-1;min-width:0}
+#dashboard .page.fromHome5191>.jump518{order:-2}
+#dashboard .page.fromHome5191>*{min-width:0}
+#dashboard .quick518 button{touch-action:manipulation;min-width:0}
+#dashboard .quick518 button svg{pointer-events:none}
 #dashboard .quick518{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 #dashboard .quick518 button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;
   margin:0;padding:9px 3px;background:#1a293e;color:var(--ice518);font-size:14px;border:1px solid #ffffff14;border-radius:15px}
@@ -23648,17 +23680,15 @@ button:focus-visible,summary:focus-visible{outline:2px solid #a7d5ff;outline-off
   function shortcut(name,page,tone,run,aria){
     const b=action(name,run);
     b.setAttribute("aria-label",aria);
+    b.setAttribute("aria-controls","page-"+page);
     b.style.setProperty("--tone",tone);
     b.insertAdjacentHTML("afterbegin",iconV510(page));
     shortcuts.append(b);
     return b;
   }
-  shortcut("Repas","nutrition","#ffc792",()=>jumpV518("nutrition",$("meal")),"Ajouter un repas");
-  const train=shortcut("Séance","sport","#83d7ff",()=>unifiedTrainingButtonV581.click(),"Commencer ou reprendre ma séance");
-  const mirror=()=>{train.disabled=unifiedTrainingButtonV581.disabled;};
-  new MutationObserver(mirror).observe(unifiedTrainingButtonV581,{attributes:true,attributeFilter:["disabled"]});
-  mirror();
-  shortcut("Mesure","physical","#83e3c1",()=>jumpV518("physical",$("bodyWeight")),"Ajouter une mesure physique");
+  shortcut("Repas","nutrition","#ffc792",()=>homeShortcut5191("nutrition",$("meal")),"Ajouter un repas");
+  shortcut("Séance","sport","#83d7ff",()=>homeShortcut5191("sport",sessionBoxV55),"Choisir ou reprendre ma séance");
+  shortcut("Mesure","physical","#83e3c1",()=>homeShortcut5191("physical",$("bodyWeight")),"Ajouter une mesure physique");
   daily.before(shortcuts);
   const jumpBar=(page,entries)=>{
     const row=el("div",undefined,"jump518");
