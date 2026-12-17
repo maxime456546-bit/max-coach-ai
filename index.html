@@ -10397,7 +10397,7 @@ async function persistWorkoutV58(workout) {
 
   const record = structuredClone(workout);
 
-  record.updated_at = new Date().toISOString();
+  record.updated_at = new Date(Math.max(Date.now(),(Date.parse(workout.updated_at)||0)+1)).toISOString();
 
   await new Promise((resolve, reject) => {
 
@@ -10406,7 +10406,15 @@ async function persistWorkoutV58(workout) {
       "readwrite"
     );
 
-    transaction.objectStore("sessions").put(record);
+    const store=transaction.objectStore("sessions");
+    const existing=store.get([userId,record.id]);
+    existing.onsuccess=()=>{
+      if(existing.result?.updated_at!==workout.updated_at || existing.result?.status==="completed"){
+        transaction.abort();
+        return;
+      }
+      store.put(record);
+    };
 
     if (record.status === "completed") {
 
@@ -10435,7 +10443,7 @@ async function persistWorkoutV58(workout) {
 
     transaction.onabort = () =>
       reject(transaction.error || new Error(
-        "Sauvegarde locale annulée"
+        "Séance modifiée ailleurs. Rouvre la séance avant de continuer."
       ));
 
   });
@@ -10768,7 +10776,7 @@ async function finishOfflineWorkoutV58() {
 
     if (workout.exercise_states[i] !== "completed") {
 
-      workout.exercise_states[i] = "skipped";
+      workout.exercise_states[i] = series524(workout,i).length ? "completed" : "skipped";
 
     }
 
@@ -10861,7 +10869,7 @@ async function renderOfflineTrainingV58() {
 
   }
 
-  const [savedProgram, savedMemories, savedServerSession, workouts] =
+  const [savedProgram, savedMemories, savedServerSession, workouts, savedProfile524] =
     await Promise.all([
 
       snapshot("programs", "active"),
@@ -10870,7 +10878,7 @@ async function renderOfflineTrainingV58() {
 
       snapshot("sessions", "server_snapshot"),
 
-      localWorkoutsV58()
+      localWorkoutsV58(),snapshot("profile","current")
 
     ]);
 
@@ -10968,8 +10976,6 @@ async function renderOfflineTrainingV58() {
 
   const workout = offlineWorkoutV58;
 
-  const index = workout.current_exercise_index;
-
   const exercises = workout.planned_exercises;
 
   const completed = exercises.filter(
@@ -10995,290 +11001,13 @@ async function renderOfflineTrainingV58() {
   bar.appendChild(fill);
   box.appendChild(bar);
 
-  exercises.forEach((ex, i) => {
-
-    const state = workout.exercise_states[i];
-
-    const symbol =
-      state === "completed" ? "✅" :
-      i === index ? "▶️" :
-      state === "deferred" ? "⏳" : "○";
-
-    box.appendChild(el("p",
-      symbol + " " + ex.name
-    ));
-
-  });
-
-  // EXERCICE ACTUEL
-
-  if (index >= 0 && exercises[index]) {
-
-    const ex = exercises[index];
-
-    const card = el("div", undefined, "exercise");
-
-    card.appendChild(el("h3", ex.name));
-
-    if (ex.original_name) {
-
-      card.appendChild(el("small",
-        "Remplace : " + ex.original_name
-      ));
-
-    }
-
-    const memory =
-      (savedMemories?.recommendations || []).find(
-        row => row.exercise === ex.name &&
-               row.weight_type === ex.weight_type
-      );
-
-    const history =
-      (savedMemories?.training_sets || []).filter(
-        row => row.exercise === ex.name &&
-               row.weight_type === ex.weight_type
-      );
-
-    const lastBatch = history.length
-      ? history.filter(
-          row => row.session_id === history[0].session_id
-        ).sort((a, b) => a.set_number - b.set_number)
-      : [];
-
-    const blocked =
-      ["stop", "replace"].includes(memory?.decision) ||
-      lastBatch.some(row => row.pain === true);
-
-    const targetWeight = blocked ? null :
-      memory?.recommended_weight ??
-      lastBatch[0]?.weight_kg ??
-      ex.weight_kg ??
-      null;
-
-    const targetSets = Math.max(
-      1,
-      Math.min(15, memory?.recommended_sets ?? ex.sets ?? 3)
-    );
-
-    const restSeconds =
-      memory?.rest_seconds ?? ex.rest_seconds ?? 90;
-
-    if (blocked) {
-
-      const warning = el("p",
-        "⚠️ Douleur antérieure ou recommandation d'arrêt. " +
-        "Ne poursuis pas cet exercice sans réévaluation."
-      );
-
-      warning.style.color = "#ffb66d";
-
-      card.appendChild(warning);
-
-    } else {
-
-      card.appendChild(el("p",
-        "🎯 " + targetSets + " séries × " +
-        (memory?.reps_min ?? ex.reps_min ?? "?") +
-        "–" +
-        (memory?.reps_max ?? ex.reps_max ?? "?") +
-        " répétitions"
-      ));
-
-      card.appendChild(el("p",
-        "Charge cible : " +
-        (targetWeight == null
-          ? "À déterminer"
-          : targetWeight + " kg")
-      ));
-
-      card.appendChild(el("p",
-        "RIR : " +
-        (memory?.recommended_rir ?? ex.rir ?? "?") +
-        " · Repos : " + restSeconds + " s"
-      ));
-
-    }
-
-    if (lastBatch.length) {
-
-      card.appendChild(el("small",
-        "Dernière performance : " +
-        lastBatch.map(row =>
-          row.weight_kg + " kg × " + row.reps
-        ).join(" / ")
-      ));
-
-    }
-
-    const rows = el("div");
-
-    function addLocalSet() {
-
-      if (rows.children.length >= 30) return;
-
-      const row = el("div", undefined, "exercise");
-
-      row.appendChild(el("small",
-        "Série " + (rows.children.length + 1)
-      ));
-
-      const fields = [
-
-        [
-          "weight",
-          ex.weight_type === "bodyweight"
-            ? "Lest (kg)"
-            : ex.weight_type === "per_dumbbell"
-              ? "Charge par haltère (kg)"
-              : "Charge (kg)",
-          "0.25",
-          blocked ? "" :
-            targetWeight ??
-            (ex.weight_type === "bodyweight" ? 0 : "")
-        ],
-
-        ["reps", "Répétitions", "1", ""],
-
-        ["rir", "RIR", "1", ""]
-
-      ];
-
-      fields.forEach(([key, title, step, initial]) => {
-
-        const label = el("label", title);
-
-        const input = el("input");
-
-        input.type = "number";
-        input.min = "0";
-        input.step = step;
-        input.value = initial;
-        input.dataset.localField = key;
-
-        if (key === "rir") input.max = "10";
-
-        label.appendChild(input);
-        row.appendChild(label);
-
-      });
-
-      rows.appendChild(row);
-
-    }
-
-    if (!blocked) {
-
-      for (let i = 0; i < targetSets; i++) {
-        addLocalSet();
-      }
-
-      card.appendChild(rows);
-
-      offlineButtonV58(
-        card,
-        "+ Ajouter une série",
-        async () => addLocalSet(),
-        "secondary"
-      );
-
-      const difficulty = el("select");
-
-      [
-        ["normal", "Difficulté adaptée"],
-        ["easy", "Trop facile"],
-        ["hard", "Trop difficile"]
-      ].forEach(([key, label]) => {
-
-        const option = el("option", label);
-
-        option.value = key;
-
-        difficulty.appendChild(option);
-
-      });
-
-      card.appendChild(difficulty);
-
-      const painLabel = el("label", "Douleur pendant l'exercice");
-
-      const pain = el("input");
-
-      pain.type = "checkbox";
-      pain.style.width = "auto";
-
-      painLabel.prepend(pain);
-      card.appendChild(painLabel);
-
-      const notes = el("textarea");
-
-      notes.placeholder = "Sensations, fatigue, difficultés...";
-
-      card.appendChild(notes);
-
-      offlineButtonV58(
-        card,
-        "💾 Enregistrer mes séries",
-        async () => {
-
-          const performances = [...rows.children].map(row => {
-
-            function readField(key) {
-
-              const raw = row.querySelector(
-                '[data-local-field="' + key + '"]'
-              ).value;
-
-              return raw === "" ? null : Number(raw);
-
-            }
-
-            return {
-
-              weight_kg: readField("weight"),
-
-              reps: readField("reps"),
-
-              rir: readField("rir")
-
-            };
-
-          });
-
-          await saveOfflineExerciseV58(
-            index,
-            performances,
-            difficulty.value,
-            pain.checked,
-            notes.value
-          );
-
-          await renderOfflineTrainingV58();
-
-        }
-      );
-
-    }
-
-    offlineButtonV58(
-      card,
-      "⏳ Reporter cet exercice",
-      async () => {
-
-        if (!confirm(
-          "Reporter cet exercice ? Les séries non validées seront perdues."
-        )) return;
-
-        await deferOfflineExerciseV58(index);
-
-        await renderOfflineTrainingV58();
-
-      },
-      "secondary"
-    );
-
-    box.appendChild(card);
-
+  gym524(box,workout,savedMemories,workouts,savedProfile524?.profile?.priority_muscles);
+  if(!workout.sets.length){
+    offlineButtonV58(box,"Quitter la séance vide",async()=>{
+      if(!confirm("Quitter cette séance sans série ?"))return;
+      await commit524(workout,d=>{d.status="cancelled";d.finished_at=new Date().toISOString();});
+    },"secondary");
+    return;
   }
 
   // TERMINER LA SEANCE
@@ -23590,16 +23319,20 @@ $('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coac
 const historyV5126=el('details');historyV5126.appendChild(el('summary','Anciennes versions du programme'));$('activeProgram').after(historyV5126);const historyListV5126=el('div');addButton(historyV5126,'Actualiser les versions',async()=>{const uid=user.id;const rows=await read(db.from('training_programs').select('id,name,created_at,active').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));if(user?.id!==uid)return;historyListV5126.replaceChildren();for(const r of rows){const row=el('div',r.name+' · '+new Date(r.created_at).toLocaleDateString('fr-FR')+(r.active?' · Actif':''),'entry');historyListV5126.appendChild(row);if(!r.active)addButton(row,'Restaurer',async()=>{if(user?.id!==uid)throw Error('Compte modifié');if(!confirm('Restaurer ce programme ? Les préférences du profil restent inchangées.'))return;await applyV5126({expected:program?.id??null},r.id);historyListV5126.replaceChildren();});}});historyV5126.appendChild(historyListV5126);
 const previousActivateV5126=activateRecord;activateRecord=async function(table,record){if(table!=='training_programs')return previousActivateV5126(table,record);return applyV5126({program:record.program,expected:program?.id??null});};
 
+function muscles524(name){
+  const mapping = [ [/developpe.*(militaire|epaules)|overhead press|shoulder press/,['Épaules'],['Triceps']], [/developpe|pompe|bench press|ecarte|pec deck/,['Pectoraux'],['Triceps','Épaules']], [/tirage|rowing|traction|pulldown|pull.up/,['Dos'],['Biceps']], [/squat|presse a cuisses|fente|leg press|split squat/,['Quadriceps','Fessiers'],[]], [/souleve.*roumain|romanian|leg curl|ischio/,['Ischio-jambiers'],['Fessiers']], [/hip thrust|glute bridge|kickback.*fessier/,['Fessiers'],[]], [/leg extension/,['Quadriceps'],[]], [/elevation|oiseau|face pull/,['Épaules'],[]], [/curl.*biceps|curl.*haltere|curl.*barre|curl.*poulie|^curl/,['Biceps'],[]], [/triceps|pushdown|barre au front/,['Triceps'],[]], [/mollet|calf/,['Mollets'],[]], [/crunch|gainage|abdomin|plank/,['Abdominaux'],[]] ];
+  const normalized=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  return mapping.find(x=>x[0].test(normalized));
+}
 function sportReportV515(rows, now = Date.now()) {
   const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const groups = new Map(), muscles = new Map(); let unknown=0;
-  const mapping = [ [/developpe.*(militaire|epaules)|overhead press|shoulder press/,['Épaules'],['Triceps']], [/developpe|pompe|bench press|ecarte|pec deck/,['Pectoraux'],['Triceps','Épaules']], [/tirage|rowing|traction|pulldown|pull.up/,['Dos'],['Biceps']], [/squat|presse a cuisses|fente|leg press|split squat/,['Quadriceps','Fessiers'],[]], [/souleve.*roumain|romanian|leg curl|ischio/,['Ischio-jambiers'],['Fessiers']], [/hip thrust|glute bridge|kickback.*fessier/,['Fessiers'],[]], [/leg extension/,['Quadriceps'],[]], [/elevation|oiseau|face pull/,['Épaules'],[]], [/curl.*biceps|curl.*haltere|curl.*barre|curl.*poulie|^curl/,['Biceps'],[]], [/triceps|pushdown|barre au front/,['Triceps'],[]], [/mollet|calf/,['Mollets'],[]], [/crunch|gainage|abdomin|plank/,['Abdominaux'],[]] ];
   for(const r of rows||[]) {
     const t=Date.parse(r.created_at), w=Number(r.weight_kg), reps=Number(r.reps); if(!r.exercise||!Number.isFinite(t)||t>now||now-t>90*86400000||r.weight_kg==null||!Number.isFinite(w)||w<0||!Number.isInteger(reps)||reps<1)continue;
     const k=JSON.stringify([r.exercise,r.weight_type]), sid=r.workout_session_id||r.session_id; if(!groups.has(k))groups.set(k,{exercise:r.exercise,type:r.weight_type,sessions:new Map()}); const g=groups.get(k);
     if(sid){if(!g.sessions.has(sid))g.sessions.set(sid,[]);g.sessions.get(sid).push({...r,t,w,reps});}
     if(now-t>7*86400000)continue;
-    const m=mapping.find(x=>x[0].test(norm(r.exercise))); if(!m){unknown++;continue;}
+    const m=muscles524(r.exercise); if(!m){unknown++;continue;}
     for(const [names,factor] of [[m[1],1],[m[2],0.5]])for(const name of names){if(!muscles.has(name))muscles.set(name,[]);muscles.get(name).push({t,factor,pain:r.pain===true,hard:r.rir!=null&&Number(r.rir)<=1});}
   }
   const exercises=[];
@@ -25067,6 +24800,300 @@ function allowed523(result,confirmed){
   $("logout").addEventListener("click",()=>{owner=null;rows=[];sets=null;card.hidden=true;card.replaceChildren();$("weeklyResult").replaceChildren();$("weeklyFeedback").value="";});
 })();
 </script>
+<script>
+// V5.24 · Mode salle. Les décisions utilisent la copie de l’historique de ce compte.
+function history524(snapshot,workouts,active){
+  const rows=new Map();
+  for(const s of snapshot?.training_sets||[]){
+    if(s.user_id && s.user_id!==active.user_id)continue;
+    rows.set(s.id||rows.size,s);
+  }
+  for(const w of workouts){
+    if(w.user_id!==active.user_id||w.status!=="completed"||w.id===active.id)continue;
+    if(w.sync_status==="synced" && (!snapshot?.saved_at||Date.parse(snapshot.saved_at)>=Date.parse(w.synced_at)))continue;
+    for(const s of w.sets||[])rows.set(s.id,{...s,workout_session_id:w.server_id||w.id});
+  }
+  return [...rows.values()];
+}
+function priority524(groups,priorities){
+  const names=String(priorities||"").toLowerCase();
+  return groups.some(m=>names.includes(m.toLowerCase().slice(0,4))||(/Quadriceps|Ischio|Mollet/.test(m)&&names.includes("jambe")));
+}
+function plan524(ex,memory,history,feel,priorities,now=Date.now()){
+  const type=ex.weight_type;
+  const n=(v,d,max)=>Number.isInteger(+v)&&+v>0&&+v<=max?+v:d;
+  const count=n(memory?.recommended_sets,n(ex.sets,3,30),30);
+  const low=n(memory?.reps_min,n(ex.reps_min,8,100),100);
+  const high=Math.max(low,n(memory?.reps_max,n(ex.reps_max,low,100),100));
+  const rir=n(memory?.recommended_rir,n(ex.rir,2,10),10);
+  const match=s=>s.exercise===ex.name&&s.weight_type===type;
+  const groups=new Map();
+  for(const s of history.filter(match)){
+    const id=s.workout_session_id||s.session_id;
+    if(!id||!(Date.parse(s.created_at)<=now)||s.weight_kg==null||!(+s.weight_kg>=0&&+s.weight_kg<=1000)||!n(s.reps,0,100))continue;
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(s);
+  }
+  const time=a=>Math.max(...a.map(s=>Date.parse(s.created_at)));
+  const sessions=[...groups.values()].sort((a,b)=>time(b)-time(a));
+  const last=(sessions[0]||[]).sort((a,b)=>a.set_number-b.set_number);
+  const report=sportReportV515(history,now);
+  const state=report.exercises.find(match)?.state||"";
+  const muscles=muscles524(ex.name)?.[1]||[];
+  const recent=report.recovery.filter(m=>muscles.includes(m.muscle)&&(m.remaining_hours||m.pain));
+  const priority=priority524(muscles,priorities);
+  const blocked=["stop","replace"].includes(memory?.decision)||last.some(s=>s.pain)||feel==="pain";
+  const base=last.length?+last[0].weight_kg:null;
+  const suggested=memory?.recommended_weight??ex.weight_kg;
+  const initial=suggested!=null&&suggested!==""&&+suggested>=0&&+suggested<=1000?+suggested:type==="bodyweight"?0:null;
+  let weight=base??initial,reason="Première référence · vérifie la charge avant de commencer.",reps=low;
+  const hard=last.some(s=>s.difficulty==="hard"||+s.reps<low||s.rir!=null&&+s.rir<rir);
+  const ready=a=>a.length===count&&a.every(s=>+s.weight_kg===base&&+s.reps>=high&&s.rir!=null&&+s.rir>=rir&&s.difficulty!=="hard"&&!s.pain);
+  if(blocked){weight=null;reason="Mouvement suspendu. Réévalue la douleur avant de reprendre.";}
+  else if(feel==="sore"||feel==="tired"||recent.length||hard||state.startsWith("Baisse")||report.deload){
+    reason=feel==="sore"||recent.length?"Zone sollicitée récemment ou courbaturée. Reporte si nécessaire, sans hausse de charge.":"Effort élevé ou fatigue. Réduis la charge si nécessaire, sans chercher de record.";
+    if(!last.length||last.some(s=>+s.weight_kg!==base))weight=null;
+    if(memory?.recommended_weight!=null&&initial!=null&&initial<weight)weight=initial;
+  }else if(last.length){
+    const uniform=last.every(s=>+s.weight_kg===base);
+    reason="Garde la charge et vise le haut de la plage avec des répétitions en réserve.";
+    if(!uniform){weight=null;reason="Charges variables la dernière fois. Choisis ta charge de travail.";}
+    else if(now-time(last)>21*86400000){weight=null;reason="Reprise après une pause. Réévalue la charge.";}
+    else if(state.startsWith("Stagnation"))reason="Stagnation possible. Vérifie la technique et la récupération avant de monter.";
+    else if(memory?.recommended_weight!=null&&initial!=null&&initial<base){weight=initial;reason="Charge réduite selon le dernier bilan du coach.";}
+    else if(base>0&&sessions.length>=2&&sessions.slice(0,2).every(ready)&&
+      time(last)-time(sessions[1])>=86400000&&now-time(sessions[1])<=42*86400000&&
+      now-time(last)>=48*3600000&&type!=="bodyweight"){
+      const step=type==="per_dumbbell"?1:2.5;
+      if(step<=base*.05&&base+step<=1000){
+        weight=+(base+step).toFixed(2);
+        reason="Deux séances réussies en haut de plage. Essaie +"+step+" kg si le matériel le permet.";
+      }else reason="Haut de plage confirmé. Garde cette charge si le palier suivant est trop grand.";
+    }else if(uniform&&last.length===count){
+      const min=Math.min(...last.map(s=>+s.reps));
+      reps=Math.min(high,Math.max(low,min+Number(readyForRep(last,rir))));
+    }
+  }
+  function readyForRep(a,r){return a.every(s=>s.rir!=null&&+s.rir>=r&&s.difficulty!=="hard");}
+  return {weight,reason,reps,count,low,high,rir,last,priority,muscles,blocked,state,recent};
+}
+function record524(s,history){
+  const same=history.filter(r=>r.exercise===s.exercise&&r.weight_type===s.weight_type&&+r.reps===s.reps&&r.weight_kg!=null&&Number.isFinite(+r.weight_kg));
+  return !s.pain&&same.length>0&&same.every(r=>+r.weight_kg<s.weight_kg);
+}
+function series524(workout,index){
+  return workout.sets.filter(s=>s.planned_exercise_index===index);
+}
+async function commit524(w,edit){
+  if(offlineWorkoutV58!==w||w.status!=="in_progress")throw Error("Séance actualisée. Rouvre la séance.");
+  const next=structuredClone(w);
+  edit(next);
+  await persistWorkoutV58(next);
+  await renderOfflineTrainingV58();
+  $("gym524")?.scrollIntoView({block:"start"});
+}
+function advance524(w,i,state){
+  w.exercise_states[i]=state;
+  w.current_exercise_index=nextOfflineExerciseV58(w);
+}
+let sound524,tick524;
+function timer524(panel,w){
+  clearInterval(tick524);
+  if(!w.rest524||w.rest524<Date.now()-3000)return;
+  const timer=el("div",undefined,"rest524"),clock=el("strong"),label=el("span","Repos");
+  timer.setAttribute("role","timer");
+  timer.append(label,clock);
+  panel.append(timer);
+  const stop=offlineButtonV58(timer,"Passer",async()=>{
+    const fields=[...panel.querySelectorAll("input,textarea,details,select")];
+    const draft=fields.map(f=>[f.value,f.checked,f.open]);
+    await commit524(w,d=>{d.rest524=0;});
+    $("gym524")?.querySelectorAll("input,textarea,details,select").forEach((f,j)=>{
+      const [v,c,o]=draft[j]||[];
+      if(v!==undefined)f.value=v;
+      if(c!==undefined)f.checked=c;
+      if(o!==undefined)f.open=o;
+    });
+  },"secondary");
+  function tick(){
+    if(!timer.isConnected||offlineViewV58.hidden){clearInterval(tick524);return;}
+    const left=Math.max(0,Math.ceil((w.rest524-Date.now())/1000));
+    clock.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+    if(left)return;
+    clearInterval(tick524);timer.classList.add("ready524");
+    label.textContent="Repos terminé";stop.textContent="OK";
+    if(Date.now()-w.rest524>3000)return;
+    navigator.vibrate?.([180,80,180]);
+    if(sound524?.state==="running"){
+      const tone=sound524.createOscillator(),gain=sound524.createGain();
+      gain.gain.value=.09;tone.frequency.value=740;tone.connect(gain);gain.connect(sound524.destination);
+      tone.start();tone.stop(sound524.currentTime+.36);
+    }
+  }
+  tick524=setInterval(tick,250);tick();
+}
+function gym524(box,w,snapshot,workouts,priorities){
+  const i=w.current_exercise_index,ex=w.planned_exercises[i];
+  const history=history524(snapshot,workouts,w);
+  const panel=el("div");panel.id="gym524";box.append(panel);
+  const previous=w.sets.at(-1);
+  if(previous){
+    const record=record524(previous,[...history,...w.sets.slice(0,-1)]);
+    panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+previous.weight_kg+" kg × "+previous.reps,"saved524"));
+  }
+  timer524(panel,w);
+  if(ex){
+    const memory=snapshot?.recommendations?.find(r=>r.exercise===ex.name&&r.weight_type===ex.weight_type);
+    const done=series524(w,i),last=done.at(-1);
+    const feel=w.feel524?.[i]||"normal";
+    const p=plan524(ex,memory,history,feel,priorities);
+    if(w.sets.some(s=>s.pain && (s.exercise===ex.name||muscles524(s.exercise)?.[1].some(m=>p.muscles.includes(m))))){
+      p.blocked=true;p.reason="Douleur signalée sur cette zone pendant la séance. Suspends le mouvement.";
+    }
+    p.count=w.volume524?.[i]??p.count;
+    const unit=ex.weight_type==="per_dumbbell"?"kg / haltère":ex.weight_type==="bodyweight"?"Lest · kg":"Charge · kg";
+    const title=el("div",undefined,"head524");
+    title.append(el("small",(p.priority?"PRIORITÉ · ":"")+(p.muscles.join(" + ")||"EXERCICE")+"   ·   "+(i+1)+" / "+w.planned_exercises.length),
+      el("h2",ex.name),el("p","Série "+(done.length+1)+" / "+p.count+"   ·   "+p.low+"–"+p.high+" rép.   ·   RIR "+p.rir));
+    panel.append(title);
+    if(!done.length&&!p.priority&&feel==="normal"){
+      const option=w.planned_exercises.findIndex((x,k)=>{
+        if(w.exercise_states[k]||k===i||series524(w,k).length||!priority524(muscles524(x.name)?.[1]||[],priorities))return false;
+        const candidate=plan524(x,snapshot?.recommendations?.find(r=>r.exercise===x.name&&r.weight_type===x.weight_type),
+          history,w.feel524?.[k]||"normal",priorities);
+        return !candidate.blocked&&!candidate.recent.length&&!w.sets.some(s=>s.pain);
+      });
+      if(option>=0)offlineButtonV58(panel,"Prioriser · "+w.planned_exercises[option].name,
+        ()=>commit524(w,d=>{d.current_exercise_index=option;}),"secondary");
+    }
+    if(ex.original_name)panel.append(el("small","Remplace "+ex.original_name));
+    const feelBox=el("select");feelBox.setAttribute("aria-label","Sensations sur cet exercice");
+    for(const [key,name] of [["normal","Bonne récupération"],["tired","Fatigue"],["sore","Courbatures"],["pain","Douleur · suspendre"]])feelBox.add(new Option(name,key));
+    feelBox.value=feel;
+    feelBox.onchange=async()=>{
+      if(offlineActionBusyV58)return;
+      offlineActionBusyV58=true;
+      try{await commit524(w,d=>{d.feel524??={};d.feel524[i]=feelBox.value;});}
+      catch(e){alert(e.message);feelBox.value=feel;}
+      finally{offlineActionBusyV58=false;}
+    };
+    panel.append(feelBox);
+    const info=el("div",undefined,"info524");
+    const difficult=last&&(last.difficulty==="hard"||last.rir!=null&&last.rir<p.rir||last.reps<p.low);
+    const weight=p.blocked?null:last?.weight_kg??p.weight;
+    info.append(el("strong",weight==null?"Charge à revoir":(last?"Dernière série · ":"Suggestion · ")+weight+" kg"+(ex.weight_type==="per_dumbbell"?" par haltère":ex.weight_type==="bodyweight"?" de lest":"")),
+      el("p",difficult&&!p.blocked?"Série difficile. Allège ou arrête cet exercice si nécessaire.":p.reason));
+    if(p.recent.length)info.append(el("small","Sollicitation récente · "+p.recent.map(m=>m.muscle+" il y a "+m.hours_since+" h").join(", ")));
+    if(p.last.length)info.append(el("small","Séance précédente · "+p.last.map(s=>s.weight_kg+" × "+s.reps).join(" / ")));
+    panel.append(info);
+    if(!p.blocked){
+      const fields=el("div",undefined,"fields524");
+      const field=(name,v,max,step)=>{
+        const label=el("label",name),input=el("input");
+        input.type="number";input.inputMode=step===1?"numeric":"decimal";
+        input.step=step;input.min=0;input.max=max;input.value=v??"";
+        input.onfocus=()=>input.select();label.append(input);fields.append(label);return input;
+      };
+      const kg=field(unit,weight,1000,"any"),reps=field("Répétitions",difficult?p.low:last?.reps??p.reps,100,1),rir=field("RIR",null,10,1);
+      rir.placeholder="—";reps.min=1;
+      panel.append(fields);
+      const extras=el("details"),difficulty=el("select"),notes=el("textarea");
+      difficulty.setAttribute("aria-label","Difficulté");
+      for(const [k,v] of [["normal","Effort normal"],["easy","Facile"],["hard","Difficile"]])difficulty.add(new Option(v,k));
+      notes.placeholder="Note sur la série";
+      const pain=el("input");pain.type="checkbox";pain.style.width="auto";
+      const painLabel=el("label"," Douleur pendant la série · arrêter cet exercice");painLabel.prepend(pain);
+      extras.append(el("summary","Effort, douleur et notes"),difficulty,painLabel,notes);
+      panel.append(el("small","RIR = répétitions encore possibles, facultatif."),extras);
+      const save=offlineButtonV58(panel,"Valider la série   ·   "+(done.length+1)+" / "+p.count,async()=>{
+        for(const input of [kg,reps,rir]){
+          if((input!==rir&&input.value==="")||!input.checkValidity()){input.focus();throw Error("Vérifie la charge, les répétitions et le RIR.");}
+        }
+        try{sound524??=new AudioContext();sound524.resume().catch(()=>{});}catch{}
+        const set={id:crypto.randomUUID(),planned_exercise_index:i,exercise:ex.name,weight_type:ex.weight_type,
+          set_number:done.length+1,weight_kg:+kg.value,reps:+reps.value,rir:rir.value===""?null:+rir.value,
+          difficulty:difficulty.value,pain:pain.checked,notes:notes.value,created_at:new Date().toISOString()};
+        await commit524(w,d=>{
+          if(d.sets.length>=500)throw Error("Limite de 500 séries atteinte.");
+          d.sets.push(set);
+          if(set.pain||set.set_number>=p.count)advance524(d,i,"completed");
+          d.rest524=d.current_exercise_index<0||set.pain?0:Date.now()+120000;
+        });
+      });
+      save.classList.add("primary524");
+    }
+    const actions=el("details");
+    actions.append(el("summary","Gérer cet exercice"));
+    if(!p.blocked&&p.count<30)offlineButtonV58(actions,"Ajouter une série à l’objectif",()=>commit524(w,d=>{
+      d.volume524??={};d.volume524[i]=p.count+1;
+    }),"secondary");
+    if(!done.length){
+      addOfflineAlternativesV587(actions,i,ex);
+      offlineButtonV58(actions,"Reporter",async()=>{await deferOfflineExerciseV58(i);await renderOfflineTrainingV58();},"secondary");
+    }
+    offlineButtonV58(actions,done.length?"Terminer cet exercice maintenant":"Passer cet exercice",()=>commit524(w,d=>advance524(d,i,done.length?"completed":"skipped")),"secondary");
+    panel.append(actions);
+  }else{
+    panel.append(el("h2","Fin du parcours"),el("p",w.sets.length?"Vérifie tes séries puis termine la séance.":"Reprends un exercice ci-dessous ou quitte la séance vide."));
+    if(w.sets.length){
+      const recap=el("div",undefined,"info524");
+      recap.append(el("strong","Prochaine séance · repères"));
+      w.planned_exercises.forEach((x,k)=>{
+        const sets=series524(w,k);
+        if(!sets.length)return;
+        const memory=snapshot?.recommendations?.find(r=>r.exercise===x.name&&r.weight_type===x.weight_type);
+        const plan=plan524(x,memory,history,w.feel524?.[k]||"normal",priorities);
+        const goal=sets.some(s=>s.pain)||plan.blocked?"Suspendre et réévaluer":
+          sets.some(s=>s.difficulty==="hard"||s.reps<plan.low||s.rir!=null&&s.rir<plan.rir)||["sore","tired"].includes(w.feel524?.[k])?"Revoir la charge et la récupération":
+          sets.length>=plan.count&&sets.every(s=>s.reps>=plan.high&&s.rir!=null&&s.rir>=plan.rir)?"Haut de plage atteint · confirmer après récupération":
+          "Consolider "+plan.low+"–"+plan.high+" rép. avec "+plan.rir+" en réserve";
+        recap.append(el("p",x.name+" · "+goal));
+      });
+      panel.append(recap);
+    }
+  }
+  if(previous)offlineButtonV58(panel,"Annuler la dernière série",async()=>{
+    if(!confirm("Retirer la dernière série de "+previous.exercise+" ?"))return;
+    await commit524(w,d=>{
+      d.sets.pop();d.rest524=0;const k=previous.planned_exercise_index;
+      delete d.exercise_states[k];d.current_exercise_index=k;
+    });
+  },"secondary");
+  const list=el("details");list.append(el("summary","Séance · "+w.sets.length+" séries enregistrées"));
+  w.planned_exercises.forEach((x,k)=>{
+    const rows=series524(w,k);
+    const groups=muscles524(x.name)?.[1]||[];
+    const priority=priority524(groups,priorities);
+    if(!rows.length&&k!==i&&(!ex||!series524(w,i).length)){
+      offlineButtonV58(list,(priority?"★ Priorité · ":"")+(w.exercise_states[k]==="skipped"?"Reprendre · ":"Aller à · ")+x.name,
+        ()=>commit524(w,d=>{delete d.exercise_states[k];d.current_exercise_index=k;}),"secondary");
+      return;
+    }
+    list.append(el("p",(k===i?"→ ":w.exercise_states[k]==="completed"?"✓ ":"")+x.name+" · "+(rows.map(r=>r.weight_kg+" × "+r.reps).join(" / ")||"—")));
+  });
+  if(!ex)list.open=true;
+  panel.append(list);
+}
+</script>
+<style>
+#gym524{scroll-margin-top:12px;--mint:#89eaca;color:#f5f8ff;text-align:left}
+#gym524 .head524{padding:18px 14px 14px;background:linear-gradient(125deg,#203f47,#1c2943);border:1px solid #78e7d342;border-radius:20px;margin-top:12px}
+#gym524 .head524 h2{color:#fff;font-size:clamp(23px,6vw,32px);line-height:1.13;margin:9px 0;letter-spacing:-.7px;overflow-wrap:anywhere}
+#gym524 .head524 small,#gym524 .saved524{color:var(--mint);letter-spacing:.5px;font-weight:650}
+#gym524 p{font-size:14px;line-height:1.4;margin:6px 0}
+#gym524 small{font-size:12px;line-height:1.4;color:#becfe1}
+#gym524 .info524{padding:13px;border-left:3px solid #7bc5ff;background:#152236;border-radius:5px 14px 14px 5px;margin:9px 0}
+#gym524 .info524 strong{color:#8ed6ff}
+#gym524 .fields524{display:grid;grid-template-columns:1.3fr 1.15fr .8fr;gap:7px}
+#gym524 .fields524 label{font-size:12px;min-width:0}
+#gym524 .fields524 input{font-size:23px;font-weight:700;text-align:center;padding:12px 0;min-width:0;width:100%;margin:5px 0;background:#101a2d;border:1px solid #536280;border-radius:14px}
+#gym524 summary{cursor:pointer;padding:13px 0;color:#a6d9ff;font-size:14px}
+#gym524 button.primary524{background:var(--mint)!important;color:#0d2730!important;font-size:17px;font-weight:750;min-height:56px;border-radius:16px;margin:4px 0 10px}
+#gym524 .rest524{display:flex;position:sticky;top:6px;z-index:5;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:16px;background:#1a3551;box-shadow:0 6px 18px #0003}
+#gym524 .rest524 strong{font-size:26px;font-variant-numeric:tabular-nums;color:#9bdcff}
+#gym524 .ready524 strong{color:var(--mint)}
+#gym524 .rest524 button{width:auto;margin:0;padding:9px 14px;min-height:44px}
+</style>
 </body>
 </html>
 
