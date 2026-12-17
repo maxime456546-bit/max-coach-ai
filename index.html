@@ -10449,6 +10449,7 @@ async function persistWorkoutV58(workout) {
   });
 
   offlineWorkoutV58 = record;
+  restAlerts525.change(record);
 
   return record;
 
@@ -24922,7 +24923,8 @@ function timer524(panel,w){
     if(left)return;
     clearInterval(tick524);timer.classList.add("ready524");
     label.textContent="Repos terminé";stop.textContent="OK";
-    if(Date.now()-w.rest524>3000)return;
+    if(Date.now()-w.rest524>3000||offlineWorkoutV58?.rest524!==w.rest524||offlineWorkoutV58?.status!=="in_progress")return;
+    restAlerts525.local(w).catch(()=>{});
     navigator.vibrate?.([180,80,180]);
     if(sound524?.state==="running"){
       const tone=sound524.createOscillator(),gain=sound524.createGain();
@@ -24942,6 +24944,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+previous.weight_kg+" kg × "+previous.reps,"saved524"));
   }
   timer524(panel,w);
+  restAlerts525.mount(panel,w);
   if(ex){
     const memory=snapshot?.recommendations?.find(r=>r.exercise===ex.name&&r.weight_type===ex.weight_type);
     const done=series524(w,i),last=done.at(-1);
@@ -25094,6 +25097,139 @@ function gym524(box,w,snapshot,workouts,priorities){
 #gym524 .ready524 strong{color:var(--mint)}
 #gym524 .rest524 button{width:auto;margin:0;padding:9px 14px;min-height:44px}
 </style>
+<script>
+// V5.25 · Options de fin de repos propres à cet appareil et à ce compte.
+const restAlerts525=(()=>{
+  let seq=0,active="",message="",current=null;
+  const key=w=>"rest525:"+w.user_id;
+  function pref(w){
+    try{return JSON.parse(localStorage.getItem(key(w)))||{};}catch{return {};}
+  }
+  function save(w,v){localStorage.setItem(key(w),JSON.stringify(v));}
+  function show(w,text){
+    if(offlineWorkoutV58?.id!==w.id)return;
+    message=text;
+    const hint=$("hint525");if(hint)hint.textContent=text;
+  }
+  const enabled=w=>pref(w).on&&window.Notification?.permission==="granted";
+  const version=()=>seq=Math.max(Date.now(),seq+1);
+  function send(w,cancel=false){
+    const v=pref(w);
+    if(!v.device||!v.on)return;
+    const until=cancel||w.status!=="in_progress"?0:w.rest524||0;
+    const marker=w.id+"/"+until;
+    if(active===marker)return;
+    active=marker;
+    const stamp=version();
+    const update=text=>{if(seq===stamp)show(w,text);};
+    (async()=>{
+      if(!navigator.onLine)throw Error();
+      const reg=await navigator.serviceWorker.getRegistration();
+      const sub=until&&enabled(w)?await reg?.pushManager?.getSubscription():null;
+      const seconds=Math.min(120,(until-Date.now())/1000);
+      if(stamp!==seq)return;
+      if(!sub||seconds<1){
+        if(!until||v.armed){
+          await invoke("rest-timer",{op:"cancel",device:v.device,version:stamp});
+          if(seq===stamp){save(w,{...v,armed:0});update("");}
+        }
+        if(until)update("Alerte locale uniquement · garde l’application ouverte.");
+        return;
+      }
+      const result=await invoke("rest-timer",{op:"arm",subscription:sub.toJSON(),seconds,version:stamp,device:v.device});
+      if(!result.ok)throw Error();
+      if(stamp!==seq)return;
+      save(w,{...v,armed:until});
+      update("Notification programmée pour la fin du repos.");
+    })().catch(()=>{
+      if(stamp!==seq)return;
+      active="";
+      update(until?"Alerte locale uniquement · garde l’application ouverte.":"Annulation à distance non confirmée.");
+    });
+  }
+  function change(w){
+    try{
+      if(w.id!==current?.id){message="";active="";}
+      const old=current;current=w;
+      if(!enabled(w)||!pref(w).remote)return;
+      if(w.status==="in_progress"&&w.rest524>Date.now()){
+        if(pref(w).armed!==w.rest524)send(w);
+      }else if(old?.rest524>Date.now()||pref(w).armed>Date.now())send(w,true);
+      else if(old?.rest524)message="";
+    }catch{}
+  }
+  async function local(w){
+    if(!enabled(w)||pref(w).armed===w.rest524||!w.rest524)return;
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(!reg||offlineWorkoutV58?.id!==w.id||offlineWorkoutV58.rest524!==w.rest524||!enabled(w))return;
+    if(pref(w).shown===w.rest524||pref(w).armed===w.rest524)return;
+    save(w,{...pref(w),shown:w.rest524});
+    await reg.showNotification("Repos terminé",{body:"Tu peux reprendre ta séance.",tag:"rest525",data:{type:"rest525"}});
+  }
+  function mount(panel,w){
+    change(w);
+    const section=el("details"),summary=el("summary"),hint=el("small");
+    hint.id="hint525";hint.setAttribute("role","status");
+    section.append(summary);panel.append(section,hint);
+    const supported="Notification" in window&&"serviceWorker" in navigator;
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
+    const install=ios&&!navigator.standalone&&!matchMedia("(display-mode: standalone)").matches;
+    const button=el("button",undefined,"secondary");
+    section.append(el("small","Une alerte à la fin des 2 minutes. Écran verrouillé, l’envoi nécessite Internet et peut être retardé."),button);
+    function draw(){
+      const on=!!enabled(w);
+      summary.textContent="Notifications du repos · "+(on?"activées":"désactivées");
+      button.textContent=on?"Désactiver les notifications":"Activer les notifications";
+      button.disabled=!supported||install;
+      hint.textContent=message||(on?(pref(w).remote?"Alertes de fin de repos activées.":"Alerte locale uniquement · garde l’application ouverte."):"");
+      if(install||!supported)section.firstElementChild.nextElementSibling.textContent=ios?
+       "Dans Safari, touche Partager puis Sur l’écran d’accueil. Ouvre Max Coach AI depuis son icône.":"Notifications indisponibles ici. Le minuteur reste utilisable.";
+      if(window.Notification?.permission==="denied")hint.textContent="Notifications bloquées dans les réglages de l’appareil.";
+    }
+    let setup=null;
+    section.addEventListener("toggle",async()=>{
+      if(!section.open||install||!supported||enabled(w)||setup||!navigator.onLine)return;
+      button.disabled=true;
+      try{
+        const reg=await navigator.serviceWorker.getRegistration();
+        if(reg?.pushManager){
+          const data=await invoke("rest-timer",{op:"key"});
+          if(data?.key)setup={reg,key:data.key};
+        }
+      }catch{}finally{button.disabled=false;}
+    });
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{
+        const v=pref(w);
+        if(enabled(w)){
+          const id=version();active="";message="";
+          save(w,{device:v.device,on:false});
+          try{
+            const reg=await navigator.serviceWorker.getRegistration();
+            const sub=await reg?.pushManager?.getSubscription();
+            await Promise.all([sub?.unsubscribe(),v.remote?invoke("rest-timer",{op:"cancel",device:v.device,version:id}):null]);
+          }catch{message="Une alerte déjà programmée pourrait encore arriver.";}
+          return;
+        }
+        const next={on:true,device:v.device||crypto.randomUUID(),remote:false};
+        if(setup){
+          await setup.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:setup.key});
+          next.remote=true;
+        }else if(await Notification.requestPermission()!=="granted"){
+          message="Autorise les notifications dans les réglages de l’appareil.";return;
+        }
+        save(w,next);active="";message="";
+        if(offlineWorkoutV58?.id===w.id)change(offlineWorkoutV58);
+      }catch{message="Activation impossible. Vérifie les autorisations et réessaie.";}
+      finally{draw();}
+    };
+    draw();
+  }
+  window.addEventListener("online",()=>{if(current&&current.status==="in_progress")change(current);});
+  return {change,mount,local};
+})();
+</script>
 </body>
 </html>
 
