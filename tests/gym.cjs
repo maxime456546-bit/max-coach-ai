@@ -3,7 +3,7 @@ const html=require("node:fs").readFileSync(require("node:path").join(__dirname,"
 const {plan524,record524,history524,priority524,advance524}=new Function(
  html.slice(html.indexOf("function muscles524"),html.indexOf("const sportPanelV515="))+
  html.slice(html.indexOf("function nextOfflineExerciseV58"),html.indexOf("async function saveOfflineExerciseV58"))+
- html.slice(html.indexOf("function history524"),html.indexOf("let sound524"))+
+ html.slice(html.indexOf("function history524"),html.indexOf("function gym524("))+
  "return {plan524,record524,history524,priority524,advance524}")();
 const now=Date.now();
 const ex={name:"Développé incliné haltères",weight_type:"per_dumbbell",sets:2,reps_min:8,reps_max:12,rir:2};
