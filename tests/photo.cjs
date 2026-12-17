@@ -47,7 +47,7 @@ async function test(){
   await scope.onmessage({data:[]});
   assert.equal(messages.at(-1).failed,true);
   let reader,instance,requests=0,events=0,revoked=0;
-  const all=[];
+  const all=[],observations=[];
   function el(tag,textContent="",className=""){
     const node={tag,textContent,className,style:{},children:[],classList:{toggle(){}},
       setAttribute(k,v){this[k]=v},removeAttribute(){},addEventListener(){},
@@ -64,12 +64,21 @@ async function test(){
     el,$:id=>nodes[id]??=el("div"),user:{id:"demo"},busy:false,
     URL:{createObjectURL:()=>"blob:preview",revokeObjectURL:()=>revoked++},
     Image:class{constructor(){this.naturalWidth=960;this.naturalHeight=720;reader=this;}async decode(){} removeAttribute(){}},
-    MutationObserver:class{observe(){}},document:{head:el("head")},window:el("window"),
+    MutationObserver:class{constructor(fn){this.fn=fn}observe(node,opts){observations.push({fn:this.fn,node,opts})}},document:{head:el("head")},window:el("window"),
     Worker:class{constructor(path){assert.equal(path,"./meal-vision-v522.js");instance=this;}
       postMessage(data){requests++;assert.equal(data,image);} terminate(){this.stopped=true;}},
     setTimeout:()=>0,clearTimeout(){},Event:class{}
   };
   new Function(...Object.keys(deps),app)(...Object.values(deps));
+  const exits=observations.filter(o=>o.node===nodes.dashboard||o.node===nodes["page-nutrition"]);
+  assert.equal(exits.length,2);
+  for(const {opts} of exits){
+    assert(!opts.subtree,"photo controls must never trigger their own cleanup");
+    assert.deepEqual(opts.attributeFilter,["hidden"]);
+  }
+  nodes["page-nutrition"].hidden=true;
+  exits[0].fn();
+  nodes["page-nutrition"].hidden=false;
   const find=name=>all.find(n=>n.textContent===name);
   const files=all.filter(n=>n.type==="file");
   assert.equal(files.length,2);
@@ -93,6 +102,12 @@ async function test(){
   files[0].files=files[1].files;files[0].onchange();await Promise.resolve();
   find("Identifier le plat").onclick();instance.onerror();
   assert(instance.stopped);assert.equal(find("Identifier le plat").disabled,false);
+  find("Identifier le plat").onclick();
+  assert(!instance.stopped);
+  nodes["page-nutrition"].hidden=true;
+  exits[1].fn();
+  assert(instance.stopped);
+  assert.equal(nodes.meal.value,"1 banane + 150 g de riz blanc cuit + 120 g de poulet cuit");
   console.log("Photo OK · "+(dishes.length-1)+" choix, portions, erreurs et brouillon");
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});
