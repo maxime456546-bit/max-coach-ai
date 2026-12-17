@@ -10451,6 +10451,7 @@ async function replaceOfflineExerciseV58(index, alternative) {
     name: alternative.name,
 
     weight_type: alternative.type,
+    rest_seconds: alternative.rest_seconds ?? null,
 
     weight_kg: null,
 
@@ -10504,6 +10505,7 @@ async function finishOfflineWorkoutV58() {
   workout.finished_at = new Date().toISOString();
 
   workout.status = "completed";
+  delete workout.recovery527;
 
   workout.current_exercise_index = -1;
 
@@ -22639,7 +22641,7 @@ function sportReportV515(rows, now = Date.now()) {
     const b=comparable.map(best); const pain=last.some(x=>x.pain===true); let state='Historique insuffisant';
     if(pain)state='Douleur : suspendre le mouvement';
     else if(b.length===4&&b.every(x=>x.rir!=null&&Number.isFinite(Number(x.rir)))&&comparable.every(a=>a.length===last.length)&&b.at(-1).t-b[0].t>=14*86400000){const same=b.every(x=>x.w===b[0].w&&x.reps===b[0].reps&&Number(x.rir)===Number(b[0].rir));const down=b.slice(1).every(x=>x.w===b[0].w&&x.reps+Number(x.rir)<b[0].reps+Number(b[0].rir));state=same?'Stagnation possible':down?'Baisse répétée — vérifier la fatigue':'Performances variables ou en progression';}
-    const rest=/developpe|squat|presse|tirage|rowing|traction|souleve|pompe/.test(norm(g.exercise))?180:120;
+    const rest=recovery527({name:g.exercise}).seconds;
     exercises.push({exercise:g.exercise,weight_type:g.type,sessions:ss.length,state,rest_seconds:rest,advice:pain?'Ne pas reprendre sans réévaluation.':state==='Stagnation possible'?'Vérifier technique, sommeil et repos; envisager une modification du volume.':'Atteindre le haut de la plage de répétitions sur toutes les séries au RIR cible avant une petite augmentation de charge.'});
   }
   const recovery=[...muscles].map(([muscle,a])=>{const latest=Math.max(...a.map(x=>x.t)), recent=a.filter(x=>latest-x.t<=24*3600000), volume=recent.reduce((s,x)=>s+x.factor,0), hours=volume>=8||recent.filter(x=>x.hard).length>=4?72:48;return {muscle,weighted_sets_7d:a.reduce((s,x)=>s+x.factor,0),hours_since:Math.floor((now-latest)/3600000),remaining_hours:Math.max(0,Math.ceil(hours-(now-latest)/3600000)),pain:recent.some(x=>x.pain)};});
@@ -24172,6 +24174,73 @@ function advance524(w,i,state){
   w.exercise_states[i]=state;
   w.current_exercise_index=nextOfflineExerciseV58(w);
 }
+function recovery527(ex,memory){
+  const valid=s=>Number.isInteger(+s)&&+s>=15&&+s<=600;
+  if(memory?.exercise===ex.name&&memory.weight_type===ex.weight_type&&valid(memory.rest_seconds))
+    return {seconds:+memory.rest_seconds,source:"Coach"};
+  if(valid(ex.rest_seconds))return {seconds:+ex.rest_seconds,source:"Programme"};
+  const name=String(ex.name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const rules=[
+    [/crunch|gainage|abdomin|plank/,60],
+    [/elevation.*later|lateral raise|oiseau/,75],
+    [/curl|triceps|pushdown|extension.*jambe|leg extension|mollet|ecarte|pec deck/,90],
+    [/hip thrust|glute bridge|developpe.*inclin|incline.*press|fente/,150],
+    [/squat|presse.*(cuisse|jambe)|leg press|developpe.*couch|bench press|souleve|deadlift/,180],
+    [/tirage|traction|rowing|pompe|developpe|pull.up|presse/,120]
+  ];
+  return {seconds:rules.find(([re])=>re.test(name))?.[1]??90,source:"Repère"};
+}
+function time527(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+function start527(w,set,seconds){
+  w.recovery527=set.pain||w.current_exercise_index<0?null:{
+    setId:set.id,seconds,end:Date.parse(set.created_at)+seconds*1000
+  };
+}
+let interval527;
+function renderRecovery527(panel,w){
+  clearInterval(interval527);
+  const rest=w.recovery527,last=w.sets.at(-1);
+  if(!rest||!last||rest.setId!==last.id||w.current_exercise_index<0)return;
+  const key="recovery527:"+w.user_id;
+  let end=rest.end;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(saved?.id===last.id&&Number.isFinite(saved.end))end=saved.end;
+  }catch{}
+  if(!end||end<=Date.now())return;
+  const card=el("div",undefined,"recovery527"),row=el("div"),clock=el("strong"),bar=el("progress");
+  card.append(el("small","Repos après "+last.exercise),row,bar);
+  clock.setAttribute("role","timer");
+  row.append(clock);
+  panel.append(card);
+  function adjust(delta){
+    const now=Date.now();
+    end=delta?Math.min(now+600000,Math.max(end,now)+delta*1000):0;
+    if(end<=now)end=0;
+    try{localStorage.setItem(key,JSON.stringify({id:last.id,end}));}catch{}
+    tick();
+  }
+  const action=(label,delta)=>{
+    const button=el("button",label,"secondary");
+    button.type="button";button.onclick=()=>adjust(delta);row.append(button);
+    return button;
+  };
+  const less=action("−30 s",-30),more=action("+30 s",30),skip=action("Passer",0);
+  function tick(){
+    if(!card.isConnected||offlineViewV58.hidden||!end){
+      clearInterval(interval527);card.remove();return;
+    }
+    const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+    const value=left?time527(left):"Repos terminé";
+    if(clock.textContent!==value)clock.textContent=value;
+    bar.max=Math.max(rest.seconds,left);bar.value=left;
+    if(!left){
+      clearInterval(interval527);card.classList.add("ready527");
+      less.hidden=more.hidden=bar.hidden=true;skip.textContent="OK";
+    }
+  }
+  interval527=setInterval(tick,250);tick();
+}
 function gym524(box,w,snapshot,workouts,priorities){
   const i=w.current_exercise_index,ex=w.planned_exercises[i];
   const history=history524(snapshot,workouts,w);
@@ -24181,6 +24250,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     const record=record524(previous,[...history,...w.sets.slice(0,-1)]);
     panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+previous.weight_kg+" kg × "+previous.reps,"saved524"));
   }
+  renderRecovery527(panel,w);
   if(ex){
     const memory=snapshot?.recommendations?.find(r=>r.exercise===ex.name&&r.weight_type===ex.weight_type);
     const done=series524(w,i),last=done.at(-1);
@@ -24194,6 +24264,8 @@ function gym524(box,w,snapshot,workouts,priorities){
     const title=el("div",undefined,"head524");
     title.append(el("small",(p.priority?"PRIORITÉ · ":"")+(p.muscles.join(" + ")||"EXERCICE")+"   ·   "+(i+1)+" / "+w.planned_exercises.length),
       el("h2",ex.name),el("p","Série "+(done.length+1)+" / "+p.count+"   ·   "+p.low+"–"+p.high+" rép.   ·   RIR "+p.rir));
+    const recovery=recovery527(ex,memory);
+    if(!p.blocked)title.append(el("small","Repos prévu · "+time527(recovery.seconds)+" · "+recovery.source));
     panel.append(title);
     if(!done.length&&!p.priority&&feel==="normal"){
       const option=w.planned_exercises.findIndex((x,k)=>{
@@ -24255,6 +24327,7 @@ function gym524(box,w,snapshot,workouts,priorities){
           if(d.sets.length>=500)throw Error("Limite de 500 séries atteinte.");
           d.sets.push(set);
           if(set.pain||set.set_number>=p.count)advance524(d,i,"completed");
+          start527(d,set,recovery.seconds);
         });
       });
       save.classList.add("primary524");
@@ -24292,7 +24365,7 @@ function gym524(box,w,snapshot,workouts,priorities){
   if(previous)offlineButtonV58(panel,"Annuler la dernière série",async()=>{
     if(!confirm("Retirer la dernière série de "+previous.exercise+" ?"))return;
     await commit524(w,d=>{
-      d.sets.pop();const k=previous.planned_exercise_index;
+      d.sets.pop();d.recovery527=null;const k=previous.planned_exercise_index;
       delete d.exercise_states[k];d.current_exercise_index=k;
     });
   },"secondary");
@@ -24313,6 +24386,15 @@ function gym524(box,w,snapshot,workouts,priorities){
 }
 </script>
 <style>
+#gym524 .recovery527{position:sticky;top:6px;z-index:5;padding:11px 12px;border-radius:17px;background:#19334b;border:1px solid #477697;box-shadow:0 6px 16px #0003;margin:10px 0}
+#gym524 .recovery527 small{display:block;color:#ccdef4;overflow-wrap:anywhere}
+#gym524 .recovery527>div{display:flex;align-items:center;gap:5px}
+#gym524 .recovery527 strong{margin-right:auto;font-size:25px;font-variant-numeric:tabular-nums;color:#96dcff}
+#gym524 .recovery527 button{width:auto;min-width:0;min-height:44px;font-size:13px;font-weight:650;padding:6px 9px;margin:0;background:#284865;color:white}
+#gym524 .recovery527 progress{display:block;width:100%;height:6px;accent-color:#87e8cb;margin-top:8px}
+#gym524 .ready527 strong{font-size:17px;color:#87e8cb}
+#gym524 .recovery527 [hidden]{display:none!important}
+@media(max-width:365px){#gym524 .recovery527 button{padding:5px;font-size:12px}#gym524 .recovery527 strong{font-size:19px}}
 #gym524{scroll-margin-top:12px;--mint:#89eaca;color:#f5f8ff;text-align:left}
 #gym524 .head524{padding:18px 14px 14px;background:linear-gradient(125deg,#203f47,#1c2943);border:1px solid #78e7d342;border-radius:20px;margin-top:12px}
 #gym524 .head524 h2{color:#fff;font-size:clamp(23px,6vw,32px);line-height:1.13;margin:9px 0;letter-spacing:-.7px;overflow-wrap:anywhere}
