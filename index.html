@@ -1526,6 +1526,7 @@ $("weeklyReview").onclick=()=>task($("weeklyReview"),async()=>{
  throw Error("Active le mode adaptatif dans ton profil.");
  }
 
+ const uid=user.id,goalId=goals?.id,confirmed=checkboxV42.checked,day=localDate();
  const box=$("weeklyResult");
  box.textContent="Analyse globale en cours...";
 
@@ -1552,7 +1553,9 @@ $("weeklyReview").onclick=()=>task($("weeklyReview"),async()=>{
 
  const adjustment=result.nutrition_adjustment;
 
- if(result.data_sufficient===true&&adjustment?.recommended===true){
+ if(user?.id!==uid)return;
+ if(goalId && allowed523(result,confirmed)){
+
  validGoals(adjustment);
 
  box.appendChild(el("h3","Nouveaux objectifs proposés"));
@@ -1578,6 +1581,12 @@ $("weeklyReview").onclick=()=>task($("weeklyReview"),async()=>{
  );
 
  addButton(box,"Accepter les nouveaux objectifs",async()=>{
+ if(user?.id!==uid||day!==localDate()||profile?.adaptive_mode===false)
+   throw Error("Relance le bilan avant de modifier tes objectifs.");
+ const active=await read(db.from("nutrition_goals").select("id")
+   .eq("user_id",uid).eq("active",true).maybeSingle());
+ if(active?.id!==goalId||user?.id!==uid||goals?.id!==goalId)
+   throw Error("Tes objectifs ont changé. Relance le bilan.");
  await saveNutrition(adjustment,"ai");
 
  await read(db.from("coach_adjustments").update({
@@ -1597,6 +1606,8 @@ $("weeklyReview").onclick=()=>task($("weeklyReview"),async()=>{
  box.replaceChildren(el("p","Objectifs conservés."));
  });
 
+ }else{
+ box.appendChild(el("p","Objectifs conservés. "+(!confirmed?"Confirme le journal complet pour autoriser une proposition.":"Aucun ajustement validé par les contrôles du coach.")));
  }
 
  if(Array.isArray(result.training_adjustments)){
@@ -17460,6 +17471,7 @@ loadMeals = async function() {
 
   journalDataV5112 = data;
   journalOwnerV517 = account;
+  window.dispatchEvent(new Event("journal523"));
 
   renderJournalV5112();
 
@@ -18090,6 +18102,7 @@ loadGoals = async function(...args) {
     await previousLoadGoalsV5113(...args);
 
   renderNutritionDashboardV5113();
+  window.dispatchEvent(new Event("journal523"));
 
   return result;
 
@@ -24296,8 +24309,8 @@ function recent519(rows,uid){
   }
   return out;
 }
-async function readSport519(uid){
-  const rows=[],since=new Date(Date.now()-90*86400000).toISOString();
+async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOString()){
+  const rows=[];
   for(let i=0;;i+=500){
     const page=await read(db.from('training_sets').select('*').eq('user_id',uid)
       .gte('created_at',since).order('id').range(i,i+499));
@@ -24942,6 +24955,116 @@ function mealLine522(name,quantity,unit){
   for(const id of ["dashboard","page-nutrition"]){
     exitPhoto522.observe($(id),{attributes:true,attributeFilter:["hidden"]});
   }
+})();
+</script>
+<script>
+// V5.23 · Deux périodes glissantes, en jours locaux (y compris les changements d’heure).
+function review523(rows,meals,sets,goal,now=new Date()){
+  const start=n=>{const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return d;};
+  const from=start(13),split=start(6);
+  const week=t=>t>=from && t<=now ? Number(t>=split) : -1;
+  const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
+  const samples=snapshots519(rows.filter(r=>Date.parse(r.created_at)<=now));
+  const periods=[0,1].map(i=>{
+    const data=samples.filter(r=>week(r.t)===i);
+    const avg=k=>mean(data.map(r=>r[k]).filter(Number.isFinite));
+    const days=new Map(),best=new Map();
+    for(const m of meals){
+      const t=Date.parse(m.created_at);
+      if(week(t)!==i)continue;
+      const key=localDate(new Date(t)),c=m.calories;
+      days.set(key,(days.get(key)??0)+(c!=null&&c!==""&&Number.isFinite(+c)&&+c>=0?+c:NaN));
+    }
+    for(const s of sets){
+      const w=+s.weight_kg,n=+s.reps;
+      if(week(Date.parse(s.created_at))!==i||!s.exercise||!s.weight_type||!(w>0)||!Number.isFinite(w)||!Number.isInteger(n)||n<1)continue;
+      const key=JSON.stringify([s.exercise,s.weight_type,n]);
+      best.set(key,Math.max(w,best.get(key)||0));
+    }
+    const totals=[...days.values()].filter(x=>Number.isFinite(x)&&x>0);
+    return {weight:avg("weight"),fat:avg("fat"),waist:avg("waist"),count:data.length,
+      food:totals.length,calories:mean(totals),best};
+  });
+  const [a,b]=periods,changes=new Map();
+  for(const [key,w] of b.best){
+    if(!a.best.has(key))continue;
+    const [name,type,reps]=JSON.parse(key),id=JSON.stringify([name,type]);
+    if((changes.get(id)?.reps||0)<reps)changes.set(id,{name,type,reps,before:a.best.get(key),after:w});
+  }
+  const age=Math.floor((+now-Date.parse(goal?.created_at))/86400000);
+  const missing=[];
+  if(!goal?.calories)missing.push("Définis ton objectif calorique dans Profil.");
+  else if(!Number.isFinite(age)||age<0)missing.push("Date de l’objectif à vérifier.");
+  else if(age<14)missing.push("Objectif à conserver encore "+(14-age)+" j avant réévaluation.");
+  if(periods.some(p=>p.count<3))missing.push("Il faut au moins 3 jours de pesée par semaine.");
+  if(periods.some(p=>p.food<5))missing.push("Il faut au moins 5 jours de repas chiffrés par semaine.");
+  return {a,b,from,split,missing,changes:[...changes.values()]};
+}
+function allowed523(result,confirmed){
+  const s=result?.nutrition_statistics;
+  return confirmed && s?.adjustment_allowed===true && s.complete_logging_confirmed===true &&
+    s.history_not_truncated!==false && result.data_sufficient===true && result.nutrition_adjustment?.recommended===true;
+}
+(()=>{
+  const section=$("weeklyReview").closest("section"),fold=$("weeklyReview").closest("details");
+  const card=el("div",undefined,"v519");
+  card.id="week523";card.hidden=true;
+  section.prepend(card);
+  section.querySelector(".adaptiveIntroV5107")?.remove();
+  $("weeklyReview").textContent="Analyser avec Gemini";
+  const css=el("style");
+  css.textContent=`#dashboard #week523{--tone:#87e8cb;padding:15px;border-radius:20px;margin-bottom:12px}
+  #page-home.past518 #week523,#dashboard #week523[hidden]{display:none!important}
+  #week523 .row523{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;border-bottom:1px solid #ffffff14;padding:9px 0}
+  #week523 .row523 b{margin-left:auto;text-align:right}
+  #week523 summary{cursor:pointer;padding:12px 0;color:#a6d9ff;font-size:14px}
+  #week523 button{margin-bottom:0}
+  #week523 .tile519 strong{font-size:18px}`;
+  document.head.append(css);
+  let owner,rows=[],sets=null;
+  const fmt=(n,d=1)=>n==null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:d});
+  const day=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+  function paint(){
+    if(!owner||user?.id!==owner||journalOwnerV517!==owner||goals&&goals.user_id!==owner){card.hidden=true;return;}
+    const now=new Date(),target=profile?.user_id===owner?+profile.target_muscle_gain_kg:0;
+    const {a,b,from,split,missing,changes}=review523(rows,journalDataV5112.filter(m=>m.user_id===owner),sets||[],goals,now);
+    const details=el("details");details.open=!!card.querySelector("details[open]");
+    card.replaceChildren(el("p","Bilan hebdo · "+day(split)+" – "+day(now),"kicker519"),
+      el("h3",target>0?"Objectif musculaire · +"+fmt(target)+" kg":"Ma progression"));
+    card.hidden=false;
+    const tiles=el("div",undefined,"tiles519");
+    for(const [label,val] of [["Poids moyen",b.weight==null?"—":fmt(b.weight,2)+" kg"],["Pesées",b.count+"/7 j"],["Repas chiffrés",b.food+"/7 j"]]){
+      const tile=el("div",undefined,"tile519");tile.append(el("small",label),el("strong",val));tiles.append(tile);
+    }
+    card.append(tiles);
+    if(goals?.calories>0)card.append(el("small","Objectif actuel · "+fmt(+goals.calories,0)+" kcal/j"+(b.calories==null?"":"   ·   Journal · "+fmt(b.calories,0)+" kcal/j en moyenne, aujourd’hui inclus")));
+    const previous=new Date(split);previous.setDate(previous.getDate()-1);
+    const delta=b.count>=3&&a.count>=3?+(b.weight-a.weight).toFixed(2):null;
+    if(delta!==null)card.append(el("p",(delta>0?"+":"")+fmt(delta,2)+" kg en moyenne par rapport à la semaine précédente."));
+    const off=profile?.adaptive_mode===false;
+    card.append(el("p",off?"Mode adaptatif désactivé dans Profil.":missing[0]||"Repères atteints. Confirme ton journal pour faire vérifier tes objectifs par le coach."));
+    details.append(el("summary","Comparer les deux semaines"),el("small",day(from)+" – "+day(previous)+" → "+day(split)+" – "+day(now)));
+    const line=(label,val)=>{const r=el("div",undefined,"row523");r.append(el("span",label),el("b",val));details.append(r);};
+    for(const [key,label,d] of [["weight","Poids (kg)",2],["fat","Masse grasse (%)",1],["waist","Tour de taille (cm)",1],["calories","Apports (kcal/j)",0],["count","Jours de pesée",0],["food","Jours chiffrés",0]])
+      line(label,fmt(a[key],d)+" → "+fmt(b[key],d));
+    details.append(el("small","Moyennes des jours renseignés, aujourd’hui inclus. Un jour avec des calories manquantes est exclu des apports. Le poids ne mesure pas directement le muscle gagné."));
+    details.append(el("h3","Charges à répétitions égales"));
+    for(const c of changes)line(c.name+" · "+(weightLabelsV3[c.type]||c.type)+" · "+c.reps+" rép.",fmt(c.before,2)+" → "+fmt(c.after,2)+" kg");
+    details.append(el("small",!sets?"Historique sportif indisponible.":changes.length?"Meilleure charge pour le plus grand nombre de répétitions commun aux deux semaines.":"Aucune série chargée comparable sur les deux semaines."));
+    for(const note of missing.slice(off?0:1))details.append(el("p",note));
+    card.append(details);
+    if(fold&&!off)addButton(card,"Préparer mon bilan avec le coach",async()=>{fold.open=true;fold.scrollIntoView({block:"start"});});
+  }
+  window.addEventListener("physical519",e=>{
+    if(e.detail.uid!==user?.id)return;
+    owner=e.detail.uid;rows=e.detail.rows;sets=null;paint();
+    const snapshot=rows;
+    readSport519(owner,new Date(Date.now()-15*86400000).toISOString()).then(data=>{
+      if(snapshot===rows&&owner===user?.id){sets=data;paint();}
+    }).catch(()=>{});
+  });
+  window.addEventListener("journal523",paint);
+  $("logout").addEventListener("click",()=>{owner=null;rows=[];sets=null;card.hidden=true;card.replaceChildren();$("weeklyResult").replaceChildren();$("weeklyFeedback").value="";});
 })();
 </script>
 </body>
