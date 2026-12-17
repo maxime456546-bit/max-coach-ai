@@ -3,7 +3,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#111311">
 <title>MAX COACH AI</title>
@@ -913,69 +913,46 @@ $("generateGoals").onclick=()=>task($("generateGoals"),generateGoals);
 
 // TABLEAU DE BORD JOURNALIER
 
+let dailyRequestV518=0;
 async function loadDaily(){
- const day=value("selectedDate");
- if(!day)return;
-
- const start=new Date(day+"T00:00:00");
- const end=new Date(start);
- end.setDate(end.getDate()+1);
-
- const data=await read(
- db.from("meals").select(nutrients.join(","))
- .eq("user_id",user.id)
- .gte("created_at",start.toISOString())
- .lt("created_at",end.toISOString())
- );
-
- const box=$("dailyTotals");
- box.replaceChildren();
-
- nutrients.forEach((k,i)=>{
- const known=data.filter(x=>x[k]!=null);
- const total=known.reduce((sum,x)=>sum+Number(x[k]),0);
- const target=goals?Number(goals[k]):null;
-
- const card=el("div",undefined,"metric");
- card.style.marginBottom="10px";
-
- card.appendChild(el("small",labels[i]));
-
- const amount=known.length||!data.length
- ?Math.round(total*10)/10:"Non renseigné";
-
- card.appendChild(el("h3",
- amount+" "+units[i]+(target!==null?" / "+target+" "+units[i]:"")
- ));
-
- if(target!==null&&target>0){
- const bar=el("div",undefined,"bar");
- const fill=el("div",undefined,"fill");
- fill.style.width=Math.min(100,total/target*100)+"%";
- bar.appendChild(fill);
- card.appendChild(bar);
-
- if(known.length===data.length){
- card.appendChild(el("small",
- total<=target
- ?"Restant : "+Math.round((target-total)*10)/10+" "+units[i]
- :"Objectif dépassé de "+Math.round((total-target)*10)/10+" "+units[i]
- ));
- }else{
- card.appendChild(el("small","Total partiel"));
- }
- }
-
- box.appendChild(card);
- });
-
- const missing=data.filter(x=>nutrients.some(k=>x[k]==null)).length;
-
- $("dailyWarning").textContent=
- data.length+" repas enregistrés. "+
- (missing?missing+" repas incomplets : les totaux sont partiels.":"")+
- (!goals?" Aucun objectif actif.":"")+
- " Les objectifs affichés sont les objectifs actuels.";
+  const day=value("selectedDate"), uid=user?.id;
+  const seq=++dailyRequestV518;
+  const box=$("dailyTotals");
+  if(!day||!uid){
+    box.replaceChildren();
+    box.removeAttribute("aria-busy");
+    $("dailyWarning").hidden=true;
+    return;
+  }
+  const start=new Date(day+"T00:00:00");
+  const end=new Date(start);
+  end.setDate(end.getDate()+1);
+  box.setAttribute("aria-busy","true");
+  if(box.dataset.day!==day || box.dataset.owner!==uid){
+    box.replaceChildren(el("small","Chargement du bilan…"));
+    $("dailyWarning").hidden=true;
+  }
+  try{
+    const rows=await read(
+      db.from("meals").select(nutrients.join(","))
+        .eq("user_id",uid)
+        .gte("created_at",start.toISOString())
+        .lt("created_at",end.toISOString())
+    );
+    if(seq!==dailyRequestV518 || user?.id!==uid || day!==value("selectedDate"))return;
+    renderDailyV518(rows,day);
+    box.dataset.day=day;
+    box.dataset.owner=uid;
+  }catch(error){
+    if(seq!==dailyRequestV518 || user?.id!==uid)return;
+    const retry=el("button","Réessayer","secondary");
+    retry.onclick=()=>loadDaily().catch(e=>status(e.message));
+    box.replaceChildren(el("p","Bilan indisponible pour cette date."),retry);
+    $("dailyWarning").hidden=true;
+    throw error;
+  }finally{
+    if(seq===dailyRequestV518)box.removeAttribute("aria-busy");
+  }
 }
 
 // ANALYSE DES REPAS
@@ -13123,199 +13100,86 @@ connectionDetailsV5102.append(
 // ANNEAUX NUTRITIONNELS
 // ==========================================
 
-function renderNutritionRingsV5102() {
-
-  const box = $("dailyTotals");
-
-  box.querySelector(
-    ".nutritionHeroV5102"
-  )?.remove();
-
-  const cards = [
-    ...box.querySelectorAll(":scope > .metric")
-  ];
-
-  if (cards.length !== 5) return;
-
-    const colors = [
-    "#ffb66d",
-    "#60caff",
-    "#b6a0ff",
-    "#f58da8",
-    "#72dfb3"
-  ];
-  const radii = [79, 67, 55, 43, 31];
-
-  const ratios = cards.slice(0, 5)
-    .map(card => {
-
-      const fill = card.querySelector(".fill");
-
-      if (!fill) return null;
-
-      const percent = parseFloat(
-        fill.style.width
-      );
-
-      return Number.isFinite(percent)
-        ? Math.max(0, Math.min(100, percent))
-        : null;
-
-    });
-
-  if (ratios[0] === null) return;
-
-  const calorieText =
-    cards[0].querySelector("h3")
-      ?.textContent || "";
-
-  const match = calorieText.match(
-    /^([\d.,]+)\s*kcal\s*\/\s*([\d.,]+)\s*kcal/
-  );
-
-  if (!match) return;
-
-  const consumed = Number(
-    match[1].replace(",", ".")
-  );
-
-  const target = Number(
-    match[2].replace(",", ".")
-  );
-
-  if (
-    !Number.isFinite(consumed) ||
-    !Number.isFinite(target) ||
-    target <= 0
-  ) return;
-
-  const percentage = Math.round(
-    consumed / target * 100
-  );
-
-  const format = n =>
-    n.toLocaleString("fr-FR", {
-      maximumFractionDigits: 1
-    });
-
-  const rings = radii.map((radius, i) => {
-
-    const circumference =
-      2 * Math.PI * radius;
-
-    const progress =
-      (ratios[i] || 0) / 100;
-
-    return `
-      <circle
-        cx="90" cy="90" r="${radius}"
-        fill="none"
-        stroke="${colors[i]}"
-                stroke-opacity=".30"
-        stroke-width="8"
-      />
-
-      ${progress > 0 ? `
-      <circle
-        cx="90" cy="90" r="${radius}"
-        fill="none"
-        stroke="${colors[i]}"
-        stroke-width="8"
-        stroke-linecap="round"
-        stroke-dasharray="${
-          circumference * progress
-        } ${circumference}"
-        transform="rotate(-90 90 90)"
-      />` : ""}
-    `;
-
-  }).join("");
-
-  const hero = el(
-    "div", undefined, "nutritionHeroV5102"
-  );
-
-  const graphic = el("div");
-
-  graphic.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg"
-         viewBox="0 0 180 180"
-         role="img"
-         aria-label="Progression nutritionnelle">
-
-      ${rings}
-
-      <text x="90" y="89"
-            text-anchor="middle"
-            fill="#ffffff"
-            font-size="19"
-            font-weight="800">
-        ${percentage}%
-      </text>
-
-      <text x="90" y="104"
-            text-anchor="middle"
-            fill="#a4afc4"
-            font-size="9">
-        CALORIES
-      </text>
-
-    </svg>
-  `;
-
-  const information = el("div");
-
-  information.appendChild(
-    el("small", "Calories enregistrées")
-  );
-
-  information.appendChild(
-    el(
-      "div",
-      format(consumed),
-      "calorieValueV5102"
-    )
-  );
-
-  information.appendChild(
-    el("small", "/ " + format(target) + " kcal")
-  );
-
-  const remaining = target - consumed;
-
-  information.appendChild(
-    el(
-      "p",
-      remaining >= 0
-        ? format(remaining) + " kcal restantes"
-        : format(-remaining) + " kcal au-dessus"
-    )
-  );
-
-  hero.append(graphic, information);
-
-  cards[0].hidden = true;
-
-  box.prepend(hero);
-
+// V5.18 — Bilan de la date sélectionnée
+function dailyModelV518(rows, goals, keys) {
+  const valid = n => n != null && n !== "" && Number.isFinite(Number(n));
+  const missing = rows.filter(row => keys.some(k => !valid(row[k]))).length;
+  const stats = keys.map(k => {
+    const values = rows.map(r => r[k]).filter(valid);
+    const total = values.reduce((a,b) => a+Number(b),0);
+    const target = valid(goals?.[k]) && +goals[k]>0 ? +goals[k] : null;
+    const complete = values.length===rows.length;
+    return {
+      total, target, complete, available: !rows.length || values.length>0,
+      left: complete && target ? target-total : null,
+      percent: target ? Math.max(0, Math.min(100,total*100/target)) : 0
+    };
+  });
+  return {missing,stats};
 }
 
+function renderDailyV518(rows, day) {
+  const box=$("dailyTotals"), warning=$("dailyWarning");
+  const {missing,stats}=dailyModelV518(rows,goals,nutrients);
+  const energy=stats[0], today=day===localDate();
+  const fmt=n=>n.toLocaleString("fr-FR",{maximumFractionDigits:1});
+  const amount=s=>s.available ? fmt(s.total)+(s.complete?"":"*") : "—";
+  const hero=el("div",undefined,"energy518");
+  const ring=el("div",undefined,"ring518");
+  ring.style.setProperty("--arc",energy.percent+"%");
+  ring.setAttribute("aria-hidden","true");
+  ring.append(el("strong",energy.target && energy.available ?
+    Math.round(100*energy.total/energy.target)+"%"+(energy.complete?"":"*") : "—"));
+  const info=el("div");
+  const caption=energy.left===null ? (energy.available?"kcal enregistrées":"En attente d’analyse") :
+    energy.left<0?"kcal au-dessus de l’objectif":"kcal restantes";
+  const main=energy.left===null?amount(energy):fmt(Math.abs(energy.left));
+  info.append(el("small",caption),el("strong",main));
+  if(energy.target)info.append(el("span",energy.available ?
+    amount(energy)+" / "+fmt(energy.target)+" kcal" : "Objectif · "+fmt(energy.target)+" kcal"));
+  hero.append(ring,info);
+  const list=el("div",undefined,"macros518");
+  const switcher=el("button",undefined,"mode518");
+  switcher.type="button";
+  switcher.hidden=!!missing || !stats.slice(1).every(s=>s.target);
+  let balance=false;
+  function paint(){
+    list.replaceChildren();
+    switcher.textContent=balance?"Voir les apports":"Voir le reste";
+    switcher.setAttribute("aria-label",balance?"Afficher les apports":"Afficher les quantités restantes");
+    for(let i=1;i<stats.length;i++){
+      const s=stats[i],row=el("div",undefined,"row518");
+      row.style.setProperty("--ink",nutritionColorsV511[i]);
+      const track=el("div",undefined,"track518");
+      const fill=el("div");
+      fill.style.width=s.percent+"%";
+      track.append(fill);
+      track.hidden=!s.target;
+      const number=el("span");
+      if(balance && s.left!==null){
+        number.textContent=s.left<0?"+"+fmt(-s.left)+" g au-dessus":fmt(s.left)+" g";
+      }else{
+        number.append(el("b",amount(s)),el("span",(s.target?" / "+fmt(s.target):"")+" g"));
+      }
+      row.append(el("span",labels[i]),track,number);
+      list.append(row);
+    }
+  }
 
-// ==========================================
-// ACTUALISATION AUTOMATIQUE
-// ==========================================
-
-const previousLoadDailyV5102 = loadDaily;
-
-loadDaily = async function () {
-
-  await previousLoadDailyV5102();
-
-  renderNutritionRingsV5102();
-
-};
-
-renderNutritionRingsV5102();
+  paint();
+  const footer=el("div",undefined,"foot518");
+  const count=el("span",rows.length?rows.length+" repas":"Aucun repas");
+  switcher.onclick=()=>{balance=!balance;paint();count.textContent=balance?"Reste du jour":(rows.length?rows.length+" repas":"Aucun repas");};
+  footer.append(count,switcher);
+  box.replaceChildren(hero,list,footer);
+  const notes=[];
+  if(missing)notes.push(missing+" repas à compléter"+(stats.some(s=>!s.complete&&s.available)?" · * Total partiel":""));
+  if(!goals)notes.push("Aucun objectif actif");
+  else if(!today)notes.push("Comparaison avec tes objectifs actuels");
+  warning.textContent=notes.join(" · ");
+  warning.hidden=!notes.length;
+  syncDayV518();
+}
 
 // FIN DE LA V5.10 - PARTIE 2
  // ==========================================
@@ -23558,6 +23422,316 @@ function dailyPanelV516(){const p=el('details',undefined,'entry');p.appendChild(
 sportPanelV515.before(dailyPanelV516());
 const offlineDailyV516=renderOfflineTrainingV58;renderOfflineTrainingV58=async function(...args){await offlineDailyV516.apply(this,args);const b=$('offlineTrainingV58');if(b&&!offlineViewV58.hidden)b.appendChild(dailyPanelV516());};
 const budgetPanelV516=el('details',undefined,'entry');budgetPanelV516.appendChild(el('summary','Consommation IA et ressources'));const budgetTextV516=el('p','Ouvre pour actualiser.');budgetPanelV516.appendChild(budgetTextV516);settingsV5106.appendChild(budgetPanelV516);budgetPanelV516.addEventListener('toggle',async()=>{if(!budgetPanelV516.open)return;try{const {data,error}=await db.rpc('ai_status_v516');if(error||!data)throw Error('Compteur indisponible');budgetTextV516.textContent=`Appels réservés : ${data.used}/${data.limit} (jour Pacific). Base : ${(data.database_bytes/1e6).toFixed(1)} Mo / seuil 350 Mo. Objets : ${(data.storage_bytes/1e6).toFixed(1)} Mo / seuil 700 Mo. Mesures indicatives, hors appels externes et trafic.`;}catch(e){budgetTextV516.textContent=e.message;}});
+// V5.18 — Navigation et raccourcis
+function syncDayV518(){
+  const raw=$("selectedDate").value;
+  const stamp=new Date(raw+"T12:00:00");
+  if(!raw || !Number.isFinite(+stamp))return;
+  const today=raw===localDate();
+  const caption=$("dayLabel518");
+  if(!caption)return;
+  caption.textContent=today?"Aujourd’hui":stamp.toLocaleDateString("fr-FR",{
+    weekday:"short",day:"numeric",month:"short",
+    ...(stamp.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})
+  });
+  $("page-home").classList.toggle("past518",!today);
+  $("today").hidden=today;
+  $("next518").disabled=raw>=localDate();
+}
+function jumpV518(page,node){
+  if($("page-"+page).hidden)showPage(page);
+  for(let parent=node;parent;parent=parent.parentElement){
+    if(parent.tagName==="DETAILS")parent.open=true;
+  }
+  const dest=node.closest("section")||node;
+  dest.setAttribute("tabindex","-1");
+  dest.focus({preventScroll:true});
+  dest.scrollIntoView({block:"start"});
+}
+function installInterfaceV518(){
+  const css=el("style");
+  css.textContent=`/* V5.18 — Surfaces, typographie et navigation */
+:root{color-scheme:dark;--panel518:#141e2e;--edge518:#ffffff13;--muted518:#aabbd1;--ice518:#eff6ff}
+html{scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+body{background:radial-gradient(ellipse 760px 440px at 50% 0,#1b2841,transparent),#0b111e;
+  color:var(--ice518);padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  font-variant-numeric:tabular-nums;line-height:1.42}
+body>header{padding:4px 3px!important;background:none;box-shadow:none;border:0;margin-bottom:12px!important}
+header .brandV510{gap:10px}
+header .brandLogoV510{width:42px;height:42px;filter:none}
+header .brandTextV510 h1{font-size:20px;letter-spacing:-.7px;margin:0}
+header .brandTextV510 small{display:block;color:var(--muted518);letter-spacing:0;font-size:12px;font-weight:500}
+header .connection518{width:auto;margin:0 0 0 auto;min-height:44px;background:transparent;color:#9be7ce;font-size:12px;padding:4px;display:flex;align-items:center;gap:6px}
+.connection518::before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+header .connection518.warn518{color:#ffca88}
+header .connectionDetailsV5102{background:var(--panel518);border-radius:14px;padding:5px 12px}
+header .connectionDetailsV5102:not([open]){display:none}
+header #status:not([hidden]){background:#1d2b41;padding:10px 12px;border-radius:12px;color:#deebff}
+#dashboard .page>section,#login,#dashboard .page>details.entry{
+  background:var(--panel518);border:1px solid var(--edge518);border-radius:21px!important;
+  box-shadow:0 6px 18px #0206122b;padding:clamp(14px,4vw,20px)!important;margin:0 0 12px!important}
+#dashboard .page>details.entry{white-space:normal}
+#dashboard .page>section>h2,#dashboard .page>section .homeHeadingV512{
+  font-size:18px!important;letter-spacing:-.4px;margin:0 0 12px!important;line-height:1.3}
+#dashboard .page>section>details:only-child,#dashboard .page>details.entry{margin-block:0}
+#dashboard .page>section>details>summary,#dashboard .page>details>summary{min-height:36px;line-height:1.4;font-weight:650}
+#dashboard :is(p,label,small){overflow-wrap:anywhere}
+#dashboard input:not([type=checkbox],[type=radio],[type=range]),#dashboard select,#dashboard textarea,#login input{
+  background:#0e1726;border:1px solid #33425a;border-radius:13px;color:var(--ice518);max-width:100%}
+#dashboard :is(textarea,select,input):focus{outline-color:var(--premium-accent)}
+#dashboard button:not(.danger,.secondary){font-weight:650}
+button:focus-visible,summary:focus-visible{outline:2px solid #a7d5ff;outline-offset:3px}
+#navigation{background:#101a2bef;box-shadow:0 -6px 26px #05091455;border:1px solid #ffffff17;
+  gap:1px;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+#navigation button{color:#a7b6cc;gap:4px;padding:8px 0;font-size:clamp(9px,2.7vw,12px);min-height:54px}
+#navigation button.selected{background:color-mix(in srgb,var(--nav-accent) 13%,transparent);color:var(--nav-accent)}
+#navigation button.selected svg{filter:none;stroke-width:2.2}
+#dashboard .quick518{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#dashboard .quick518 button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;
+  margin:0;padding:9px 3px;background:#1a293e;color:var(--ice518);font-size:14px;border:1px solid #ffffff14;border-radius:15px}
+.quick518 svg{width:19px;height:19px;color:var(--tone);flex-shrink:0}
+#dashboard .quick518 button:first-child{background:#ffcb98;color:#271a11}
+#dashboard .quick518 button:first-child svg{color:inherit}
+#dashboard #day518{background:linear-gradient(135deg,#1b293f,#131d2e 75%);border-color:#34455f}
+#dashboard #day518>h2{display:none}
+#day518 .dateControlsV5107{display:flex;align-items:center;gap:5px;margin:-6px 0 8px}
+#day518 .dateControlsV5107 button{min-height:44px;min-width:42px;width:auto;background:transparent;border:0;color:#e3edff;padding:0 6px}
+#day518 .dateControlsV5107 .step518{font-size:25px!important;font-weight:400}
+#day518 .picker518{flex:1;position:relative;text-align:center;font-size:15px;font-weight:650;color:white;line-height:1.3}
+#day518 .picker518 input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+#day518 .picker518:focus-within{outline:2px solid #a7d5ff;border-radius:10px}
+#day518 .picker518 span{display:flex;align-items:center;justify-content:center;min-height:44px;gap:6px}
+#day518 .picker518 svg{width:16px;height:16px}
+#day518 #today{color:#ffcb98;font-size:12px!important}
+#day518 #dailyTotals{display:block}
+.energy518{display:flex;align-items:center;gap:clamp(16px,5vw,28px);justify-content:center;padding:2px 0 16px}
+.ring518{width:clamp(88px,24vw,114px);aspect-ratio:1;flex-shrink:0;display:grid;place-items:center;
+  border-radius:50%;background:conic-gradient(#ffbd7d var(--arc),#334259 0)}
+.ring518 strong{display:grid;place-items:center;width:84%;height:84%;background:#162237;border-radius:50%;font-size:18px;letter-spacing:-.5px}
+.energy518>div+div{display:grid;gap:1px}
+.energy518 small,.energy518 span,.foot518,#day518 #dailyWarning{font-size:13px;color:var(--muted518)}
+.energy518>div+div strong{color:#ffca94;letter-spacing:-1.3px;font-size:clamp(30px,8vw,40px);line-height:1.15}
+.macros518{border-block:1px solid var(--edge518);padding:7px 0}
+.row518{display:grid;align-items:center;grid-template-columns:5.1em minmax(12px,1fr) minmax(7em,auto);gap:10px;font-size:13px;min-height:31px}
+.row518>span:first-child{color:var(--ink);font-weight:600}
+.row518>span:last-child{grid-column:3;text-align:right;color:#bbcadc}
+.row518 b{color:#f5f8ff}
+.track518{background:#2c3a50;border-radius:8px;overflow:hidden}
+.track518 div{background:var(--ink);height:5px;border-radius:8px}
+.foot518{display:flex;justify-content:space-between;align-items:center;min-height:30px;margin:4px 0 -6px}
+#day518 .mode518{background:transparent;color:#cedcff;min-height:44px;width:auto;margin:0;padding:0 2px;font-size:13px}
+#day518 #dailyWarning{margin:8px 0 0;color:#ffcd97}
+#dashboard #ideasV517{background:linear-gradient(125deg,#183134,#132332);border-color:#31504d}
+#dashboard #ideasV517 h2{color:#87e8c5;font-size:15px!important;margin-bottom:7px!important}
+#dashboard #ideasV517 .facts span{background:#0e1e2b}
+#dashboard #ideasV517 summary{min-height:42px;padding:12px 0 4px}
+#dashboard #ideasV517 details{margin:3px 0}
+#dashboard #ideasV517 label{min-height:38px}
+#dashboard .homeTileV512{padding:12px;border-radius:14px}
+#dashboard .homeTileV512 strong{font-size:25px;margin:3px 0}
+#dashboard .homeTileV512 small{font-size:12px}
+#dashboard .jump518{display:flex;gap:6px;margin:0 0 12px}
+#dashboard .jump518 button{flex:1;font-size:13px;margin:0;min-height:44px;padding:8px 3px;color:#e5edfc;background:#202d42;border-radius:12px}
+#dashboard #page-nutrition .nutritionHeroV5113{grid-template-columns:86px minmax(0,1fr);margin:8px 0 14px}
+#dashboard #page-nutrition .nutritionMacroRowV5113{margin:9px 0}
+#dashboard .mealChoiceV511{overflow-wrap:anywhere}
+#dashboard .mealChoiceV511.active{box-shadow:inset 0 0 0 1px currentColor}
+#dashboard #page-sport .entry button{min-height:44px}
+#dashboard #page-coach #coachMessage{min-height:134px}
+#dashboard #page-coach .prompts518{display:flex;gap:6px;flex-wrap:wrap}
+#dashboard #page-coach .prompts518 button{width:auto;font-size:13px;padding:8px 12px;min-height:44px;margin:0 0 4px;border-radius:20px}
+@media(max-width:365px){
+  #dashboard .quick518 button{font-size:12px;gap:4px}
+  .row518{font-size:12px;gap:5px}
+  #dashboard #page-nutrition .mealChoicesV511{grid-template-columns:1fr 1fr}
+  #dashboard #page-nutrition .mealChoiceV511{min-height:48px;flex-direction:row}
+}
+@media(min-width:680px){
+  #dashboard #day518 #dailyTotals{display:grid;grid-template-columns:1fr 1.35fr;gap:10px 24px;align-items:center}
+  .foot518{grid-column:1/-1}
+  .energy518{padding:0}
+  .row518{font-size:14px;min-height:36px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #dashboard .page:not([hidden]){animation:appear518 .17s ease-out}
+  @keyframes appear518{from{opacity:.55}to{opacity:1}}
+}
+
+#dashboard #day518 .picker518{margin:0;min-width:0}
+#dashboard .page>section>details>summary{padding-block:9px!important;min-height:44px}
+#dashboard .page>section>details>summary svg{flex-shrink:0}
+#dashboard #page-sport .sportFoldV5108>summary{font-size:16px!important}
+#dashboard #page-sport #unifiedTrainingButtonV581{background:#94dcff;min-height:50px;color:#0f2235}
+#dashboard #page-profile label{line-height:1.55}
+.premiumWorkoutV5103>section{border:1px solid var(--edge518);background:var(--panel518);border-radius:20px;margin-bottom:12px}
+.premiumWorkoutV5103 input[data-local-field]{font-size:16px!important;min-height:44px}
+.premiumWorkoutV5103 #returnDashboardV581{border:1px solid #ffffff25}
+#dashboard .page :is(input[type=checkbox],input[type=radio]){accent-color:var(--premium-accent)}
+#dashboard .page :is(textarea,input:not([type=checkbox],[type=radio],[type=range],[type=date]),select){font-size:max(16px,1rem)}
+#dashboard .page button:not(.danger,.secondary):disabled{cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+#page-home.past518 #ideasV517{display:none!important}
+#day518 .picker518 input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0}
+#day518 .picker518 input{min-height:44px!important;margin:0!important;padding:0!important}
+#day518 #dailyTotals[aria-busy=true]{opacity:.47}
+#dashboard .page>section:focus{outline:none}
+#dashboard .page>section{scroll-margin-top:12px}
+#dashboard .page>section:focus-visible{outline:2px solid #a7d5ff}
+#dashboard .jump518 button.pending518{color:#ffd3a6;background:#3a3028}
+#dashboard #day518 .foot518 button{min-height:44px}
+#dashboard #ideasV517 .facts span{display:inline-flex;align-items:center}
+#dashboard #ideasV517 .facts span:first-child{color:#ffc580!important}
+#dashboard #ideasV517 .actions button{min-height:46px}
+`;
+  document.head.append(css);
+  const action=(title,run,cls="secondary")=>{
+    const b=el("button",title,cls);
+    b.type="button";b.onclick=run;
+    return b;
+  };
+  const nav=$("navigation");
+  $("dailyWarning").setAttribute("role","status");
+  nav.setAttribute("aria-label","Navigation principale");
+  const brand=document.querySelector("header .brandV510");
+  const state=action("",()=>{connectionDetailsV5102.open=!connectionDetailsV5102.open;},"connection518");
+  connectionDetailsV5102.id="connection518";
+  state.setAttribute("aria-controls","connection518");
+  state.setAttribute("aria-expanded",String(connectionDetailsV5102.open));
+  connectionDetailsV5102.addEventListener("toggle",()=>{
+    state.setAttribute("aria-expanded",String(connectionDetailsV5102.open));
+  });
+  brand.append(state);
+  connectionDetailsV5102.querySelector("summary").after(offlineStatusV58);
+  function online(){
+    const warn=/⚠|indisponible|non pris en charge/i.test(offlineStatusV58.textContent);
+    state.classList.toggle("warn518",warn||!navigator.onLine);
+    state.textContent=!navigator.onLine?"Hors ligne":warn?"Cache limité":"En ligne";
+    state.setAttribute("aria-label",state.textContent+" · État de la synchronisation");
+  }
+  new MutationObserver(online).observe(offlineStatusV58,{childList:true,subtree:true,characterData:true});
+  online();
+  const date=$("selectedDate");
+  const daily=$("dailyTotals").closest("section");
+  daily.id="day518";
+  daily.setAttribute("aria-label","Bilan nutritionnel");
+  const controls=date.parentElement;
+  const picker=el("label",undefined,"picker518");
+  const label=el("span");
+  label.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v5m10-5v5M3 11h18"/></svg>';
+  const dayLabel=el("b");
+  dayLabel.id="dayLabel518";
+  label.append(dayLabel);
+  date.setAttribute("aria-label","Choisir une date");
+  date.max=localDate();
+  picker.append(label,date);
+  function step(delta){
+    const d=new Date((date.value||localDate())+"T12:00:00");
+    d.setDate(d.getDate()+delta);
+    date.value=localDate(d);
+    date.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  const prev=action("‹",()=>step(-1),"step518");
+  prev.setAttribute("aria-label","Jour précédent");
+  const next=action("›",()=>step(1),"step518");
+  next.id="next518";
+  next.setAttribute("aria-label","Jour suivant");
+  $("today").textContent="Aujourd’hui";
+  controls.prepend(prev,picker,next);
+
+  date.addEventListener("change",syncDayV518);
+  $("today").addEventListener("click",syncDayV518);
+  syncDayV518();
+  const shortcuts=el("div",undefined,"quick518");
+  function shortcut(name,page,tone,run,aria){
+    const b=action(name,run);
+    b.setAttribute("aria-label",aria);
+    b.style.setProperty("--tone",tone);
+    b.insertAdjacentHTML("afterbegin",iconV510(page));
+    shortcuts.append(b);
+    return b;
+  }
+  shortcut("Repas","nutrition","#ffc792",()=>jumpV518("nutrition",$("meal")),"Ajouter un repas");
+  const train=shortcut("Séance","sport","#83d7ff",()=>unifiedTrainingButtonV581.click(),"Commencer ou reprendre ma séance");
+  const mirror=()=>{train.disabled=unifiedTrainingButtonV581.disabled;};
+  new MutationObserver(mirror).observe(unifiedTrainingButtonV581,{attributes:true,attributeFilter:["disabled"]});
+  mirror();
+  shortcut("Mesure","physical","#83e3c1",()=>jumpV518("physical",$("bodyWeight")),"Ajouter une mesure physique");
+  daily.before(shortcuts);
+  const jumpBar=(page,entries)=>{
+    const row=el("div",undefined,"jump518");
+    for(const [name,node] of entries)row.append(action(name,()=>jumpV518(page,node)));
+    $("page-"+page).prepend(row);
+    return row;
+  };
+  const food=jumpBar("nutrition",[["Ajouter",$("meal")],["Journal",journalFoldV5113],["Analyses",batchBoxV5124]]);
+  const pending=food.lastElementChild;
+  const count=()=>{
+    const n=Number($("batchTodayCountV5124").textContent)+Number($("batchOlderCountV5124").textContent);
+    pending.textContent=n>0?"Analyses · "+n:"Analyses";
+    pending.classList.toggle("pending518",n>0);
+  };
+  new MutationObserver(count).observe(batchBoxV5124,{subtree:true,childList:true});
+  count();
+  jumpBar("physical",[["Saisir une mesure",$("bodyWeight")],["Historique",$("progressHistory")]]);
+  jumpBar("profile",[["Mon objectif",$("mainGoal")],["Réglages",settingsV5106]]);
+  const workoutTitle=sessionBoxV55.querySelector("h2");
+  if(workoutTitle)workoutTitle.textContent="Ma séance";
+  unifiedTrainingButtonV581.textContent="Commencer ou reprendre";
+  const coachTitle=$("page-coach").querySelector("h2");
+  if(coachTitle)coachTitle.textContent="Coach IA";
+  const field=$("coachMessage");
+  const prompts=el("div",undefined,"prompts518");
+  for(const [title,question] of [
+    ["Repas","Que me conseilles-tu de manger en fonction de mon bilan du jour ?"],
+    ["Séance","Quelle séance me conseilles-tu au vu de mes derniers entraînements ?"],
+    ["Progression","Quels progrès ai-je faits cette semaine et que puis-je ajuster ?"]
+  ])prompts.append(action(title,()=>{
+    if(field.disabled)return;
+    if(!field.value.trim()){
+      field.value=question;
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    }else if(field.value!==question){
+      field.focus();
+      return;
+    }
+    field.focus();field.select();
+  }));
+  field.before(prompts);
+  const updatePrompts=()=>{prompts.hidden=!!field.value.trim();};
+  field.addEventListener("input",updatePrompts);
+  updatePrompts();
+  const brandLabel=brand.querySelector("small");
+  const update=()=>{
+    const page=nav.querySelector("button.selected")?.dataset.page||"home";
+    for(const tab of nav.querySelectorAll("button[data-page]")){
+      if(tab.dataset.page===page)tab.setAttribute("aria-current","page");
+      else tab.removeAttribute("aria-current");
+    }
+    brandLabel.textContent=$("dashboard").hidden?"Sport et nutrition":
+      page==="home"?new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}):navLabelsV510[page];
+    updatePrompts();
+  };
+  new MutationObserver(update).observe(nav,{subtree:true,attributes:true,attributeFilter:["class"]});
+  new MutationObserver(update).observe($("dashboard"),{attributes:true,attributeFilter:["hidden"]});
+  update();
+  function rollDay(){
+    const last=date.max;
+    if(last===localDate())return;
+    date.max=localDate();
+    update();
+    if(date.value===last){
+      date.value=date.max;
+      if(user)date.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    syncDayV518();
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)rollDay();});
+  setInterval(()=>{if(!document.hidden)rollDay();},60000);
+}
+
+try{installInterfaceV518();}catch(e){console.error("Interface V5.18",e);}
+
 // V5.17 · Suggestions de repas sur l'accueil
 // Estimations par 100 g, dans l'ordre kcal, protéines, glucides, lipides, fibres.
 function mealIdeasV517(left, hour, trained, history, eaten, excluded, lookup) {
@@ -23713,7 +23887,7 @@ var journalOwnerV517, sportOwnerV517, refreshIdeasV517;
       return Math.max(0,goals[k]-sum);
     });
     if(left.some(Number.isNaN)){
-      card.append(el("p","Ton bilan est incomplet. Vérifie les repas du jour pour ajuster les portions."),button("Voir les repas",()=>{
+      card.append(el("p","Complète ton bilan pour obtenir une suggestion adaptée."),button("Voir les repas",()=>{
         showPage("nutrition");
         $("batchTodayCountV5124").closest("section")?.scrollIntoView();
       }));
