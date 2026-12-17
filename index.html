@@ -24798,7 +24798,7 @@ function mealLine522(name,quantity,unit){
   }
   function clear(){
     serial++;stop();owner=null;point=null;canvas.width=canvas.height=1;
-    choices.replaceChildren();items.replaceChildren();review.hidden=true;confirmFood.hidden=true;
+    choices.replaceChildren();items.replaceChildren();review.hidden=true;actions.hidden=true;confirmFood.hidden=true;
     say("");pick.hidden=false;
   }
   function updateCrop(){
@@ -24829,7 +24829,7 @@ function mealLine522(name,quantity,unit){
       const ctx=canvas.getContext("2d",{alpha:false});
       ctx.drawImage(img,0,0,canvas.width,canvas.height);
       shot.style.maxWidth=Math.min(320,330*canvas.width/canvas.height)+"px";
-      pick.hidden=true;review.hidden=false;run.disabled=false;updateCrop();
+      pick.hidden=true;review.hidden=false;actions.hidden=false;run.disabled=false;updateCrop();
     }catch{
       if(token===serial)say("Impossible de lire la photo. Réessaie avec un JPEG ou une capture d’écran.",true);
     }finally{URL.revokeObjectURL(url);img.removeAttribute("src");}
@@ -24931,13 +24931,17 @@ function mealLine522(name,quantity,unit){
   review.append(shot,el("small","Centre le plat dans le cadre ou touche une zone pour l’isoler. Tu peux répéter l’opération pour chaque aliment."),whole,run);
   panel.append(title,el("small","La photo reste sur l’appareil. Premier chargement du modèle ≈ 154 Mo hors moteur, Wi-Fi conseillé."),pick,review,msg,choices,items,confirmFood,actions,
     el("small","Vérifie les aliments, le poids et la cuisson. Pense aux huiles et aux sauces. Seul le texte ajouté au repas pourra ensuite être analysé avec Gemini."));
-  const sync=()=>{actions.hidden=review.hidden;};
-  new MutationObserver(sync).observe(review,{attributes:true,attributeFilter:["hidden"]});
-  clear();sync();
+  clear();
   window.addEventListener("pagehide",clear);
   $("logout").addEventListener("click",clear);
-  new MutationObserver(()=>{if($("dashboard").hidden||$("page-nutrition").hidden)clear();})
-    .observe($("dashboard"),{subtree:true,attributes:true,attributeFilter:["hidden"]});
+  // Watch only the two page containers. Clearing photo controls changes their
+  // hidden attributes and must never trigger this observer again.
+  const exitPhoto522=new MutationObserver(()=>{
+    if(owner!==null && ($("dashboard").hidden||$("page-nutrition").hidden))clear();
+  });
+  for(const id of ["dashboard","page-nutrition"]){
+    exitPhoto522.observe($(id),{attributes:true,attributeFilter:["hidden"]});
+  }
 })();
 </script>
 </body>
