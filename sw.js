@@ -157,22 +157,16 @@ self.addEventListener("fetch", event => {
 
 // FIN SERVICE WORKER V5.8
 
-// V5.25 · Une seule notification, sans données de séance.
-self.addEventListener("push",event=>{
-  let msg;
-  try{msg=event.data?.json();}catch{return;}
-  if(msg?.type!=="rest525")return;
-  event.waitUntil(self.registration.showNotification("Repos terminé",{
-    body:"Tu peux reprendre ta séance.",tag:"rest525",data:{type:"rest525"}
-  }));
-});
-self.addEventListener("notificationclick",event=>{
-  if(event.notification.data?.type!=="rest525")return;
-  event.notification.close();
+// This registration only used push for the retired rest timer.
+self.addEventListener("activate",event=>{
   event.waitUntil((async()=>{
-    const tabs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
-    const tab=tabs.find(t=>t.url.startsWith(self.registration.scope));
-    if(tab)return tab.focus();
-    return self.clients.openWindow(self.registration.scope);
+    try {
+      const sub=await self.registration.pushManager?.getSubscription();
+      if(sub)await sub.unsubscribe();
+    } catch {}
+    try {
+      const shown=await self.registration.getNotifications({tag:"rest525"});
+      for(const notification of shown)notification.close();
+    } catch {}
   })());
 });
