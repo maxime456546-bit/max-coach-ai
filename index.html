@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#111311">
 <title>MAX COACH AI</title>
 
+<script type="text/javascript">
+let invite6=new URLSearchParams(location.hash.slice(1)).get("ami")||"";
+if(invite6)history.replaceState(null,"",location.pathname+location.search);
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
@@ -78,9 +82,10 @@ summary{cursor:pointer;color:#c1ed85;padding:8px 0}
 <section id="login">
 <h2>Connexion</h2>
 <p>Retrouve tes séances, tes repas et ta progression.</p>
-<label>Adresse e-mail<input id="email" type="email" placeholder="nom@exemple.fr" autocomplete="username"></label>
+<label>Adresse e-mail ou identifiant<input id="email" autocapitalize="none" spellcheck="false" type="text" placeholder="Identifiant ou e-mail" autocomplete="username"></label>
 <label>Mot de passe<input id="password" type="password" placeholder="••••••••" autocomplete="current-password"></label>
 <button id="connect">Se connecter</button>
+<button type="button" id="join6">J’ai une invitation</button>
 </section>
 
 <main id="dashboard" hidden>
@@ -638,24 +643,46 @@ $("selectedDate").onchange=()=>{
 
 $("connect").onclick=()=>task($("connect"),async()=>{
  const {error}=await db.auth.signInWithPassword({
- email:value("email"),
+ email:login6(value("email")),
  password:$("password").value
  });
- if(error)throw error;
+ if(error)throw Error("Connexion impossible. Vérifie ton identifiant et ton mot de passe.");
  $("password").value="";
  await refresh();
 });
 
 async function refresh(){
  const {data,error}=await db.auth.getUser();
- user=error?null:data.user;
- $("login").hidden=!!user;
- $("dashboard").hidden=!user;
-
- if(user){
+ const account=error?null:data?.user;
+ if(!account){
+   user=null;current6=null;member6=null;
+   $("dashboard").hidden=true;$("login").hidden=false;
+   if(invite6)join6();
+   return;
+ }
+ if(current6&&current6!==account.id){location.reload();return;}
+ current6=account.id;
+ try{member6=await rpc6("status");}
+ catch(e){
+   if(e.code==="42501"){
+     current6=null;await db.auth.signOut({scope:"local"});
+     $("dashboard").hidden=true;$("login").hidden=false;
+     throw Error("Accès suspendu ou absent. Contacte la personne qui t’a invité.");
+   }
+   throw e;
+ }
+ $("login").hidden=true;
+ if(member6.stage==="profile"){profile6(account);return;}
+ if(member6.stage==="tour"){tour6(0,true);return;}
+ if(member6.stage!=="ready")throw Error("Accès indisponible.");
+ user=account;tools6();document.dispatchEvent(new Event("member6"));
+ $("dashboard").hidden=false;
  status("Connecté");
  await loadAll();
  showPage("home");
+ if(invite6){
+   const page=view6("Accès privé","Un compte est déjà connecté");
+   page.append(el("p","Déconnecte-toi puis rouvre le lien pour créer un autre compte."),button6("Fermer",close6));
  }
 }
 
@@ -700,24 +727,11 @@ async function loadProfile(){
  .eq("user_id",user.id).maybeSingle()
  );
 
- const defaults={
- height_cm:167,
- starting_weight:65,
- starting_body_fat:12.4,
- sex:"male",
- activity_level:"moderate",
- training_experience:"Plus de 10 ans",
- sessions_per_week:3,
- session_duration_minutes:60,
- target_muscle_gain_kg:3,
- main_goal:"Gagner 3 kg de muscle progressivement tout en conservant mes abdominaux.",
- priority_muscles:"Pectoraux et épaules"
- };
-
+ const defaults={sessions_per_week:3,session_duration_minutes:60};
  const data=profile||defaults;
 
  for(const [key,id] of Object.entries(profileFields)){
- if(data[key]!=null)$(id).value=data[key];
+ $(id).value=data[key]??"";
  }
 
  $("adaptiveMode").checked=profile?.adaptive_mode??true;
@@ -798,7 +812,7 @@ async function loadGoals(){
 
  if(!goals){
  $("currentGoals").textContent="Aucun objectif personnalisé enregistré.";
- const defaults=[2300,140,280,65,30];
+ const defaults=["","","","",""];
  goalFields.forEach((id,i)=>$(id).value=defaults[i]);
  return;
  }
@@ -1826,7 +1840,7 @@ async function loadAll(){
  ]);
 }
 
-refresh().catch(e=>status("Erreur : "+e.message));
+
 
 // ==========================================
 // MAX COACH AI V3
@@ -4417,6 +4431,7 @@ function displayFitbitStatusV5(data) {
 }
 
 async function loadFitbitStatusV5() {
+  if(!member6?.host)return;
 
   if (!user) return;
 
@@ -4518,7 +4533,7 @@ setInterval(() => {
     return;
   }
 
-  if (fitbitInitializedV5) return;
+  if (!member6?.host||fitbitInitializedV5) return;
 
   fitbitInitializedV5 = true;
 
@@ -4563,6 +4578,7 @@ document.querySelector("header h1").textContent =
 let autoFitbitRunningV51 = false;
 
 async function autoFitbitSyncV51() {
+  if(!member6?.host)return;
 
   if (!user || autoFitbitRunningV51) return;
 
@@ -11603,98 +11619,7 @@ offlineLoginObserverV588.observe(
 // FIN DE LA V5.8 - PARTIE 8
 
 // ==========================================
-// MAX COACH AI V5.8 - PARTIE 9
-// NETTOYAGE CIBLE DE LA SEANCE DE TEST
-// ==========================================
 
-async function cleanupTestWorkoutV589() {
-
-  if (!navigator.onLine || !user?.id) return;
-
-  const userId = user.id;
-
-  const database = await openOfflineDatabaseV58();
-
-  const testServerId =
-    "1cb25ac9-54a1-4c36-be0f-c0dbc6927283";
-
-  await new Promise((resolve, reject) => {
-
-    const transaction = database.transaction(
-      ["sessions", "outbox"],
-      "readwrite"
-    );
-
-    const sessions =
-      transaction.objectStore("sessions");
-
-    const outbox =
-      transaction.objectStore("outbox");
-
-    const request = sessions
-      .index("user_id")
-      .openCursor(IDBKeyRange.only(userId));
-
-    request.onsuccess = () => {
-
-      const cursor = request.result;
-
-      if (!cursor) return;
-
-      const row = cursor.value;
-
-      if (
-        row.user_id === userId &&
-        row.kind === "offline_workout" &&
-        row.status === "completed" &&
-        row.sync_status === "synced" &&
-        row.server_id === testServerId &&
-        row.sets?.length === 7
-      ) {
-
-        outbox.delete([userId, row.id]);
-
-        cursor.delete();
-
-        console.log(
-          "V5.8 - Archive fictive supprimée"
-        );
-
-      }
-
-      cursor.continue();
-
-    };
-
-    transaction.oncomplete = () => resolve();
-
-    transaction.onerror = () =>
-      reject(transaction.error);
-
-    transaction.onabort = () =>
-      reject(transaction.error);
-
-  });
-
-}
-
-const previousLoadAllV589 = loadAll;
-
-loadAll = async function() {
-
-  await previousLoadAllV589();
-
-  await cleanupTestWorkoutV589();
-
-};
-
-setTimeout(() => {
-
-  cleanupTestWorkoutV589().catch(console.error);
-
-}, 10000);
-
-// FIN DE LA V5.8 - PARTIE 9
 // ==========================================
 // MAX COACH AI V5.8.1 - PARTIE 1
 // ACCES AU MOTEUR SPORTIF UNIQUE
@@ -11819,96 +11744,7 @@ renderOfflineTrainingV58 = async function () {
 
 // FIN DE LA V5.8.1 - PARTIE 2
  // ==========================================
-// MAX COACH AI V5.8.1 - PARTIE 3
-// NETTOYAGE DE LA SEANCE DE TEST
-// ==========================================
 
-async function cleanupTestWorkoutV581() {
-
-  if (!navigator.onLine || !user?.id) return;
-
-  const userId = user.id;
-
-  const database = await openOfflineDatabaseV58();
-
-  const testServerId =
-    "ca2eb588-567c-44ad-8430-b2e0868df2a6";
-
-  const testLocalId =
-    "25f5ef12-2a6a-472d-8ae7-bdbfb7f05764";
-
-  await new Promise((resolve, reject) => {
-
-    const transaction = database.transaction(
-      ["sessions", "outbox"],
-      "readwrite"
-    );
-
-    const sessions =
-      transaction.objectStore("sessions");
-
-    const outbox =
-      transaction.objectStore("outbox");
-
-    const request = sessions.get(
-      [userId, testLocalId]
-    );
-
-    request.onsuccess = () => {
-
-      const row = request.result;
-
-      if (
-        row &&
-        row.user_id === userId &&
-        row.kind === "offline_workout" &&
-        row.status === "completed" &&
-        row.sync_status === "synced" &&
-        row.server_id === testServerId &&
-        row.sets?.length === 7
-      ) {
-
-        sessions.delete([userId, testLocalId]);
-
-        outbox.delete([userId, testLocalId]);
-
-        console.log(
-          "V5.8.1 - Archive fictive supprimée"
-        );
-
-      }
-
-    };
-
-    transaction.oncomplete = () => resolve();
-
-    transaction.onerror = () =>
-      reject(transaction.error);
-
-    transaction.onabort = () =>
-      reject(transaction.error);
-
-  });
-
-}
-
-const previousLoadAllV5813 = loadAll;
-
-loadAll = async function () {
-
-  await previousLoadAllV5813();
-
-  await cleanupTestWorkoutV581();
-
-};
-
-setTimeout(() => {
-
-  cleanupTestWorkoutV581().catch(console.error);
-
-}, 10000);
-
-// FIN DE LA V5.8.1 - PARTIE 3
  // ==========================================
 // MAX COACH AI V5.8.1 - PARTIE 4
 // FINALISATION DU MOTEUR UNIQUE
@@ -24942,7 +24778,7 @@ html.light528 #dashboard .page .jump518 button{color:var(--txt528)}
 <script>
 (()=>{
  const root=document.documentElement,nav=$("navigation"),home=$("page-home"),dash=$("dashboard");
- const storeKey="maxcoach:appearance528";
+ let storeKey="maxcoach:appearance528";
  let pref={theme:"dark",swipe:true,hidden:[]};
  try{const saved=JSON.parse(localStorage.getItem(storeKey));if(saved&&Array.isArray(saved.hidden))pref={...pref,...saved};}catch{}
  const cards=[
@@ -24965,6 +24801,12 @@ html.light528 #dashboard .page .jump518 button{color:var(--txt528)}
    paint();
    try{localStorage.setItem(storeKey,JSON.stringify(pref));}catch{notice.textContent="Ces choix resteront actifs jusqu’à la fermeture de cette page.";}
  }
+ document.addEventListener("member6",()=>{
+   storeKey="maxcoach:appearance528"+(member6.host?"":":"+user.id);
+   pref={theme:"dark",swipe:true,hidden:[]};
+   try{const saved=JSON.parse(localStorage.getItem(storeKey));if(saved&&Array.isArray(saved.hidden))pref={...pref,...saved};}catch{}
+   paint();
+ });
  media.addEventListener?.("change",paint);paint();
  const sheet=el("dialog");sheet.id="sheet528";sheet.setAttribute("aria-labelledby","title528");document.body.append(sheet);
  const notice=el("p","Choix enregistrés sur cet appareil.", "fine528");
@@ -25268,6 +25110,244 @@ html body button.guide531 .sample531 svg{width:41px!important;height:41px!import
 .meta531 small{margin-top:3px}
 #guideDialog531 .art531{margin-top:10px}
 </style>
+<style>
+#v6{width:min(94vw,480px);max-width:94vw;max-height:92dvh;overscroll-behavior:contain;overflow:auto;position:fixed;inset:0;margin:auto;background:radial-gradient(ellipse at 92% 0,#8278ff1b,transparent 58%),var(--card528);border:1px solid var(--edge528);border-radius:26px;color:var(--txt528);padding:21px;box-shadow:0 12px 68px #02061750}
+#v6::backdrop{background:#050a18c9;backdrop-filter:blur(8px)}
+body:has(#v6[open]){overflow:hidden}
+#v6 h2{outline:none;color:inherit;font-size:23px;margin:9px 0 12px;line-height:1.13;letter-spacing:-.7px}
+#v6 p,#v6 label,#v6 small{color:var(--dim528);font-size:14px;line-height:1.48}
+#v6 .step6{color:var(--hit528);font-weight:750;font-size:12px;letter-spacing:.65px;text-transform:uppercase}
+#v6 label{display:block;color:var(--txt528);font-size:13px;margin:10px 0}
+#v6 :is(input,textarea,select){background:var(--field528);border:1px solid var(--line528);color:var(--txt528);font-size:16px;margin:4px 0 0;padding:12px;min-width:0;width:100%;border-radius:13px}
+#v6 textarea{min-height:75px}
+#v6 .check6{display:flex;align-items:flex-start;gap:10px}
+#v6 input[type=checkbox]{width:19px;min-width:19px;height:19px;margin:0;accent-color:#6855cd}
+#v6 button,#dashboard #page-profile #private6 button{background:var(--soft528);color:var(--txt528);margin:5px 0;padding:12px;min-height:45px;font-size:14px;border:1px solid var(--edge528)}
+#v6 button.main6,#dashboard #page-profile #private6 button.main6{background:linear-gradient(115deg,#a1e5ff,#b9a7ff);border:none;color:#101b35;font-weight:750}
+#v6 .row6{display:flex;gap:9px;align-items:center;margin:10px 0}
+#v6 .row6>*{flex:1;min-width:0;overflow-wrap:anywhere}
+#v6 .row6 button{flex:0 0 auto;width:auto}
+#v6 .row6 small{display:block;font-size:12px}
+#v6 .error6:not(:empty){border-radius:13px;padding:10px;background:#ff91761a;color:var(--txt528)}
+#v6 .error6:empty{display:none}
+#v6 .hero6{display:grid;place-items:center;background:radial-gradient(circle,#7670ff25,transparent 70%),var(--field528);border:1px solid var(--edge528);padding:22px;border-radius:20px;margin-top:16px}
+#v6 .hero6 svg{width:53px;height:53px;color:var(--hit528)}
+#v6 .dots6{display:flex;gap:5px;margin:16px 0}
+#v6 .dots6 span{flex:1;height:5px;background:var(--line528);border-radius:6px}
+#v6 .dots6 .on6{background:var(--hit528)}
+#v6 .tip6{padding:12px 15px;border-left:3px solid var(--hit528);background:var(--field528);border-radius:4px 12px 12px 4px;color:var(--txt528)}
+#v6 form{display:block;margin:0}
+#v6 .row6 label{margin:0}
+#login #join6{color:var(--hit528);background:transparent;min-height:44px;font-size:14px;margin:0}
+#dashboard #private6{padding:13px;margin-bottom:14px}
+#dashboard #private6 summary{color:var(--txt528);font-weight:650;cursor:pointer;padding:7px}
+html.friend6 #dashboard :is(.ownerOnly6,#fitbit6){display:none!important}
+@media(prefers-reduced-motion:no-preference){#v6[open]{animation:enter528 .22s ease-out}}
+</style>
+<script>
+let member6=null,current6=null;
+const panel6=el("dialog");panel6.id="v6";panel6.setAttribute("aria-labelledby","title6");document.body.append(panel6);
+let required6=false;
+panel6.oncancel=e=>{if(required6)e.preventDefault();};
+const rpc6=async(action,arg="",note="")=>read(db.rpc("friends_v6",{action,arg,note}));
+function button6(label,run,primary=false){
+ const b=el("button",label,primary?"main6":"secondary");
+ b.type="button";b.onclick=async()=>{
+   if(b.disabled)return;
+   b.disabled=true;
+   try{await run();}
+   catch(e){error6(e.message||"Action impossible. Réessaie.");}
+   finally{b.disabled=false;}
+ };return b;
+}
+function error6(text){
+ const note=$("error6");
+ if(!panel6.open||!note){status(text);return;}
+ note.textContent=text;note.scrollIntoView({block:"nearest"});
+}
+function view6(top,title,required=false){
+ required6=required;
+ const h=el("h2",title);h.id="title6";h.tabIndex=-1;
+ const note=el("p","","error6");note.id="error6";note.setAttribute("role","alert");
+ const main=el("div");
+ panel6.replaceChildren(el("small",top,"step6"),h,main,note);
+ if(!panel6.open)panel6.showModal();panel6.scrollTop=0;h.focus({preventScroll:true});
+ return main;
+}
+function field6(parent,label,type="text"){
+ const wrap=el("label",label,type==="checkbox"?"check6":"");
+ const input=el("input");input.type=type;
+ if(type==="checkbox")wrap.prepend(input);else wrap.append(input);
+ parent.append(wrap);return input;
+}
+function row6(parent){const r=el("div",undefined,"row6");parent.append(r);return r;}
+function close6(){panel6.close();}
+panel6.addEventListener("close",()=>{if(!panel6.open)panel6.replaceChildren();});
+async function exit6(){
+ await db.auth.signOut({scope:"local"});location.reload();
+}
+const suffix6="@friends.maxcoach.invalid";
+function login6(s){return s.includes("@")?s:s.toLowerCase()+suffix6;}
+function join6(){
+ const page=view6("Accès sur invitation","Créer mon compte");
+ page.append(el("p","Choisis un identifiant personnel. Garde-le avec ton mot de passe, il n’y a pas de récupération par e-mail."));
+ const form=el("form");page.append(form);
+ const code=field6(form,"Lien ou code d’invitation","text");code.autocomplete="off";code.autocapitalize="none";code.spellcheck=false;code.value=invite6;code.required=true;
+ if(invite6)code.parentElement.hidden=true;
+ const alias=field6(form,"Identifiant · 4 à 24 caractères");alias.autocomplete="username";alias.autocapitalize="none";alias.placeholder="ex. camille_75";alias.required=true;alias.maxLength=24;
+ const pwd=field6(form,"Mot de passe · 12 caractères minimum","password");pwd.autocomplete="new-password";pwd.required=true;pwd.minLength=12;
+ const confirmPwd=field6(form,"Confirme ton mot de passe","password");confirmPwd.autocomplete="new-password";confirmPwd.required=true;
+ const adult=field6(form,"Je confirme avoir au moins 18 ans.","checkbox");adult.required=true;
+ page.append(el("small","Ton espace est privé entre amis. Les administrateurs techniques peuvent accéder aux données. Les fonctions IA utilisent Gemini et les crédits partagés du propriétaire. Ne saisis pas d’informations médicales sensibles."));
+ const create=button6("Créer mon compte",async()=>{
+   if(!form.reportValidity())return;
+   const name=alias.value.trim().toLowerCase(),token=code.value.trim().split("#ami=").pop();
+   if(!/^[a-z][a-z0-9_]{3,23}$/.test(name))throw Error("Commence par une lettre et utilise seulement a à z, 0 à 9 et le tiret bas.");
+   if(!/^[a-f0-9]{64}$/.test(token))throw Error("Vérifie le lien privé reçu.");
+   if(pwd.value!==confirmPwd.value)throw Error("Les mots de passe diffèrent.");
+   if(pwd.value.length<12||new TextEncoder().encode(pwd.value).length>72)throw Error("Choisis un mot de passe de 12 caractères minimum et de 72 octets maximum.");
+   create.textContent="Création…";
+   try{
+     const response=await fetch("https://arhxgshjqdgbhzfzxnlp.supabase.co/functions/v1/friends-join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({alias:name,password:pwd.value,token,adult:adult.checked})});
+     if(!response.ok){code.parentElement.hidden=false;throw Error((await response.json()).message||"Invitation indisponible.");}
+     invite6="";$("email").value=name;
+     const {error}=await db.auth.signInWithPassword({email:login6(name),password:pwd.value});
+     pwd.value=confirmPwd.value=code.value="";close6();
+     if(error){status("Compte créé. Connecte-toi avec ton identifiant.");return;}
+     await refresh();
+   }finally{create.textContent="Créer mon compte";}
+ },true);
+ form.onsubmit=e=>{e.preventDefault();create.click();};
+ page.append(create,button6("Retour à la connexion",close6));
+}
+function profile6(account,step=0,draft={}){
+ const page=view6("Mon profil · "+(step+1)+" / 2",step?"Mes entraînements":"Mes repères",true);
+ const form=el("form");page.append(form);
+ const controls={};
+ function field(key,label,parent=form){
+   const wrap=el("label",label),input=$(profileFields[key]).cloneNode(true);
+   input.id="setup6-"+key;input.required=true;
+   if(draft[key]!=null)input.value=draft[key];else input.value="";
+   if(input.tagName==="SELECT"){
+     const first=new Option("Choisir…","");first.disabled=true;input.prepend(first);if(!draft[key])input.value="";
+   }
+   wrap.append(input);parent.append(wrap);controls[key]=input;return input;
+ }
+ if(!step){
+   const date=field("birth_date","Date de naissance");
+   const now=new Date();date.max=localDate(new Date(now.getFullYear()-18,now.getMonth(),now.getDate()));date.min=localDate(new Date(now.getFullYear()-120,now.getMonth(),now.getDate()));
+   field("sex","Sexe pour le calcul énergétique");
+   const pair=row6(form);field("height_cm","Taille (cm)",pair);field("starting_weight","Poids (kg)",pair);
+   field("activity_level","Activité quotidienne");
+ }else{
+   field("training_experience","Niveau en musculation");
+   const pair=row6(form);field("sessions_per_week","Séances / semaine",pair);field("session_duration_minutes","Durée (min)",pair);
+   field("main_goal","Ton objectif").placeholder="Ex. gagner en force avec trois séances par semaine";
+   field("available_equipment","Matériel disponible").placeholder="Ex. salle, haltères ou sans matériel";
+ }
+ const collect=()=>{for(const [k,input] of Object.entries(controls))draft[k]=input.value.trim();};
+ const next=button6(step?"Enregistrer et découvrir l’application":"Continuer",async()=>{
+   if(!form.reportValidity())return;collect();
+   if(Object.keys(controls).some(k=>!draft[k]))throw Error("Complète chaque champ.");
+   if(!step){profile6(account,1,draft);return;}
+   const record={user_id:account.id,adaptive_mode:true,updated_at:new Date().toISOString()};
+   for(const [k,v] of Object.entries(draft))record[k]=numericProfile.includes(k)?Number(v):v;
+   await read(db.from("coach_profile").upsert(record,{onConflict:"user_id"}));
+   await rpc6("profile");tour6(0,true);
+ },true);
+ form.onsubmit=e=>{e.preventDefault();next.click();};
+ page.append(next);
+ if(step)page.append(button6("Précédent",()=>{collect();profile6(account,0,draft);}));
+ page.append(button6("Me déconnecter",exit6));
+}
+const slides6=[
+ ["home","Ta journée en un coup d’œil","L’accueil rassemble tes apports et ta prochaine séance. Les anneaux se remplissent au fil des repas.","Le bouton + ouvre les raccourcis depuis chaque rubrique."],
+ ["nutrition","Enregistre ton premier repas","Dans Nutrition, écris ou dicte les aliments et leurs quantités. Tu peux aussi proposer une photo. Vérifie les estimations avant d’enregistrer.","Commence par exemple avec « 2 œufs et 100 g de riz cuit »."],
+ ["sport","Prépare ta séance","Dans Sport, ouvre Mon programme sportif. Précise tes jours disponibles et ton matériel, puis vérifie la proposition avant de l’accepter.","En séance, touche Voir le mouvement. Valide chaque série pour lancer le repos adapté."],
+ ["physical","Observe ta progression","Dans Physique, enregistre ton poids ou tes mensurations et fais glisser ton doigt sur la courbe pour revoir les mesures.","Dans Sport, touche la silhouette pour retrouver les exercices liés à chaque muscle."],
+ ["coach","Pose une question au coach","Le coach utilise ton propre historique. Les demandes IA et les données utiles sont traitées par Gemini. Ses réponses et les estimations sont à vérifier.","Essaie « Il me reste 30 minutes sans matériel. Comment adapter ma séance ? »"],
+ ["profile","À toi de jouer","Dans Profil, tu peux modifier tes objectifs et revoir ce guide. Sur l’accueil, demande un calcul de tes objectifs ou saisis-les dans Nutrition.","Ton compte est personnel. Déconnecte-toi quand tu quittes un appareil partagé."]
+];
+function tour6(i=0,first=false){
+ const [id,title,copy,tip]=slides6[i],last=i===slides6.length-1;
+ const page=view6("Visite guidée · "+(i+1)+" / "+slides6.length,title,first);
+ const hero=el("div",undefined,"hero6");hero.innerHTML=iconV510(id);
+ const dots=el("div",undefined,"dots6");slides6.forEach((s,j)=>dots.append(el("span","",j<=i?"on6":"")));
+ page.append(hero,dots,el("p",copy),el("p",tip,"tip6"));
+ page.append(button6(last?(first?"Ouvrir mon accueil":"Terminer"):"Suivant",async()=>{
+   if(!last){tour6(i+1,first);return;}
+   if(first){await rpc6("finish");close6();await refresh();}else close6();
+ },true));
+ if(i)page.append(button6("Précédent",()=>tour6(i-1,first)));
+ page.append(button6(first?"Me déconnecter":"Fermer",first?exit6:close6));
+}
+async function friends6(){
+ const page=view6("Espace privé","Mes invitations");
+ page.append(el("p","Chaque lien donne accès à un seul adulte. La première personne à l’utiliser obtient le compte. Partage-le en privé."),el("small","Les requêtes de tes amis utilisent tes crédits Gemini et le même plafond que toi. En France, vérifie que ton projet Gemini est sur une offre payante avant de partager."));
+ const label=field6(page,"Nom ou repère privé");label.maxLength=48;label.placeholder="Ex. Camille";
+ const info=el("div"),list=el("div");
+ const display=async()=>{
+   const data=await rpc6("list");list.replaceChildren();
+   for(const item of [...data.tickets,...data.friends]){
+     const row=row6(list),name=el("div",item.name);
+     const pending=!!item.expires;
+     name.append(el("small",pending?"Valable jusqu’au "+new Date(item.expires).toLocaleDateString("fr-FR"):item.active?"Accès actif":"Accès suspendu"));
+     const title=pending?"Annuler":item.active?"Suspendre":"Réactiver";
+     row.append(name,button6(title,async()=>{
+       if(!confirm(title+" l’accès de "+item.name+" ?"))return;
+       await rpc6(pending?"cancel":item.active?"pause":"resume",item.id);info.replaceChildren();await display();
+     }));
+   }
+   if(!list.children.length)list.append(el("small","Aucune invitation en cours."));
+ };
+ page.append(button6("Créer un lien privé",async()=>{
+   if(!label.value.trim())throw Error("Indique un nom pour reconnaître cette invitation.");
+   const result=await rpc6("invite","",label.value.trim());
+   const url=location.origin+location.pathname+"#ami="+result.token;
+   info.replaceChildren(el("p","Valable 7 jours. Copie ce lien avant de fermer, il ne sera plus affiché."));
+   const link=field6(info,"Lien privé");link.readOnly=true;link.value=url;
+   const copy=button6("Copier le lien",async()=>{try{await navigator.clipboard.writeText(url);copy.textContent="Lien copié";}catch{link.focus();link.select();copy.textContent="Lien sélectionné · Copier";}});
+   info.append(copy);label.value="";await display();
+ },true),info,list,button6("Fermer",close6));
+ await display();
+}
+function tools6(){
+ $("private6")?.remove();
+ const box=el("section");box.id="private6";
+ if(member6.host)box.append(button6("Inviter un ami · Gérer les accès",friends6,true));
+ box.append(button6("Revoir le tutoriel",()=>tour6()));
+ if(!member6.host){
+   const account=el("small","Identifiant · "+user.email?.split("@")[0]);
+   box.prepend(account);
+   box.append(button6("Changer mon mot de passe",()=>{
+     const view=view6("Accès privé","Nouveau mot de passe");
+     const password=field6(view,"Au moins 12 caractères","password"),copy=field6(view,"Confirmation","password");
+     password.autocomplete=copy.autocomplete="new-password";
+     view.append(button6("Enregistrer",async()=>{
+       if(password.value!==copy.value||password.value.length<12||new TextEncoder().encode(password.value).length>72)throw Error("Vérifie la longueur et la confirmation du mot de passe.");
+       const {error}=await db.auth.updateUser({password:password.value});
+       if(error)throw Error("Modification impossible. Reconnecte-toi puis réessaie.");
+       close6();status("Mot de passe modifié.");
+     },true),button6("Annuler",close6));
+   }));
+ }
+ $("page-profile").querySelector(".jump518").after(box);
+ document.documentElement.classList.toggle("friend6",!member6.host);
+ fitbitBoxV5.classList.add("ownerOnly6");budgetPanelV516.classList.add("ownerOnly6");
+}
+$("join6").onclick=join6;
+$("password").onkeydown=e=>{if(e.key==="Enter")$("connect").click();};
+db.auth.onAuthStateChange((event,session)=>{
+ if(current6&&(!session||session.user.id!==current6)&&["SIGNED_OUT","SIGNED_IN","TOKEN_REFRESHED"].includes(event)){
+   $("dashboard").hidden=true;offlineViewV58.hidden=true;panel6.close();location.reload();
+ }
+});
+document.addEventListener("visibilitychange",async()=>{
+ if(document.hidden||!current6||!navigator.onLine||member6?.host)return;
+ try{await rpc6("status");}catch(e){if(e.code==="42501")await exit6();}
+});
+refresh().catch(e=>status(e.message||"Connexion indisponible."));
+</script>
 </body>
 </html>
 
