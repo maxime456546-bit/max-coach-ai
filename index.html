@@ -25348,6 +25348,293 @@ document.addEventListener("visibilitychange",async()=>{
 });
 refresh().catch(e=>status(e.message||"Connexion indisponible."));
 </script>
+<style>
+#dashboard #health61{scroll-margin-top:85px;overflow-wrap:anywhere;min-width:0;background:linear-gradient(140deg,#8b7fff15,transparent 58%),var(--card528);color:var(--txt528)}
+#dashboard #health61 h2{color:var(--txt528);font-size:21px;letter-spacing:-.6px;margin:6px 0 12px}
+#dashboard #health61 small,#dashboard #health61 p{display:block;color:var(--dim528);line-height:1.55;font-size:14px;margin:9px 0}
+#dashboard #health61 details{background:none;border:0;border-top:1px solid var(--edge528);border-radius:0;box-shadow:none;padding:0;margin:13px 0 0}
+#dashboard #health61 summary{padding:15px 0;color:var(--txt528);font-weight:650;cursor:pointer}
+#dashboard #health61 .grid61{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+#dashboard #health61 button{margin:5px 0;min-height:44px;font-size:14px;white-space:normal}
+#dashboard #health61 .grid61 button{padding:11px;text-align:left;background:var(--field528);border:1px solid var(--edge528);margin:0;color:var(--dim528);font-size:12px}
+#dashboard #health61 .grid61 strong{display:block;color:var(--txt528);font-size:17px;margin-top:6px}
+#dashboard #health61 button[aria-pressed=true]{border-color:var(--hit528);background:var(--soft528)}
+#dashboard #health61 b{color:var(--hit528);font-size:13px}
+#dashboard #health61 input{min-width:0;max-width:100%;width:100%;font-size:16px;box-sizing:border-box}
+#dashboard #health61 label{font-size:13px;color:var(--dim528)}
+#dashboard #health61 svg{display:block;width:100%;height:auto;color:var(--hit528)}
+#dashboard #health61 .chart61{padding:13px;border-radius:16px;background:var(--field528);margin:12px 0}
+#dashboard #health61 [hidden]{display:none!important}
+</style>
+<script>
+(()=>{
+const nav=$("page-physical").querySelector(".jump518");
+if(!nav)return;
+const box=el("section");box.id="health61";nav.after(box);
+const fields={steps:["Pas","pas"],active:["Énergie active","kcal"],rest:["Énergie au repos","kcal"],sleep:["Sommeil","min"],hr:["FC au repos","bpm"],hrv:["VFC · SDNN","ms"]};
+const keys=Object.keys(fields);
+const paris61=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"});const daysAgo=n=>new Date(Date.parse(paris61.format(new Date()))-n*86400000).toISOString().slice(0,10);
+const stamp=d=>d.slice(8)+"/"+d.slice(5,7);
+const format=(k,v)=>v==null?"—":k==="sleep"?Math.floor(Math.round(v)/60)+" h "+String(Math.round(v)%60).padStart(2,"0"):v.toLocaleString("fr-FR",{maximumFractionDigits:k==="hrv"?1:0})+" "+fields[k][1];
+function button(name,run,main=false){
+ const b=el("button",name,main?"":"secondary");b.type="button";
+ b.onclick=async()=>{b.disabled=true;try{await run()}catch(e){if(b.isConnected)alert(e instanceof Error?e.message:"Enregistrement impossible. Vérifie les valeurs et ta connexion.")}finally{b.disabled=false}};
+ return b;
+}
+const open=button("Santé",()=>jumpV518("physical",box));nav.append(open);
+function fold(name){
+ const d=el("details");d.append(el("summary",name));box.append(d);return d;
+}
+function mean(rows,k,offset=0){
+ const vals=rows.filter(x=>x.day>=daysAgo(offset+6)&&x.day<=daysAgo(offset)&&x[k]!=null);
+ return [vals.length?vals.reduce((s,x)=>s+x[k],0)/vals.length:null,vals.length];
+}
+let generation=0,metric="steps";
+const rpc=(op,records)=>read(db.rpc("apple_health61",{op,records:records||null}));
+async function loadHealth(){
+ const uid=user?.id,seq=++generation;
+ const valid=()=>uid&&uid===user?.id&&seq===generation;
+ box.replaceChildren(el("b","APPLE SANTÉ"),el("h2","Santé et récupération"));
+ if(!uid)return;
+ let state;
+ try{state=await rpc("read")}catch{if(valid())box.append(el("p","Données indisponibles pour le moment."),button("Réessayer",loadHealth));return}
+ if(!valid())return;
+ const {days,connection}=state,last=days.at(-1);
+ const save=async(records)=>{
+   if(!valid())return;
+   await rpc("save",records);
+   if(valid()){await loadHealth();jumpV518("physical",box)}
+ };
+ if(last){
+   const date=el("select");date.setAttribute("aria-label","Journée affichée");
+   for(const r of [...days].reverse())date.add(new Option(new Date(r.day+"T12:00").toLocaleDateString("fr-FR",{dateStyle:"full"}),r.day));
+   const grid=el("div",undefined,"grid61"),chart=el("div",undefined,"chart61");
+   box.append(date,grid,chart);
+   if(last[metric]==null)metric=keys.find(k=>last[k]!=null);
+   function draw(){
+     const selected=days.find(x=>x.day===date.value);
+     grid.replaceChildren();
+     for(const k of keys){
+       const b=button(fields[k][0],()=>{metric=k;draw()});
+       b.setAttribute("aria-pressed",String(k===metric));b.append(el("strong",format(k,selected[k])));grid.append(b);
+     }
+     const k=metric,[avg,n]=mean(days,k),[prev,m]=mean(days,k,7);
+     chart.replaceChildren(el("b",fields[k][0]+" · 30 derniers jours"));
+     const points=days.filter(r=>r.day>=daysAgo(29)&&r[k]!=null),vals=points.map(r=>r[k]);
+     if(vals.length){
+       const lo=Math.min(...vals),hi=Math.max(...vals),x=r=>6+288*(Date.parse(r.day)-Date.parse(daysAgo(29)))/2505600000;
+       const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+       svg.setAttribute("viewBox","0 0 300 88");svg.setAttribute("aria-hidden","true");
+       const xy=points.map(r=>[x(r),hi===lo?44:78-68*(r[k]-lo)/(hi-lo)]);
+       svg.innerHTML='<path d="M6 78H294M6 44H294M6 10H294" stroke="currentColor" opacity=".16"/>'+xy.map(([a,b],i)=>
+         (i&&a-xy[i-1][0]<11?'<path stroke="currentColor" stroke-width="2" d="M'+xy[i-1].join(" ")+' L'+a+' '+b+'"/>':'')+'<circle cx="'+a+'" cy="'+b+'" r="'+(points[i]===selected?5:3)+'" fill="currentColor"/>').join("");
+       chart.append(svg,el("small",stamp(daysAgo(29))+" → "+stamp(daysAgo(0))+" · "+format(k,lo)+(lo===hi?"":" à "+format(k,hi))));
+     }
+     chart.append(el("strong","Moyenne sur 7 j · "+format(k,avg)),el("small",n+(n===1?" jour renseigné":" jours renseignés")+(n>=2&&m>=2?" · Semaine précédente "+format(k,prev):" · Comparaison dès 2 jours par semaine")));
+   }
+   draw();date.onchange=draw;
+   const draft=fold("Faire le point avec le coach");
+   draft.append(el("p","Seules les moyennes affichées dans le brouillon seront ajoutées à ta question. Si tu l’envoies, Gemini les recevra et elles pourront rester dans l’historique du coach."));
+   const lines=keys.flatMap(k=>{
+     const [a,n]=mean(days,k),[b,m]=mean(days,k,7);
+     return n?[fields[k][0]+" "+format(k,a)+" ("+n+" j)"+(m>=2?" contre "+format(k,b)+" ("+m+" j)":"")]:[];
+   });
+   if(lines.length)draft.append(button("Préparer un brouillon",()=>{
+     if(!valid())return;
+     const msg=$("coachMessage");
+     const note="Apple Santé, moyennes sur 7 jours au "+daysAgo(0)+" et semaine précédente si disponible. "+lines.join(", ")+". Compare avec mes séances, mes repas et ma progression disponibles. Que puis-je ajuster pour récupérer ? Tiens compte des jours manquants, sans diagnostic ni double comptage des calories.";
+     if(!msg.value.includes(note))msg.value=(msg.value+"\n"+note).trim();
+     showPage("coach");msg.focus();
+   }));else draft.append(el("p","Ajoute une mesure des 7 derniers jours."));
+ }else box.append(el("p","Retrouve tes pas, ton énergie, ton sommeil et tes indicateurs cardiaques au même endroit. Commence par ton historique ou connecte ton iPhone."));
+ box.append(el("small",connection?(connection.last?"Dernier envoi de l’iPhone le "+new Date(connection.last).toLocaleString("fr-FR"):"Clé créée · En attente du premier envoi"):"Synchronisation iPhone désactivée"),button("Actualiser",loadHealth));
+ const upload=fold("Importer mon historique Apple");
+ upload.append(el("p","Sur l’iPhone, ouvre Santé → ta photo → Exporter toutes les données de santé. Enregistre le ZIP dans Fichiers, puis sélectionne-le ici. Tu peux aussi choisir le XML extrait."),el("small","Lecture locale des 90 derniers jours. Seuls les bilans validés sont enregistrés sur ton compte. Les autres données du fichier restent sur ton appareil."));
+ const file=el("input");file.type="file";file.accept=".zip,.xml";file.setAttribute("aria-label","Export Apple Santé");
+ const preview=el("div");preview.setAttribute("aria-live","polite");upload.append(file,preview);
+ file.onchange=async()=>{
+   if(!file.files.length)return;
+   file.disabled=true;
+   preview.textContent="Lecture en cours…";
+   try{
+     const rows=await parseApple(file.files[0],valid,s=>preview.textContent=s);
+     if(!valid())return;
+     if(!rows.length)throw Error("Aucune mesure compatible sur les 90 derniers jours.");
+     preview.replaceChildren(el("b",rows.length+" j · "+stamp(rows[0].day)+" → "+stamp(rows.at(-1).day)),el("p","Une source par indicateur et par jour, avec priorité à la Watch. Les totaux peuvent différer de Santé. Les valeurs présentes remplacent celles du même jour."));
+     const list=el("details");list.append(el("summary","Vérifier les journées"));
+     for(const r of [...rows].reverse())list.append(el("p",stamp(r.day)+" · "+keys.filter(k=>r[k]!=null).map(k=>fields[k][0]+" "+format(k,r[k])).join(" · ")));
+     preview.append(list,button("Importer ces journées",()=>save(rows),true),button("Annuler",()=>preview.replaceChildren()));
+   }catch(e){preview.textContent=e.name==="Error"?e.message:"Lecture impossible. Essaie le fichier XML extrait du ZIP."}
+   finally{file.disabled=false;file.value=""}
+ };
+ const setup=fold("Connecter mon iPhone");
+ const endpoint="https://arhxgshjqdgbhzfzxnlp.supabase.co/functions/v1/apple-health";
+ function copyTo(parent,title,value){
+   const input=el("input");input.readOnly=true;input.value=value;input.setAttribute("aria-label",title);input.onclick=()=>input.select();
+   const copy=button(title,async()=>{try{await navigator.clipboard.writeText(value);copy.textContent="Copié ✓"}catch{input.select();copy.textContent="Copie la sélection"}});
+   parent.append(input,copy);
+ }
+ const secret=el("div");
+ setup.append(el("b","1 · Associer Raccourcis"),el("p","Clé personnelle d’envoi valable un an. Copie-la maintenant dans Raccourcis. Ne la partage jamais."),button(connection?"Remplacer ma clé":"Créer ma clé",async()=>{
+   if(!valid()||(connection&&!confirm("Désactiver la clé actuelle et en créer une nouvelle ?")))return;
+   const result=await rpc("rotate");
+   if(!valid())return;
+   await loadHealth();
+   if(user?.id!==uid)return;
+   const dest=box.querySelector(".secret61");
+   if(dest){dest.parentElement.open=true;copyTo(dest,"Copier ma clé",result.key);dest.append(button("Masquer définitivement",()=>dest.replaceChildren()));dest.scrollIntoView({block:"center"})}
+ },true),secret);
+ secret.className="secret61";
+ if(connection)setup.append(el("small","Expiration le "+new Date(connection.expires).toLocaleDateString("fr-FR")),button("Révoquer ma clé",async()=>{
+   if(valid()&&confirm("Arrêter les envois de cet iPhone ?")){await rpc("revoke");if(valid())await loadHealth()}
+ }));
+ setup.append(el("b","2 · Créer un raccourci « Max Coach »"),el("p","Dans Raccourcis → +, ajoute « Rechercher des échantillons de santé ». Choisis le type, filtre la date de début sur hier et sélectionne une seule source (ta Watch par exemple). Laisse la limite désactivée."),
+ el("p","Récupère les valeurs numériques dans les unités ci-dessous. Utilise « Calculer les statistiques », puis « Définir la variable » avec le nom indiqué. Répète pour chaque indicateur souhaité. Commence avec steps seul pour tester."));
+ for(const [k,desc] of Object.entries({steps:"Pas · somme",active:"Énergie en activité · somme en kcal",rest:"Énergie au repos · somme en kcal",hr:"Fréquence cardiaque au repos · moyenne en bpm",hrv:"Variabilité de la fréquence cardiaque · moyenne en ms",sleep:"Sommeil · somme des durées en minutes. Filtre sur la fin hier et uniquement les phases de sommeil sans chevauchement. Si indisponible, utilise l’import."})){
+   const row=el("p");row.append(el("b",k)," — "+desc);setup.append(row);
+ }
+ setup.append(el("b","3 · Envoyer le bilan"),el("p","Ajoute « Obtenir le contenu de l’URL ». Colle cette adresse puis choisis la méthode POST."));
+ copyTo(setup,"Copier l’adresse",endpoint);
+ setup.append(el("p","Dans En-têtes, ajoute ce nom et colle ta clé comme valeur."));
+ copyTo(setup,"Copier le nom de l’en-tête","X-Max-Coach-Key");
+ setup.append(el("p","Dans Corps de la requête → JSON, ajoute un champ Nombre pour chaque variable choisie. Par exemple, la clé steps reçoit la variable steps. N’ajoute pas les mesures indisponibles. Sans date, l’envoi concerne hier, heure de Paris."),
+ el("b","4 · Tester et automatiser"),el("p","Ajoute « Afficher le résultat », lance le raccourci et autorise les accès souhaités. Vérifie que le résultat indique ok puis actualise ici. Retire l’affichage du résultat. Dans Automatisation → Heure de la journée, choisis tous les jours à 9 h → Exécuter immédiatement → ton raccourci. Vérifie le premier envoi le lendemain."));
+ const manual=fold("Saisir ou corriger une journée");
+ const date=el("input");date.type="date";date.min=daysAgo(89);date.max=daysAgo(0);date.value=daysAgo(1);date.setAttribute("aria-label","Date de mesure");manual.append(date);
+ const grid=el("div",undefined,"grid61"),inputs={};
+ for(const k of keys){
+   const l=el("label",fields[k].join(" · ")),i=el("input");i.inputMode="decimal";inputs[k]=i;l.append(i);grid.append(l);
+ }
+ manual.append(grid,el("small","Laisse les champs vides pour conserver les valeurs existantes. Sommeil en minutes, à la date du réveil."),button("Enregistrer",()=>{
+   const r={day:date.value};for(const k of keys)if(inputs[k].value.trim())r[k]=inputs[k].value.trim();
+   if(!r.day||Object.keys(r).length===1)throw Error("Indique la date et au moins une valeur.");
+   return save([r]);
+ },true));
+ box.append(el("small","Aucun envoi automatique au coach. Ces données ne modifient ni tes séances ni tes objectifs caloriques. Les 90 derniers jours sont visibles. Les mesures restent enregistrées jusqu’à suppression."));
+ if(last||connection)box.append(button("Effacer mes données Apple Santé",async()=>{
+   if(valid()&&confirm("Supprimer toutes tes journées Apple Santé et révoquer ta clé ? Les conversations du coach sont conservées.")){await rpc("erase");if(valid())await loadHealth()}
+ }));
+}
+const page=$("page-physical");
+new MutationObserver(()=>{if(!page.hidden&&user)loadHealth();else{generation++;box.replaceChildren()}}).observe(page,{attributes:true,attributeFilter:["hidden"]});
+if(!page.hidden&&user)loadHealth();
+async function appleStream(file){
+ const view=async(start,len)=>new DataView(await file.slice(start,start+len).arrayBuffer());
+ if(!/\.zip$/i.test(file.name))return file.stream();
+ const tail=await view(Math.max(0,file.size-65557),65557);
+ let p=tail.byteLength-22;
+ while(p>=0&&tail.getUint32(p,true)!==0x06054b50)p--;
+ const invalid=()=>{throw Error("Archive non prise en charge. Décompresse-la et sélectionne le XML principal.")};
+ if(p<0||tail.getUint32(p+12,true)>16000000)invalid();
+ const dir=await view(tail.getUint32(p+16,true),tail.getUint32(p+12,true));
+ let best=null;
+ for(let i=0;i+46<=dir.byteLength;){
+   if(dir.getUint32(i,true)!==0x02014b50)invalid();
+   const n=dir.getUint16(i+28,true),path=new TextDecoder().decode(new Uint8Array(dir.buffer,i+46,n));
+   const size=dir.getUint32(i+24,true);
+   if(/\.xml$/i.test(path)&&!/cda|__MACOSX|\/\._/i.test(path)&&(!best||size>best.size))
+     best={size,mode:dir.getUint16(i+10,true),offset:dir.getUint32(i+42,true),length:dir.getUint32(i+20,true)};
+   i+=46+n+dir.getUint16(i+30,true)+dir.getUint16(i+32,true);
+ }
+ if(!best||best.size>=4294967295)invalid();
+ const header=await view(best.offset,30);
+ if(header.getUint32(0,true)!==0x04034b50)invalid();
+ const start=best.offset+30+header.getUint16(26,true)+header.getUint16(28,true);
+ const stream=file.slice(start,start+best.length).stream();
+ if(best.mode===0)return stream;
+ if(best.mode!==8)invalid();
+ try{return stream.pipeThrough(new DecompressionStream("deflate-raw"))}catch{invalid()}
+}
+async function parseApple(file,valid,report){
+ const reader=(await appleStream(file)).getReader(),decoder=new TextDecoder(),groups=new Map();
+ const nights=new Map(),low=daysAgo(89),earliest=daysAgo(90),high=daysAgo(0);
+ const map={StepCount:"steps",ActiveEnergyBurned:"active",BasalEnergyBurned:"rest",RestingHeartRate:"hr",HeartRateVariabilitySDNN:"hrv",SleepAnalysis:"sleep"};
+ const time=s=>Date.parse(s.replace(" ","T").replace(/ ([-+]\d\d)(\d\d)$/,"$1:$2"));
+ let carry="",size=0,next=0,ended=false,entries=0;
+ try{
+  while(true){
+   const {value,done}=await reader.read();if(done)break;
+   if(!valid())return [];
+   size+=value.length;
+   if(size>4294967295)throw Error("Fichier trop volumineux.");
+   if(size>=next){report("Lecture locale · "+Math.ceil(size/1048576)+" Mo");next=size+4194304;await new Promise(r=>setTimeout(r,0))}
+   const str=carry+decoder.decode(value,{stream:true});
+   const cut=str.lastIndexOf(">")+1;
+   carry=str.slice(cut).slice(-65536);
+   const part=str.slice(0,cut);
+   ended=ended||part.includes("</HealthData>");
+   for(const hit of part.matchAll(/<Record\s[^>]*>/g)){
+     const tag=hit[0],type=/\btype="HK(?:Quantity|Category)TypeIdentifier(\w+)"/.exec(tag)?.[1];
+     if(!Object.hasOwn(map,type))continue;
+     const k=map[type],attr=name=>new RegExp('\\b'+name+'="([^"]*)"').exec(tag)?.[1]||"";
+     const day=attr(k==="sleep"?"endDate":"startDate").slice(0,10);
+     if((day<low&&k!=="sleep")||day<earliest||day>high||!/^\d{4}-\d\d-\d\d$/.test(day))continue;
+     const raw=attr("value"),unit=attr("unit"),source=attr("sourceName");
+     if(!raw)continue;
+     let v=Number(raw);
+     if(k==="sleep"){
+       if(!/^HKCategoryValueSleepAnalysisAsleep(Unspecified|Core|Deep|REM)?$/.test(raw))continue;
+       const start=time(attr("startDate")),end=time(attr("endDate"));
+       if(!(end>start&&end-start<=86400000))continue;
+       v=[start,end];
+     }else{
+       if(!Number.isFinite(v)||v<0)continue;
+       if(k==="active"||k==="rest"){if(unit==="kJ")v/=4.184;else if(unit!=="kcal"&&unit!=="Cal")continue}
+       if(k==="hrv"){if(unit==="s")v*=1000;else if(unit!=="ms")continue}
+       if(k==="steps"&&unit!=="count"||k==="hr"&&!["count/min","bpm"].includes(unit))continue;
+     }
+     if(++entries>2000000)throw Error("Trop de mesures dans cet export.");
+     if(k==="sleep"){
+       if(!nights.has(source))nights.set(source,[]);
+       nights.get(source).push({v,day,watch:/watch/i.test(source+" "+attr("device"))});
+       continue;
+     }
+     if(!groups.has(day))groups.set(day,{});
+     const group=groups.get(day)[k]??=new Map();
+     if(!group.has(source))group.set(source,{watch:/watch/i.test(source+" "+attr("device")),sum:0,n:0,intervals:[]});
+     const bucket=group.get(source);bucket.n++;
+     bucket.sum+=v;
+   }
+  }
+ }finally{await reader.cancel().catch(()=>{})}
+ if(!ended)throw Error("Export incomplet. Sélectionne le fichier XML principal d’Apple Santé.");
+ // Regrouper les phases d’une nuit à la date du réveil.
+ for(const [source,spans] of nights){
+   spans.sort((a,b)=>a.v[0]-b.v[0]);
+   for(let i=0;i<spans.length;){
+     const first=spans[i++],segments=[first.v];
+     let end=first.v[1],day=first.day;
+     while(i<spans.length&&spans[i].v[0]<=end+5400000){
+       const next=spans[i++];segments.push(next.v);
+       if(next.v[1]>end){end=next.v[1];day=next.day}
+     }
+     if(day<low)continue;
+     if(!groups.has(day))groups.set(day,{});
+     const g=groups.get(day).sleep??=new Map();
+     if(!g.has(source))g.set(source,{watch:first.watch,n:0,sum:0,intervals:[]});
+     const bucket=g.get(source);
+     for(const span of segments){bucket.n++;bucket.intervals.push(span)}
+   }
+ }
+ return [...groups.keys()].sort().map(day=>{
+   const row={day};
+   for(const [k,g] of Object.entries(groups.get(day))){
+     const best=[...g.values()].sort((a,b)=>b.watch-a.watch||b.n-a.n)[0];
+     let v=best.sum;
+     if(k==="sleep"){
+       let until=0;
+       for(const [start,end] of best.intervals.sort((a,b)=>a[0]-b[0])){
+         v+=Math.max(0,end-Math.max(start,until))/60000;until=Math.max(until,end);
+       }
+     }
+     if(k==="hr"||k==="hrv")v/=best.n;
+     row[k]=k==="steps"?Math.round(v):Math.round(v*100)/100;
+   }
+   return row;
+ });
+}
+})();
+</script>
 </body>
 </html>
 
