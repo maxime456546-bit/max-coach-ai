@@ -10453,7 +10453,7 @@ async function createOfflineWorkoutV58(day, dayIndex, adjust62=null) {
 
     name: day.name || "Séance hors connexion",
 
-    program_day_index: dayIndex,
+    program_day_index: day.index63??dayIndex,
     adjust62,
 
     started_at: new Date().toISOString(),
@@ -10891,7 +10891,7 @@ async function renderOfflineTrainingV58() {
     }
 
     const days =
-      savedProgram?.program?.program?.days || [];
+      days63(savedProgram?.program?.program);
 
     if (!days.length) {
 
@@ -23498,7 +23498,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   async function workout(){
     const uid=user?.id,seq=++planSeq;
     const valid=program?.user_id===uid && uid;
-    const days=valid?program?.program?.days||[]:[];
+    const days=valid?days63(program.program):[];
     if(!uid)return;
     const current=(await localWorkoutsV58().catch(()=>[])).find(x=>x.user_id===uid && x.status==="in_progress");
     if(seq!==planSeq||uid!==user?.id)return;
@@ -23517,7 +23517,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       unifiedTrainingButtonV581.textContent="Ouvrir l’entraînement";
       return;
     }
-    const start=weekStartV512(new Date());
+    const start=days[0]?.date63?new Date(program.program.evolution63.from+"T00:00"):weekStartV512(new Date());
     const done=sportOwnerV517===uid?homeSessionsV512.filter(s=>new Date(s.started_at)>=start):[];
     const matched=days.map(d=>done.some(s=>s.name && s.name===d.name));
     const key=uid+"|"+program.id+"|"+localDate();
@@ -23527,12 +23527,12 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     const index=picked.index,day=days[index];
     const n=day.exercises.length;
     preview529(matched.every(Boolean)?"Semaine terminée":matched[index]?"Séance déjà réalisée":"Prochaine séance",
-      day.name||"Séance "+(index+1),n+" exercice"+(n===1?"":"s")+" · Voir le programme");
+      day.name||"Séance "+(index+1),(day.date63?label63(day.date63)+" · ":"")+(day.light63?"Allégée · ":"")+n+" exercice"+(n===1?"":"s")+" · Voir le programme");
     const cards=div("days519");
     days.forEach((d,i)=>{
       const b=btn("",()=>{picked={key,index:i,manual:true};workout();});
       const desc=el("span",d.name||"Séance "+(i+1));
-      desc.append(el("small",d.exercises.length+" exercices"+(matched[i]?" · faite cette semaine":"")));
+      desc.append(el("small",(d.date63?label63(d.date63)+" · ":"")+(d.light63?"Allégée · ":"")+d.exercises.length+" exercices"+(matched[i]?" · faite cette semaine":"")));
       b.append(el("b",String(i+1).padStart(2,"0")),desc);
       b.setAttribute("aria-pressed",String(i===index));cards.append(b);
     });
@@ -23542,14 +23542,14 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       item.append(guide531(ex));list.append(item);
     }
     details.append(el("summary","Aperçu de la séance sélectionnée"),list);
-    plan.append(kicker("Aujourd’hui · à toi de choisir"),cards,details);
+    plan.append(kicker(days[0].date63?"Planning sur 7 jours":"Aujourd’hui · à toi de choisir"),cards,details);
     unifiedTrainingButtonV581.textContent="Ouvrir la séance "+(index+1);
   }
   sportPanelV515.querySelector("summary").textContent="Analyse détaillée par exercice";
   const originalOpen=unifiedTrainingButtonV581.onclick;
   unifiedTrainingButtonV581.onclick=async function(...args){
     const selection=picked, uid=user?.id;
-    const day=program?.program?.days?.[selection?.index];
+    const day=days63(program?.program)[selection?.index];
     await originalOpen.apply(this,args);
     const select=$("offlineTrainingV58")?.querySelector(":scope > select");
     if(!select||offlineWorkoutV58||offlineViewV58.hidden||!uid||user?.id!==uid||!day)return;
@@ -24335,10 +24335,10 @@ function priority524(groups,priorities){
 function plan524(ex,memory,history,feel,priorities,now=Date.now()){
   const type=ex.weight_type;
   const n=(v,d,max)=>Number.isInteger(+v)&&+v>0&&+v<=max?+v:d;
-  const count=n(memory?.recommended_sets,n(ex.sets,3,30),30);
+  const count=n(ex.light63||ex.volume63?ex.sets:memory?.recommended_sets,n(ex.sets,3,30),30);
   const low=n(memory?.reps_min,n(ex.reps_min,8,100),100);
   const high=Math.max(low,n(memory?.reps_max,n(ex.reps_max,low,100),100));
-  const rir=n(memory?.recommended_rir,n(ex.rir,2,10),10);
+  const rir=ex.light63?Math.max(3,n(ex.rir,3,10),n(memory?.recommended_rir,3,10)):n(memory?.recommended_rir,n(ex.rir,2,10),10);
   const match=s=>s.exercise===ex.name&&s.weight_type===type;
   const groups=new Map();
   for(const s of history.filter(match)){
@@ -24386,6 +24386,11 @@ function plan524(ex,memory,history,feel,priorities,now=Date.now()){
       const min=Math.min(...last.map(s=>+s.reps));
       reps=Math.min(high,Math.max(low,min+Number(readyForRep(last,rir))));
     }
+  }
+  if(ex.light63&&!blocked){
+    reps=low;
+    if(weight!=null)weight=Math.min(weight,base??weight,initial??weight);
+    reason="Semaine allégée · garde au moins "+rir+" répétitions en réserve et ajuste la charge si nécessaire.";
   }
   function readyForRep(a,r){return a.every(s=>s.rir!=null&&+s.rir>=r&&s.difficulty!=="hard");}
   return {weight,reason,reps,count,low,high,rir,last,priority,muscles,blocked,state,recent};
@@ -25747,6 +25752,7 @@ function hits62(name,sore){
  return g?[...g[1],...g[2]].filter(m=>sore.includes(m)):[];
 }
 function adapt62(p,w,i){
+ if(w.planned_exercises?.[i]?.light63)return p;
  const rule=w.adjust62;
  if(!rule||p.blocked||w.feel524?.[i]==="normal")return p;
  const hit=hits62(w.planned_exercises[i].name,rule.sore);
@@ -25935,6 +25941,252 @@ const recovery62=(()=>{
  setInterval(()=>{if(!document.hidden&&today!==localDate())load()},60000);
  load();
  return {questionnaire};
+})();
+</script>
+<style>
+#dashboard #evolve63{margin:16px 0 6px;padding:15px;border:1px solid var(--edge528,#517184);border-radius:18px;background:var(--field528,#182939);color:var(--txt528,#eefaff);text-align:left;overflow-wrap:anywhere}
+#dashboard #evolve63 summary{font-weight:750;cursor:pointer;font-size:16px;padding:5px 0;color:inherit}
+#dashboard #evolve63 h3{margin:22px 0 8px;font-size:16px;color:inherit}
+#dashboard #evolve63 p{font-size:14px;line-height:1.45;color:inherit;margin:7px 0}
+#dashboard #evolve63 label{display:flex;align-items:center;gap:8px;margin:9px 0;color:inherit;font-size:14px}
+#dashboard #evolve63 input{width:20px;height:20px;flex:none;margin:0;accent-color:#199bbd}
+#dashboard #evolve63 select{width:100%;min-width:0;margin:4px 0;font-size:16px;min-height:44px}
+#dashboard #evolve63 .week63{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:5px}
+#dashboard #evolve63 .week63 label{flex-direction:column;border:1px solid var(--edge528,#517184);border-radius:12px;padding:8px 0}
+#dashboard #evolve63 .week63 label:has(:checked){background:#45bfda22;border-color:#45bfda}
+#dashboard #evolve63 .line63{border-top:1px solid var(--edge528,#517184);padding:10px 0}
+#dashboard #evolve63 .review63{background:#45bfda14;border-radius:12px;padding:12px;margin:15px 0}
+#dashboard #evolve63 button:disabled{opacity:.5}
+</style>
+<script>
+function dates63(now=new Date()){
+ return Array.from({length:7},(_,i)=>localDate(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,12)));
+}
+function label63(s){
+ return new Date(s+"T12:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
+}
+function active63(data,today=localDate()){
+ const e=data?.evolution63;
+ return e&&e.from<=today&&today<=e.until?e:null;
+}
+function days63(data,today=localDate()){
+ const days=data?.days||[],e=active63(data,today);
+ if(!e)return days;
+ const slots=e.slots?.length?e.slots:days.map((_,index)=>({index}));
+ return slots.filter(s=>days[s.index]).map(({index,date})=>{
+  const d=days[index];
+  return {...d,index63:index,date63:date,light63:e.light,exercises:d.exercises.map(x=>e.light?
+   {...x,light63:true,sets:Math.max(1,Math.round(x.sets*.75)),rir:Math.max(3,x.rir||0)}:x)};
+ });
+}
+function groups63(x){return muscles524(x.name)?.[1]||[]}
+function schedule63(days,dates,priority){
+ const used=new Set(),covered=new Set(),out=[];
+ const groups=days.map(d=>new Set(d.exercises.flatMap(groups63)));
+ for(const date of dates){
+  let best=-1,score=-Infinity;
+  const last=out.at(-1),near=last&&Date.parse(date)-Date.parse(last.date)<172800000;
+  groups.forEach((g,i)=>{
+   if(used.has(i))return;
+   let points=0;
+   for(const m of g){
+    if(!covered.has(m))points+=priority524([m],priority)?4:1;
+    if(near&&groups[last.index].has(m))points-=6;
+   }
+   if(points>score){best=i;score=points}
+  });
+  if(best<0)break;
+  used.add(best);groups[best].forEach(m=>covered.add(m));out.push({date,index:best});
+ }
+ return out;
+}
+function review63(days,rows,priority,now=Date.now()){
+ const report=sportReportV515(rows,now),items=[],totals=new Map();
+ const avoid=new Set(rows.filter(r=>r.pain).map(r=>norm531(r.exercise)));
+ const taken=new Set(days.flatMap(d=>d.exercises.map(x=>norm531(match531(x.name)?.name||x.name))));
+ days.forEach((d,i)=>d.exercises.forEach((x,j)=>{
+  const type=resolveWeightTypeV31(x),g=groups63(x);
+  for(const m of g)totals.set(m,(totals.get(m)||0)+x.sets);
+  const a=report.exercises.find(r=>r.exercise===x.name&&r.weight_type===type);
+  const recent=rows.some(r=>r.exercise===x.name&&r.weight_type===type&&Date.parse(r.created_at)>=now-21*86400000);
+  const state=recent?a?.state||"":""; 
+  const pain=avoid.has(norm531(x.name)),flat=!pain&&state==="Stagnation possible",down=state.startsWith("Baisse");
+  const family=findGroupV54(x.name);
+  const alternatives=flat&&family?exerciseLibraryV54.filter(b=>b.group===family&&!taken.has(norm531(b.name))&&!avoid.has(norm531(b.name)))
+   .sort((a,b)=>Number(b.type===type)-Number(a.type===type)):[];
+  items.push({i,j,x,g,pain,flat,down,state,alternatives,sessions:a?.sessions||0,priority:priority524(g,priority)});
+ }));
+ const light=new Set(items.filter(a=>a.down).map(a=>a.x.name)).size>=2;
+ const eligible=items.filter(a=>!a.pain&&!a.down&&!a.flat&&a.g.length&&a.state==="Performances variables ou en progression");
+ const volume=a=>Math.max(...a.g.map(m=>totals.get(m)));
+ const receive=eligible.filter(a=>a.priority&&a.x.sets<15).sort((a,b)=>volume(a)-volume(b))[0];
+ const give=eligible.filter(a=>!a.priority&&a.x.sets>=3).sort((a,b)=>volume(b)-volume(a))[0];
+ const move=!light&&give&&receive&&volume(give)>=volume(receive)+2;
+ return {items,light,totals,give:move?give:null,receive:move?receive:null};
+}
+async function history63(uid){
+ const since=new Date(Date.now()-90*86400000).toISOString();
+ const rows=await readSport519(uid,since),ids=new Set();
+ for(let offset=0;user?.id===uid;offset+=500){
+  const page=await read(db.from("training_sessions").select("id").eq("user_id",uid).eq("status","completed")
+   .gte("started_at",since).order("id").range(offset,offset+499));
+  for(const s of page)ids.add(s.id);
+  if(page.length<500)break;
+ }
+ return rows.filter(r=>r.user_id===uid&&ids.has(r.workout_session_id||r.session_id));
+}
+(()=>{
+ const panel=el("details"),body=el("div");
+ panel.id="evolve63";panel.append(el("summary","Faire évoluer mon programme"),body);
+ unifiedTrainingButtonV581.after(panel);
+ let seq=0,busy=false;
+ const clear=()=>{seq++;body.replaceChildren();panel.open=false};
+ $("logout").addEventListener("click",clear);
+ const old=loadProgram;
+ loadProgram=async function(...args){clear();return old.apply(this,args)};
+ panel.ontoggle=async()=>{
+  const uid=user?.id,id=program?.id,k=++seq,today=localDate();
+  body.replaceChildren();
+  if(!panel.open||!uid)return;
+  if(!id||program.user_id!==uid||!program.program?.days?.length){
+   body.append(el("p","Commence par créer ou activer un programme dans Mon programme."));
+   const b=el("button","Mon programme");b.onclick=()=>jumpV518("sport",programFoldV5108);body.append(b);return;
+  }
+  const valid=()=>k===seq&&panel.open&&uid===user?.id&&id===program?.id&&localDate()===today;
+  const base=structuredClone(program.program),dates=dates63(),prior=active63(base),priority=profile?.user_id===uid?profile.priority_muscles:"";
+  body.textContent="Analyse des séances terminées…";
+  try{
+   const rows=await history63(uid);
+   if(!valid())return;
+   const r=review63(base.days,rows,priority);
+   body.replaceChildren();
+   const note=(s,p=body)=>p.append(el("p",s)),head=s=>body.append(el("h3",s));
+   function check(parent,title,checked,change){
+    const l=el("label"),c=el("input");c.type="checkbox";c.checked=checked;
+    c.onchange=()=>change(c.checked);l.append(c,document.createTextNode(title));parent.append(l);return c;
+   }
+   note(base.name+" · "+new Set(rows.map(x=>x.workout_session_id||x.session_id)).size+" séances avec séries sur 90 jours");
+   const signals=r.items.filter(a=>a.flat||a.down||a.pain);
+   note("Repères indicatifs sur les 4 dernières séances comparables en 14 jours ou plus. Charge, répétitions et réserve (RIR) renseignées.");
+   if(!signals.length)note("Aucun plateau détecté avec les données disponibles. Continue à noter tes séries et tes répétitions en réserve.");
+   for(const a of signals)note(a.x.name+" · "+(a.pain?"Douleur signalée dans l’historique. Réévalue le mouvement.":a.state+" sur les 4 dernières séances."));
+   head("Les 7 prochains jours");
+   let slots=structuredClone(prior?.slots||[]),light=!!prior?.light;
+   if(prior)note("Adaptation en cours jusqu’au "+label63(prior.until)+". Toute modification du calendrier ou de l’allègement relance les 7 jours.");
+   note("Coche tes disponibilités. L’ordre proposé favorise tes priorités et limite les muscles sollicités deux jours de suite. Sans sélection, tu gardes ton rythme libre.");
+   const week=el("div",undefined,"week63"),calendar=el("div");body.append(week,calendar);
+   let selected=slots.map(s=>s.date);
+   const boxes=dates.map(date=>check(week,label63(date).split(" ").slice(0,2).join(" "),selected.includes(date),()=>{
+    selected=dates.filter((_,i)=>boxes[i].checked);
+    slots=schedule63(base.days,selected,priority);drawCalendar();preview();
+   }));
+   function drawCalendar(){
+    calendar.replaceChildren();
+    for(const slot of slots){
+     if(slot.date<today){note(label63(slot.date)+" · "+base.days[slot.index].name+" (passé)",calendar);continue}
+     const l=el("label",label63(slot.date)),s=el("select");
+     base.days.forEach((d,i)=>{
+      const option=new Option(d.name,String(i));
+      option.disabled=slots.some(t=>t.index===i&&t.date<today);
+      s.add(option);
+     });
+     s.value=slot.index;s.onchange=()=>{
+      const next=+s.value,other=slots.find(t=>t.index===next);
+      if(other)other.index=slot.index;slot.index=next;drawCalendar();preview();
+     };l.append(s);calendar.append(l);
+    }
+    if(selected.length>slots.length)note("Toutes les séances sont placées. Les jours restants sont libres.",calendar);
+   }
+   drawCalendar();
+   if(r.light)note("Plusieurs exercices en baisse répétée. Envisage une semaine allégée.");
+   check(body,"Alléger 7 jours · environ 25 % de séries en moins, au moins 3 répétitions en réserve",light,v=>{light=v;preview()});
+   head("Programme de fond");
+   note("Les changements ci-dessous restent après la semaine. Les séries sont comptées par muscle principal sur un cycle complet.");
+   if(priority)note("Priorités du profil · "+priority);
+   if(r.totals.size)note([...r.totals].map(([m,n])=>m+" "+n).join(" · "));
+   if(r.give)note("Pour rééquilibrer le volume, retire une série à "+r.give.x.name+" et ajoute-la à "+r.receive.x.name+".");
+   const controls=[];
+   base.days.forEach((day,i)=>{
+    const fold=el("details",undefined,"line63");fold.append(el("summary",day.name));
+    for(const a of r.items.filter(a=>a.i===i)){
+     const x=a.x,box=el("div",undefined,"line63");
+     box.append(el("strong",x.name));fold.append(box);
+     if(a.pain){note("Modification suspendue après un signalement de douleur.",box);continue}
+     const sets=el("select");sets.setAttribute("aria-label","Séries pour "+x.name);
+     for(const n of [x.sets,x.sets-1,x.sets+1]){
+      if(n<1||n>15||n>x.sets&&(a.down||r.light))continue;
+      sets.add(new Option(n+" séries"+(n===x.sets?" · actuel":a===r.give&&n<x.sets||a===r.receive&&n>x.sets?" · proposé":""),n));
+     }
+     box.append(sets);sets.onchange=preview;
+     const alt=el("select");
+     if(a.flat){
+      fold.open=true;
+      if(a.alternatives.length){
+       note("Plateau possible · vérifie la technique et le matériel avant de changer.",box);
+       alt.setAttribute("aria-label","Variante de "+x.name);alt.add(new Option("Garder le mouvement",""));
+       for(const b of a.alternatives)alt.add(new Option(b.name+" · "+equipment531(b),b.name));
+       box.append(alt);alt.onchange=preview;
+      }else note("Aucune variante disponible dans la même famille.",box);
+     }
+     controls.push({a,sets,alt});
+    }
+    body.append(fold);
+   });
+   const recap=el("div",undefined,"review63"),save=el("button","Valider cette évolution"),message=el("p");
+   recap.setAttribute("aria-live","polite");message.setAttribute("role","status");body.append(recap,save,message);
+   note("Tu peux revenir en arrière dans Mon programme → Anciennes versions du programme.");
+   function preview(){
+    const next=structuredClone(base),changes=[],swaps=new Set();
+    let conflict=false;
+    for(const {a,sets,alt} of controls){
+     const d=next.days[a.i],x=d.exercises[a.j],n=+sets.value;
+     if(x.sets!==n){changes.push(d.name+" · "+x.name+" · "+x.sets+" → "+n+" séries");x.sets=n;x.volume63=true}
+     const b=a.alternatives.find(t=>t.name===alt.value);
+     if(b){
+      if(swaps.has(b.name))conflict=true;swaps.add(b.name);
+      changes.push(x.name+" → "+b.name+" · charge à réévaluer");
+      d.exercises[a.j]={name:b.name,weight_type:b.type,weight_kg:b.type==="bodyweight"?0:null,sets:n,volume63:true,
+       reps_min:x.reps_min,reps_max:x.reps_max,rir:x.rir??2,rest_seconds:x.rest_seconds??90,muscle_group:b.group};
+     }
+    }
+    const calendarChanged=light!==!!prior?.light||JSON.stringify(slots)!==JSON.stringify(prior?.slots||[]);
+    const effective=calendarChanged?slots.filter(t=>t.date>=today):slots;
+    if(calendarChanged){
+     if(light||effective.length)next.evolution63={from:today,until:dates.at(-1),light,slots:structuredClone(effective)};
+     else delete next.evolution63;
+    }
+    recap.replaceChildren(el("strong","Aperçu avant validation"));
+    for(const s of changes)note(s,recap);
+    const totals=new Map();
+    for(const d of next.days)for(const x of d.exercises)for(const m of groups63(x))totals.set(m,(totals.get(m)||0)+x.sets);
+    for(const m of new Set([...r.totals.keys(),...totals.keys()])){
+     const before=r.totals.get(m)||0,after=totals.get(m)||0;
+     if(before!==after)note(m+" · "+before+" → "+after+" séries par cycle",recap);
+    }
+    const e=active63(next);
+    if(e)note((e.light?"Semaine allégée":"Planning")+" jusqu’au "+label63(e.until)+" inclus, puis retour au rythme habituel.",recap);
+    for(const d of days63(next))note((d.date63?label63(d.date63)+" · ":"")+d.name+" · "+d.exercises.reduce((n,x)=>n+x.sets,0)+" séries",recap);
+    if(effective.length)base.days.forEach((d,i)=>{if(!effective.some(s=>s.index===i))note(d.name+" · en pause cette semaine",recap)});
+    if(conflict)note("Choisis des variantes différentes.",recap);
+    save.disabled=busy||conflict||!(changes.length||calendarChanged);
+    return next;
+   }
+   preview();
+   save.onclick=async()=>{
+    if(busy)return;
+    const next=preview();if(save.disabled||!confirm("Activer cette version du programme et conserver la précédente dans l’historique ?"))return;
+    busy=save.disabled=true;message.textContent="Enregistrement…";
+    try{
+     const pending=await localWorkoutsV58();
+     if(!valid())throw Error("Rouvre le panneau pour actualiser le programme.");
+     if(pending.some(w=>w.user_id===uid&&(w.status==="in_progress"||w.status==="completed"&&w.sync_status!=="synced")))throw Error("Termine et synchronise tes séances avant de valider.");
+     validateProgram(next);await applyV5126({program:next,expected:id});
+     if(user?.id===uid){clear();showPage("sport");status("Programme actualisé. Version précédente conservée.")}
+    }catch(err){message.textContent=err.message;if(uid===user?.id)status(err.message)}
+    finally{busy=false;if(valid())preview()}
+   };
+  }catch(err){if(valid())body.textContent="Analyse indisponible. Vérifie ta connexion et rouvre ce panneau. "+err.message}
+ };
 })();
 </script>
 </body>
