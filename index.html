@@ -1240,7 +1240,7 @@ $("generateProgram").onclick=()=>task($("generateProgram"),async()=>{
 
  try{
  const result=validateProgram(await adaptive("program",{
- request:value("programRequest")
+ request:await recovery62.coach64(value("programRequest"))
  }));
 
  renderProgram(box,result);
@@ -10918,7 +10918,13 @@ async function renderOfflineTrainingV58() {
     box.appendChild(select);
     const check=el("div",undefined,"check62");
     box.append(check);
-    const assessment=recovery62.questionnaire(check,userId,days[0]);
+    if(navigator.onLine&&user?.id===userId){
+      await Promise.race([recovery62.load(false,true).catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2000))]);
+      if(!box.isConnected||user?.id!==userId||offlineViewV58.hidden)return;
+    }
+    const assessment=recovery62.questionnaire(check,userId,days[0],days,i=>{
+      select.selectedIndex=i;select.dispatchEvent(new Event("change",{bubbles:true}));
+    });
     select.addEventListener("change",()=>assessment.update(days[Number(select.value)]));
 
     offlineButtonV58(
@@ -22670,7 +22676,7 @@ $('coachAnswer').after(versionBoxV5126);
 function volumeV5126(p){const v={};for(const d of p?.days??[])for(const e of d.exercises??[]){const k=e.muscle_group||'Non classé';v[k]=(v[k]||0)+e.sets;}return v;}
 async function applyV5126(p,restore=null){if(!navigator.onLine||!user)throw Error('Connexion requise');if(typeof offlineWorkoutV58!=='undefined'&&offlineWorkoutV58&&!offlineWorkoutV58.finished_at)throw Error('Termine ou synchronise ta séance locale avant de changer de programme.');const uid=user.id;await read(db.rpc('activate_program_v5126',{p_program:p.program??null,p_expected:p.expected??null,p_restore:restore,p_priorities:p.priorities??null,p_duration:p.duration??null,p_permanent:p.permanent===true}));if(user?.id!==uid)return;await loadProgram();await loadProfile();if(typeof downloadTrainingDataV58==='function')await downloadTrainingDataV58();status('Programme actualisé.');}
 function showProposalV5126(){versionBoxV5126.replaceChildren();const p=pendingV5126;if(!p||pendingOwnerV5126!==user?.id)return;versionBoxV5126.appendChild(el('h3',p.permanent?'Proposition permanente':'Proposition temporaire — retour manuel'));versionBoxV5126.appendChild(el('p','Priorités : '+(p.priorities||'inchangées')));const a=volumeV5126(program?.program),b=volumeV5126(p.program);versionBoxV5126.appendChild(el('p','Séries planifiées par groupe déclaré (hors travail indirect) :\n'+[...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>k+' : '+(a[k]||0)+' → '+(b[k]||0)).join('\n')));const preview=el('div');versionBoxV5126.appendChild(preview);renderProgram(preview,p.program);addButton(versionBoxV5126,'Appliquer cette proposition',async()=>{if(pendingOwnerV5126!==user?.id)throw Error('Compte modifié');if(!confirm('Activer ce programme ? L’ancien reste disponible.'))return;await applyV5126(p);pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Refuser',async()=>{pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Discuter de la proposition',async()=>{$('coachMessage').focus();});}
-$('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message,pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);renderCoachTextV5151($('coachAnswer'),data.answer||'Réponse vide.');if(data.proposal){validateProgram(data.proposal.program);pendingV5126=data.proposal;pendingOwnerV5126=uid;}showProposalV5126();}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
+$('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message:await recovery62.coach64(message),pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);renderCoachTextV5151($('coachAnswer'),data.answer||'Réponse vide.');if(data.proposal){validateProgram(data.proposal.program);pendingV5126=data.proposal;pendingOwnerV5126=uid;}showProposalV5126();}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
 const historyV5126=el('details');historyV5126.appendChild(el('summary','Anciennes versions du programme'));$('activeProgram').after(historyV5126);const historyListV5126=el('div');addButton(historyV5126,'Actualiser les versions',async()=>{const uid=user.id;const rows=await read(db.from('training_programs').select('id,name,created_at,active').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));if(user?.id!==uid)return;historyListV5126.replaceChildren();for(const r of rows){const row=el('div',r.name+' · '+new Date(r.created_at).toLocaleDateString('fr-FR')+(r.active?' · Actif':''),'entry');historyListV5126.appendChild(row);if(!r.active)addButton(row,'Restaurer',async()=>{if(user?.id!==uid)throw Error('Compte modifié');if(!confirm('Restaurer ce programme ? Les préférences du profil restent inchangées.'))return;await applyV5126({expected:program?.id??null},r.id);historyListV5126.replaceChildren();});}});historyV5126.appendChild(historyListV5126);
 const previousActivateV5126=activateRecord;activateRecord=async function(table,record){if(table!=='training_programs')return previousActivateV5126(table,record);return applyV5126({program:record.program,expected:program?.id??null});};
 
@@ -25707,6 +25713,12 @@ html.light528 #dashboard #ready62,html.light528 #offlineTrainingV58 .check62{--m
 #ready62 .top62 b,.check62 .top62 b{color:var(--mint62);font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
 #ready62 .top62 svg{width:37px;height:20px;vertical-align:middle;margin-right:8px}
 #dashboard #ready62 h3{margin:9px 0 4px;font-size:20px;line-height:1.2;color:var(--txt528);letter-spacing:-.55px}
+.read64{margin:10px 0;color:var(--txt528);font-size:15px;line-height:1.4}
+.read64 .bar64{height:7px;overflow:hidden;border-radius:12px;background:var(--edge528);margin:9px 0}
+.read64 .bar64 span{display:block;height:100%;border-radius:12px}
+:is(#ready62,#offlineTrainingV58) .read64 button.secondary{background:transparent;padding:5px 0;min-height:36px;margin:0;color:var(--mint62,var(--hit528));text-align:left;font-size:13px;width:auto}
+.read64 .grid64{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px}
+.read64 .grid64 input{font-size:16px;min-width:0;width:100%}
 #ready62 .tiles62{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
 #ready62 .tiles62>div{background:var(--field528);border-radius:13px;padding:10px 6px;text-align:center;display:grid;gap:4px}
 #ready62 .tiles62 strong{font-size:clamp(13px,3.8vw,16px);font-variant-numeric:tabular-nums}
@@ -25728,6 +25740,90 @@ html.light528 #dashboard #ready62,html.light528 #offlineTrainingV58 .check62{--m
 @media(max-width:365px){:is(#ready62,#offlineTrainingV58) .check62 .scale62{grid-template-columns:repeat(5,1fr)}}
 </style>
 <script>
+function recoveryIndex64(days,report,q,today,limits=[50,70,85]){
+ const points=[],missing=[],night=86400000,base=Date.parse(today);
+ const history=new Map();
+ for(const row of days||[]){
+  const age=(base-Date.parse(row.day))/night;
+  if(Number.isInteger(age)&&age>=0&&age<=31)history.set(age,row);
+ }
+ const get=(i,k)=>{
+  const n=Number(history.get(i)?.[k]);
+  return Number.isFinite(n)&&n>0&&n<=({sleep:1440,hr:250,hrv:1000,steps:200000,active:20000}[k]||0)?n:null;
+ };
+ const average=(k,start,count,min)=>{
+  const a=Array.from({length:count},(_,i)=>get(i+start,k)).filter(x=>x!=null);
+  return a.length>=min?a.reduce((s,n)=>s+n,0)/a.length:null;
+ };
+ const add=(name,text,cost)=>points.push({name,text,cost:Math.round(cost)});
+ const time=n=>Math.floor(Math.round(n)/60)+" h "+String(Math.round(n)%60).padStart(2,"0");
+ const offset=get(0,"sleep")?0:1;
+ const usual=average("sleep",offset+3,14,5)??average("sleep",offset+1,14,3);
+ const slept=get(offset,"sleep");
+ if(usual&&slept){
+  const gap=Math.max(0,usual-slept);
+  const debt=[offset,offset+1,offset+2].reduce((s,i)=>s+(get(i,"sleep")?Math.max(0,usual-get(i,"sleep")):0),0);
+  add("Sommeil",(offset?"Hier · ":"Cette nuit · ")+time(slept)+" contre "+time(usual)+" en moyenne. Déficit cumulé sur les nuits disponibles des 3 derniers jours · "+Math.round(debt)+" min",Math.min(35,gap/5+Math.min(12,(debt-gap)/10))*(offset ? 0.5 : 1));
+  if(offset)missing.push("Nuit du jour · influence du sommeil d’hier divisée par deux");
+ }else missing.push(slept?"Sommeil · historique insuffisant":"Nuit du jour absente");
+ for(const [k,name] of [["hr","FC au repos"],["hrv","VFC"]]){
+  const i=get(0,k)?0:1,v=get(i,k),ref=average(k,i+1,14,5);
+  if(!ref||!v){missing.push(name);continue}
+  const delta=v/ref-1;
+  add(name,(i?"Hier · ":"Aujourd’hui · ")+Math.round(v)+(k==="hr"?" bpm":" ms")+" contre "+Math.round(ref)+" habituellement",k==="hr"?Math.min(14,Math.max(0,delta-.04)*90):Math.min(14,Math.max(0,-delta-.1)*40));
+ }
+ const activity=[];
+ for(const [k,name] of [["steps","pas"],["active","kcal actives"]]){
+  const v=average(k,1,2,1),ref=average(k,3,14,5);
+  if(!v||!ref){missing.push(name);continue}
+  activity.push({label:Math.round(v)+" "+name+" contre "+Math.round(ref),ratio:v/ref});
+ }
+ if(activity.length)add("Activité récente",activity.map(x=>x.label).join(" · ")+" par jour sur les deux jours précédents disponibles",Math.min(12,Math.max(0,Math.max(...activity.map(x=>x.ratio))-1.25)*12));
+ const r=level62(q),pain=[],recent=[];
+ for(const m of report?.recovery||[]){
+  if(m.pain)pain.push(m.muscle);
+  else if(m.remaining_hours>0)recent.push(m.muscle);
+ }
+ if(r)add("Ressenti","Énergie "+q.energy+"/10 · motivation "+q.motivation+"/10"+(r.sore.length?" · "+r.sore.join(", "):""),Math.max(0,8-q.energy)*4+Math.max(0,6-q.motivation)*2+Math.min(8,r.sore.length*4));
+ else missing.push("Ressenti du jour");
+ const count=points.length;
+ const declines=report?.exercises?.filter(x=>x.state.startsWith("Baisse")).length||0;
+ if(recent.length)add("Muscles sollicités",recent.join(", "),Math.min(10,2*recent.length));
+ if(declines)add("Performances",declines+" mouvement(s) en baisse répétée",declines>=2?15:6);
+ const sufficient=count>=2&&points.some(p=>["Sommeil","Ressenti","FC au repos","VFC"].includes(p.name));
+ const score=sufficient?Math.max(0,100-points.reduce((s,x)=>s+x.cost,0)):null;
+ const band=score==null?-1:limits.filter(n=>score>=n).length;
+ const light=!!r?.light||declines>=2||band===0||band===1;
+ const steady=!!r?.steady||light;
+ const sore=[...new Set([...(r?.sore||[]),...recent])];
+ const title=pain.length?"Douleur signalée · réévalue la zone":band===0?"Repos ou séance très légère":light?"Séance allégée proposée":steady?"Maintien de la charge":sore.length?"Ménage les zones sollicitées":band===3&&count>=3&&slept&&!offset?"Progression si tes séries le permettent":band>=2?"Séance habituelle":"Bilan à compléter";
+ return {score,band,partial:count<5||missing.length>0, title,points,missing,pain,limits,count,rule:{light,steady,sore}};
+}
+function alternative64(days,selected,bilan,done=[]){
+ const zones=[...bilan.rule.sore,...bilan.pain];
+ const load=d=>d.exercises.reduce((total,x)=>total+(hits62(x.name,zones).length?x.sets:0),0);
+ if(!zones.length||!selected||!load(selected)||bilan.band===0)return -1;
+ return days.findIndex(d=>d.name!==selected.name&&!done.includes(d.name)&&d.exercises.length&&d.exercises.every(x=>muscles524(x.name))&&load(d)===0);
+}
+function display64(b,editable){
+ const wrap=el("div",undefined,"read64"),meter=el("div",undefined,"bar64"),fill=el("span");
+ if(b.score!==null){
+  wrap.append(el("strong",b.score+"/100 · "+(b.partial?"Estimation partielle":"Récupération estimée")));
+  fill.style.width=b.score+"%";fill.style.background=["#ee9078","#eeb451","#52bacb","#38bf99"][b.band];
+  meter.append(fill);wrap.append(meter);
+ }else wrap.append(el("strong","Indice en attente"),el("small","Deux indicateurs récents minimum. Ajoute ton ressenti ou synchronise Santé."));
+ if(b.pain.length)wrap.append(el("p","Douleur signalée · "+b.pain.join(", ")+". Suspends les mouvements concernés si elle persiste."));
+ const text=el("div");text.hidden=true;
+ const toggle=el("button","Comprendre mon bilan","secondary");toggle.type="button";toggle.setAttribute("aria-expanded","false");
+ toggle.onclick=()=>{text.hidden=!text.hidden;toggle.setAttribute("aria-expanded",String(!text.hidden));toggle.textContent=text.hidden?"Comprendre mon bilan":"Masquer le détail"};
+ text.append(el("small","Repère d’entraînement non médical. Départ à 100, puis retrait des points indiqués. Comparaison avec tes moyennes sur 14 jours disponibles. Les mesures manquantes ne retirent aucun point."));
+ for(const p of b.points)text.append(el("p",p.name+" · −"+p.cost+" pt"+(p.cost>1?"s":"")),el("small",p.text));
+ if(b.missing.length)text.append(el("p","Données absentes ou insuffisantes · "+b.missing.join(", ")));
+ const [lo,mid,hi]=b.limits;
+ text.append(el("small","Sous "+lo+" · repos ou très léger. Dès "+lo+" · allégé. Dès "+mid+" · habituel. Dès "+hi+" · progression possible. Douleur, fatigue et performances restent prioritaires."));
+ if(editable)editable(text);
+ wrap.append(toggle,text);return wrap;
+}
 function trend62(rows){
  const latest=new Map();
  for(const r of rows){
@@ -25766,7 +25862,7 @@ function adapt62(p,w,i){
    if(p.weight>0)p.weight=Math.round(p.weight*9)/10;
  }
  p.reps=p.low;
- p.reason=(hit.length?"Courbatures · "+hit.join(", ")+". Reporte cet exercice si besoin. ":rule.light?"Énergie basse. ":"Séance de maintien. ")+
+ p.reason=(hit.length?"Courbatures · "+hit.join(", ")+". Reporte cet exercice si besoin. ":rule.light?"Bilan du jour · séance légère. ":"Séance de maintien. ")+
    (reduce?"Objectif allégé, à ajuster après l’échauffement.":"Reste en bas de la plage sans augmenter la charge.")+" "+p.reason.replace(/^Deux séances réussies.*$|^Garde la charge.*$|^Haut de plage confirmé.*$/,"");
  return p;
 }
@@ -25793,26 +25889,73 @@ const recovery62=(()=>{
    const zone=r.sore.length?" Zones à ménager · "+r.sore.join(", ").toLowerCase()+".":"";
    return (r.light?"Privilégie une séance légère ou reporte-la.":r.steady?"Commence en bas de ta plage de répétitions et garde la charge habituelle.":r.sore.length?"Commence par une zone confortable.":"Suis ta séance si l’échauffement confirme tes sensations.")+zone;
  }
- function questionnaire(parent,id,session){
+  function limits64(id){
+  try{
+   const a=JSON.parse(localStorage.getItem("limits64-"+id));
+   if(Array.isArray(a)&&a.length===3&&a.every((n,i)=>Number.isInteger(n)&&n>=1&&n<=100&&(!i||n>a[i-1])))return a;
+  }catch{}
+  return [50,70,85];
+ }
+ function score64(id,q){
+  const fresh=id===uid&&today===localDate()&&id===user?.id;
+  return recoveryIndex64(fresh?health:null,fresh?sets?.report:null,q,localDate(),limits64(id));
+ }
+ function edit64(text){
+  const owner=uid;
+  const labels=["Allégé","Habituel","Progression"],grid=el("div",undefined,"grid64");
+  const values=limits64(owner).map((v,i)=>{
+   const label=el("label",labels[i]),input=el("input");input.type="number";input.value=v;input.min=1;input.max=100;
+   label.append(input);grid.append(label);return input;
+  });
+  const msg=el("small");
+  text.append(grid,button("Enregistrer mes seuils",()=>{
+   if(owner!==user?.id)return;
+   const a=values.map(x=>+x.value);
+   if(a.some((n,i)=>!Number.isInteger(n)||n<1||n>100||i&&n<=a[i-1])){msg.textContent="Entre trois entiers croissants de 1 à 100.";return}
+   try{localStorage.setItem("limits64-"+owner,JSON.stringify(a));paint()}catch{msg.textContent="Stockage local indisponible."}
+  }),msg,el("small","Seuils sur cet appareil · valeurs initiales 50, 70 et 85."));
+ }
+ async function coach64(message){
+  const owner=user?.id;
+  if(!owner)return message;
+  await load(false,true).catch(()=>{});
+  if(user?.id!==owner)throw Error("Compte modifié. Relance ta demande.");
+  const b=score64(owner,recall(owner));
+  if(b.score==null&&!b.rule.sore.length&&!b.pain.length&&!b.rule.light&&!b.rule.steady)return message;
+  const context="Bilan du "+localDate()+" · "+b.title+(b.score!=null?" ("+b.score+"/100, estimation "+(b.partial?"partielle":"indicative")+")":"")+
+   (b.rule.sore.length?" · zones à ménager "+b.rule.sore.join(", "):"")+
+   (b.pain.length?" · douleur signalée "+b.pain.join(", "):"")+
+   (b.rule.light?" · alléger la séance":"")+". Adapter uniquement la prochaine séance, sans modifier durablement le volume pour ce seul bilan. Ne pas augmenter la charge sur ce score seul.";
+  return confirm("Joindre ce résumé au coach IA pour cette demande ? Les mesures brutes restent hors du message. Annuler envoie ta demande seule.\n\n"+context)?message+"\n\n"+context:message;
+ }
+ function questionnaire(parent,id,session,choices=[],choose=()=>{}){
    const at=localDate(),prior=recall(id),q=structuredClone(prior||{day:at,sore:null});
    const fold=el("details"),summary=el("summary",prior?"Modifier mon ressenti":"Évaluer ma forme · 3 questions");
    fold.open=!!session&&!prior;fold.append(summary);parent.replaceChildren(fold);
    const preview=el("div",undefined,"preview62");preview.setAttribute("aria-live","polite");
    const apply=el("input");apply.type="checkbox";apply.checked=true;
-   const label=el("label","Adapter cette séance");label.prepend(apply);
+   const label=el("label","Appliquer cet ajustement au démarrage");label.prepend(apply);
+   let skip64=false,decision=null;
    const refresh=()=>{
-     const r=level62(q);preview.hidden=!r;label.hidden=true;
-     if(!r)return;
-     preview.replaceChildren(el("strong",advice(q)));
-     if(session){
-       const exercises=session.exercises||[],affected=exercises.filter(x=>hits62(x.name,r.sore).length);
-       const free=exercises.find(x=>muscles524(x.name)&&!hits62(x.name,r.sore).length);
-       if(affected.length)preview.append(el("p","À alléger · "+affected.map(x=>x.name).join(" · ")));
-       if(affected.length&&free)preview.append(el("p","Autre mouvement prévu · "+free.name+". Tu peux reporter un exercice dans « Gérer cet exercice »."));
-       if(r.sore.length&&!affected.length)preview.append(el("p","Aucune correspondance détectée. Vérifie les mouvements non reconnus."));
-       label.hidden=!(r.light||r.steady||affected.length);
-       if(!label.hidden)preview.append(el("small",(r.light?"Sur toute la séance":affected.length?"Sur les zones reconnues":"Sur cette séance")+
-         (r.light||affected.length?" · une série en moins (minimum une), charge proposée réduite de 10 % et au moins 3 répétitions en réserve.":" · aucune hausse de charge, répétitions en bas de plage.")));
+     const r=level62(q),b=score64(id,r?q:null);
+     preview.hidden=!session&&!r;label.hidden=true;decision=null;
+     preview.replaceChildren();
+     if(!session){if(r)preview.append(el("strong",advice(q)));return}
+     if(skip64){preview.append(el("small","Séance prévue conservée."));return}
+     preview.append(el("strong",b.title),display64(b));
+     const rule=b.rule,exercises=session.exercises||[],affected=exercises.filter(x=>hits62(x.name,rule.sore).length);
+     const free=exercises.find(x=>muscles524(x.name)&&!hits62(x.name,[...rule.sore,...b.pain]).length);
+     const alt=alternative64(choices,session,b,id===uid?sets?.done:[]);
+     if(alt>=0)preview.append(button("Choisir plutôt · "+choices[alt].name,()=>choose(alt)));
+     if(affected.length)preview.append(el("p","À ménager · "+affected.map(x=>x.name).join(" · ")));
+     if(affected.length&&free)preview.append(el("p","Autre mouvement prévu · "+free.name+". Tu peux reporter un exercice dans « Gérer cet exercice »."));
+     if(r?.sore.length&&!affected.length)preview.append(el("p","Aucune correspondance détectée. Vérifie les mouvements non reconnus."));
+     if(session.light63){preview.append(el("small","Semaine allégée en cours. Aucune réduction supplémentaire."));return}
+     label.hidden=!(rule.light||rule.steady||affected.length);
+     if(!label.hidden){
+      decision=rule;
+      preview.append(el("small",(rule.light?"Sur toute la séance":affected.length?"Sur les zones reconnues":"Sur cette séance")+
+         (rule.light||affected.length?" · une série en moins (minimum une), charge proposée réduite de 10 % et au moins 3 répétitions en réserve.":" · aucune hausse de charge, répétitions en bas de plage.")));
      }
    };
    const options=(title,items,field)=>{
@@ -25823,7 +25966,7 @@ const recovery62=(()=>{
        b.setAttribute("aria-pressed",String(field==="sore"?(i===0?q.sore?.length===0:!!q.sore?.includes(v)):q[field]===v));
      });
      items.forEach((v,i)=>row.append(button(v,()=>{
-       if(field!=="sore")q[field]=v;
+       skip64=false;if(field!=="sore")q[field]=v;
        else if(!i)q.sore=[];
        else if(q.sore?.includes(v))q.sore=q.sore.filter(x=>x!==v);
        else q.sore=[...(q.sore||[]),v];
@@ -25835,12 +25978,12 @@ const recovery62=(()=>{
    options("Énergie · 1 très basse, 10 au maximum",ten,"energy");
    options("Courbatures · plusieurs choix possibles",["Aucune",...zones62],"sore");
    options("Motivation · 1 très basse, 10 au maximum",ten,"motivation");
-   fold.append(el("small","Facultatif · réponses gardées aujourd’hui dans cet onglet. Aucun envoi au coach IA."));
+   fold.append(el("small","Facultatif · réponses gardées aujourd’hui dans cet onglet. Résumé partagé avec le coach IA uniquement si tu le confirmes."));
    parent.append(preview);refresh();
    if(session){
      parent.append(label);
      const skip=button("Passer et garder la séance prévue",()=>{
-       q.energy=q.motivation=null;q.sore=null;fold.open=false;summary.textContent="Évaluer ma forme";
+       skip64=true;q.energy=q.motivation=null;q.sore=null;fold.open=false;summary.textContent="Évaluer ma forme";
        for(const b of fold.querySelectorAll("button"))b.setAttribute("aria-pressed","false");
        refresh();
      });
@@ -25848,18 +25991,16 @@ const recovery62=(()=>{
      msg.setAttribute("role","status");
      fold.append(skip,msg);
      return {update:day=>{session=day;refresh()},start:()=>{
+       if(localDate()!==at)throw Error("La journée a changé. Rouvre ta séance.");
        if(!level62(q)){
          if(q.energy||q.motivation||q.sore){
            fold.open=true;
            msg.textContent="Complète les trois réponses ou utilise « Passer ».";
            throw Error(msg.textContent);
          }
-         return null;
-       }
-       if(localDate()!==at)throw Error("La journée a changé. Rouvre ta séance.");
-       remember(id,q);
-       if(!apply.checked||label.hidden)return null;
-       return level62(q);
+       }else remember(id,q);
+       if(skip64||!apply.checked||label.hidden)return null;
+       return decision;
      }};
    }
    const error=el("small");error.setAttribute("role","status");
@@ -25896,9 +26037,12 @@ const recovery62=(()=>{
    tile("Prot. hier",complete?(prot.target?Math.round(100*prot.total/prot.target)+" %":Math.round(prot.total)+" g"):meals.length?"Partiel":"—");
    const typical=health?.filter(x=>sleep&&x.day<sleep.day&&Date.parse(sleep.day)-Date.parse(x.day)<=7*86400000&&x.sleep>0)||[];
    const short=typical.length>=3&&typical.reduce((s,x)=>s+Number(x.sleep),0)/typical.length-mins>=60;
-   const title=current?"Séance en cours":caution.length?"Zone à réévaluer":r?.light||down?"Séance légère à envisager":r?.sore.length?"Adapte les exercices":r?.steady||short?"Intensité à confirmer":r?"Séance habituelle":"Comment te sens-tu ?";
+   const b=score64(uid,saved);
+   const title=current?"Séance en cours":b.score!=null?b.title:caution.length?"Zone à réévaluer":r?.light||down?"Séance légère à envisager":r?.sore.length?"Adapte les exercices":r?.steady||short?"Intensité à confirmer":r?"Séance habituelle":"Comment te sens-tu ?";
    const tip=caution.length?"Douleur signalée récemment · "+caution.join(", ")+". Suspends les mouvements concernés si elle persiste.":current?"Reprends ta séance dans Sport. Ajuste tes sensations exercice par exercice.":down?"Performances en baisse sur plusieurs exercices. Revois le volume avant de progresser.":advice(saved);
-   info.replaceChildren(top,el("h3",title),tiles,el("p",tip));
+   info.replaceChildren(top,el("h3",title),display64(b,edit64),tiles);
+   if(current||caution.length||down||b.score==null)info.append(el("p",tip));
+   else info.append(el("p",b.band===0?"Envisage de reporter la séance. Si tu la maintiens, vérifie tes sensations avant l’effort.":b.rule.light?"Une réduction du volume et de la charge sera proposée au démarrage.":b.rule.steady?"Garde une charge confortable sans viser de record.":b.rule.sore.length?"Vérifie les zones sollicitées avant de choisir ta séance.":"Confirme tes sensations à l’échauffement. Le score seul ne déclenche aucune hausse de charge."));
    if(short)info.append(el("p",(sleep.day===prev?"Sommeil d’hier":"Cette nuit")+" · au moins une heure sous ta moyenne récente. Vérifie ton énergie à l’échauffement.","alert62"));
    if(recent.length&&!current&&!caution.length&&!r?.sore.length)info.append(el("small","Zones sollicitées récemment · "+recent.map(x=>x.muscle).join(", ")+"."));
    if(trend)info.append(el("small",trend));
@@ -25906,9 +26050,9 @@ const recovery62=(()=>{
    if(complete&&prot.target)info.append(el("small",Math.round(prot.total)+" g consignés hier sur un objectif actuel de "+Math.round(prot.target)+" g."));
    card.hidden=false;
  }
- async function load(force=false){
+ async function load(force=false,background=false){
    const id=user?.id;
-   if(!id||home.hidden||$("dashboard").hidden)return;
+   if(!id||!background&&(home.hidden||$("dashboard").hidden))return;
    if(uid!==id||today!==localDate()){
      uid=id;today=localDate();saved=null;health=sets=null;current=false;seen=0;
      saved=recall(id);questionnaire(form,id);
@@ -25928,7 +26072,9 @@ const recovery62=(()=>{
    current=own.some(w=>w.status==="in_progress");
    const done=own.filter(w=>w.status==="completed"&&(!data||w.sync_status!=="synced"));
    const rows=mergeSets530(id,data||[],done,!!data);
-   sets={last:Math.max(0,...done.map(x=>Date.parse(x.finished_at||x.started_at)||0)),trend:trend62(rows),report:sportReportV515(rows)};
+   const start=program?.user_id===id&&active63(program.program)?.slots?.length?new Date(program.program.evolution63.from+"T00:00"):weekStartV512(new Date());
+   const completed=[...done,...(sportOwnerV517===id?homeSessionsV512:[])].filter(x=>new Date(x.started_at)>=start).map(x=>x.name);
+   sets={done:completed,last:Math.max(0,...done.map(x=>Date.parse(x.finished_at||x.started_at)||0)),trend:trend62(rows),report:sportReportV515(rows)};
    paint();
  }
  const reset=()=>{token++;card.hidden=true;info.replaceChildren();form.replaceChildren();uid=null;health=sets=saved=null;seen=0};
@@ -25940,7 +26086,7 @@ const recovery62=(()=>{
  $("logout").addEventListener("click",()=>{try{sessionStorage.removeItem(key(uid))}catch{}reset()});
  setInterval(()=>{if(!document.hidden&&today!==localDate())load()},60000);
  load();
- return {questionnaire};
+ return {questionnaire,load,coach64};
 })();
 </script>
 <style>
