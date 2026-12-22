@@ -1,0 +1,40 @@
+const assert=require("node:assert/strict");
+const html=require("node:fs").readFileSync(require("node:path").join(__dirname,"../index.html"),"utf8");
+const {recoveryIndex64:score,alternative64:alt,adapt62}=new Function(
+ html.slice(html.indexOf("function muscles524"),html.indexOf("function sportReportV515"))+
+ html.slice(html.indexOf("function recoveryIndex64"),html.indexOf("const recovery62="))+
+ "return {recoveryIndex64,alternative64,adapt62}")();
+const today="2026-12-22";
+const days=Array.from({length:18},(_,i)=>({day:new Date(Date.parse(today)-86400000*i).toISOString().slice(0,10),sleep:450,steps:8000,active:400,hr:60,hrv:55}));
+const q={energy:8,motivation:9,sore:[]};
+const build=(n={},r=null)=>score([{...days[0],...n},...days.slice(1)],r,q,today);
+assert.equal(score([],null,q,today).score,null);
+assert.equal(score(days.slice(4),null,null,today).score,null);
+assert.equal(build().score,100);
+assert.equal(build({sleep:300}).score,70);
+assert.equal(build({sleep:285}).band,1);
+assert.equal(build({sleep:375}).band,3);
+assert.equal(build({sleep:370}).band,2);
+assert.equal(build({sleep:285}).rule.light,true);
+assert.equal(build({hr:80,hrv:20,sleep:250}).band,0);
+assert.equal(build({hr:80,hrv:20,sleep:250}).rule.light,true);
+assert.equal(score(days.map(x=>({...x,hr:0,hrv:null})),null,q,today).partial,true);
+const past=structuredClone(days);
+past[1].sleep=past[2].sleep=300;
+assert.ok(score(past,null,q,today).score<100);
+assert.ok(score(past.slice(1),null,q,today).partial);
+past[1].active=1000;past[1].steps=25000;
+assert.equal(score(past,null,q,today).points.filter(x=>x.name==="Activité récente").length,1);
+const report={recovery:[{muscle:"Pectoraux",remaining_hours:7}],exercises:[{state:"Baisse répétée"},{state:"Baisse répétée"}]};
+const b=build({},report);
+assert.ok(b.rule.light);
+const sessions=["Pompes","Squat"].map(name=>({name,exercises:[{name,sets:3}]}));
+assert.equal(alt(sessions,sessions[0],b),1);
+assert.equal(alt(sessions,sessions[0],b,["Squat"]),-1);
+const w={adjust62:b.rule,planned_exercises:[{name:"Pompes",light63:true}]};
+const p={count:3,weight:40,rir:2,reps:9,low:8,last:[],reason:""};
+assert.equal(adapt62({...p},w,0).count,3);
+w.planned_exercises[0].light63=false;
+assert.equal(adapt62({...p},w,0).count,2);
+assert.equal(score(days,null,q,today,[51,71,86]).band,3);
+console.log("Indice de récupération OK");
