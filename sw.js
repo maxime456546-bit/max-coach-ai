@@ -3,7 +3,7 @@
 // SERVICE WORKER - OFFLINE APP
 // ==========================================
 
-const CACHE_NAME = "max-coach-ai-v58-1";
+const CACHE_NAME = "max-coach-ai-v71-1";
 
 const APP_URL = new URL(
   "./index.html",
@@ -76,46 +76,24 @@ self.addEventListener("fetch", event => {
   if (
     request.mode === "navigate" &&
     url.origin === self.location.origin &&
-    url.pathname.startsWith(
-      new URL(self.registration.scope).pathname
-    )
+    [new URL(self.registration.scope).pathname,new URL(APP_URL).pathname].includes(url.pathname)
   ) {
 
     event.respondWith((async () => {
 
-      const cache = await caches.open(CACHE_NAME);
-
-      try {
-
-        const response = await fetch(request);
-
-        if (response.ok) {
-
-          await cache.put(
-            APP_URL,
-            response.clone()
-          );
-
+      const cache = await caches.open(CACHE_NAME).catch(()=>null);
+      const response = await fetch(request).catch(()=>null);
+      if (response?.ok) {
+        if (cache && !response.redirected && response.headers.get("content-type")?.includes("text/html")) {
+          try { await cache.put(APP_URL,response.clone()); } catch {}
         }
-
         return response;
-
-      } catch {
-
-        const cached = await cache.match(APP_URL);
-
-        return cached || new Response(
-          "Application indisponible hors connexion.",
-          {
-            status: 503,
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8"
-            }
-          }
-        );
-
       }
-
+      if(response && response.status<500)return response;
+      const cached = await cache?.match(APP_URL).catch(()=>null);
+      return cached || response || new Response("Application indisponible hors connexion.",{
+        status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}
+      });
     })());
 
     return;
@@ -128,25 +106,13 @@ self.addEventListener("fetch", event => {
 
     event.respondWith((async () => {
 
-      const cache = await caches.open(CACHE_NAME);
-
-      const cached = await cache.match(
-        SUPABASE_LIBRARY
-      );
-
+      const cache = await caches.open(CACHE_NAME).catch(()=>null);
+      const cached = await cache?.match(SUPABASE_LIBRARY).catch(()=>null);
       if (cached) return cached;
-
       const response = await fetch(request);
-
-      if (response.ok) {
-
-        await cache.put(
-          SUPABASE_LIBRARY,
-          response.clone()
-        );
-
+      if (cache && response.ok) {
+        try { await cache.put(SUPABASE_LIBRARY, response.clone()); } catch {}
       }
-
       return response;
 
     })());
