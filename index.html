@@ -24620,8 +24620,10 @@ function gym524(box,w,snapshot,workouts,priorities){
     }
     offlineButtonV58(actions,done.length?"Terminer cet exercice maintenant":"Passer cet exercice",()=>commit524(w,d=>advance524(d,i,done.length?"completed":"skipped")),"secondary");
     panel.append(actions);
+    extras65(panel,w,history,snapshot,priorities);
   }else{
     panel.append(el("h2","Fin du parcours"),el("p",w.sets.length?"Vérifie tes séries puis termine la séance.":"Reprends un exercice ci-dessous ou quitte la séance vide."));
+    extras65(panel,w,history,snapshot,priorities);
     if(w.sets.length){
       const recap=el("div",undefined,"info524");
       recap.append(el("strong","Prochaine séance · repères"));
@@ -26334,6 +26336,164 @@ async function history63(uid){
   }catch(err){if(valid())body.textContent="Analyse indisponible. Vérifie ta connexion et rouvre ce panneau. "+err.message}
  };
 })();
+</script>
+<style>
+#gym524 .extra65{padding:14px;border:1px solid var(--edge528);background:var(--soft528);border-radius:18px;margin:14px 0}
+#gym524 .extra65 summary{cursor:pointer;color:var(--txt528);font-weight:750;font-size:16px;padding:4px 0}
+#gym524 .extra65 summary::after{content:"＋";float:right}
+#gym524 .extra65[open] summary::after{content:"−"}
+#gym524 .extra65 p,#gym524 .extra65 small{color:var(--dim528);display:block;line-height:1.45;margin:6px 0;font-size:13px}
+#gym524 .extra65 .options65{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+#gym524 .extra65 select{width:100%;min-width:0;margin:0;padding:8px;font-size:16px;min-height:44px}
+#gym524 .extra65 .row65{border-top:1px solid var(--edge528);padding:10px 0}
+#gym524 .extra65 .row65 label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;line-height:1.3;color:var(--txt528);min-height:42px}
+#gym524 .extra65 .row65 input{width:22px;height:22px;accent-color:#249d83;flex:none;margin:0}
+#gym524 .extra65 .row65:has(input:checked){background:#35c89f14}
+#gym524 .extra65 .options65:has(.guide531){grid-template-columns:minmax(0,1fr) 100px;margin:5px 0}
+#gym524 .extra65 button.guide531{margin:0!important;min-width:0;gap:6px!important;padding:4px!important}
+#gym524 .extra65 .commit65{background:var(--card528);border:1px solid var(--edge528);border-radius:14px;padding:8px;position:sticky;bottom:8px;z-index:3}
+#gym524 .extra65 [hidden]{display:none!important}
+#gym524 .extra65 .commit65 button{margin:0}
+</style>
+<script>
+function target65(x){
+ const group=match531(x.name)?.group||findGroupV54(x.name);
+ return group?[group.split(" - ")[0]]:muscles524(x.name)?.[1]||[];
+}
+function theme65(name){
+ const n=normalizeExerciseV54(name),out=new Set();
+ const rules=[
+ [/\b(pecs?|pectoraux|poitrine|chest)\b/,["Pectoraux"]],
+ [/\b(dos|back)\b/,["Dos"]],[/epaule|delto|shoulder/,["Épaules"]],
+ [/\bbras\b/,["Biceps","Triceps"]],[/biceps/,["Biceps"]],[/triceps/,["Triceps"]],
+ [/abdo|core|gainage/,["Abdominaux"]],[/fess|glute/,["Fessiers"]],[/ischio/,["Ischio-jambiers"]],
+ [/quadri/,["Quadriceps"]],[/mollet/,["Mollets"]],[/trapeze/,["Trapèzes"]],
+ [/push|poussee/,["Pectoraux","Épaules","Triceps"]],[/pull|tirage/,["Dos","Biceps","Trapèzes"]],
+ [/jambes?|bas du corps|lower|legs?\b/,["Quadriceps","Fessiers","Ischio-jambiers","Mollets","Adducteurs"]],
+ [/haut du corps|upper/,["Pectoraux","Dos","Épaules","Biceps","Triceps"]]
+ ];
+ for(const [re,groups] of rules)if(re.test(n))groups.forEach(m=>out.add(m));
+ return [...out];
+}
+function suggestions65(w,history,memories,priorities){
+ const plan=w.planned_exercises,original=plan.filter(x=>!x.extra65);
+ const key=name=>norm531(match531(name)?.name||name);
+ const used=new Set(plan.flatMap(x=>[key(x.name),key(x.original_name||x.name)]));
+ const families=new Set(plan.map(x=>findGroupV54(x.name)));
+ const focus=new Set([...theme65(w.name),...original.flatMap(target65)]);
+ if(/full body|corps entier/.test(normalizeExerciseV54(w.name)))exerciseLibraryV54.forEach(x=>focus.add(x.group.split(" - ")[0]));
+ const blocked=new Set(),avoid=new Set(),volume=new Map();
+ for(const x of memories||[])if(["stop","replace"].includes(x.decision))blocked.add(key(x.exercise));
+ for(const s of [...history,...w.sets])if(s.pain){
+  blocked.add(key(s.exercise));
+  if(w.sets.includes(s)||Date.now()-Date.parse(s.created_at)<7*86400000)target65({name:s.exercise}).forEach(m=>avoid.add(m));
+ }
+ for(const s of w.sets)for(const m of target65({name:s.exercise}))volume.set(m,(volume.get(m)||0)+1);
+ const gear=new Set(original.map(x=>equipment531(match531(x.name)||{name:x.name,type:x.weight_type})));
+ const options=[];
+ for(const item of exerciseLibraryV54){
+  const muscle=item.group.split(" - ")[0],name=key(item.name);
+  if(used.has(name)||blocked.has(name)||["plank","side"].includes(item.guide))continue;
+  if(focus.size&&!focus.has(muscle)||avoid.has(muscle)||hits62(item.name,[...avoid]).length)continue;
+  const equipment=equipment531(item),different=!families.has(item.group);
+  const home=/maison|domicile|sans materiel/.test(normalizeExerciseV54(w.name));
+  const score=(home&&equipment==="Poids du corps"?20:0)+(different?6:0)+(gear.has(equipment)?3:0)+(priority524([muscle],priorities)?2:0)
+    -(volume.get(muscle)||0)-(w.adjust62?.sore?.includes(muscle)?8:0);
+  options.push({item,muscle,equipment,different,score});
+ }
+ options.sort((a,b)=>b.score-a.score);
+ const first=[],other=[],more=[],seen=new Set(),variants=new Set();
+ for(const x of options){
+  (!seen.has(x.muscle)?first:!variants.has(x.item.group)?other:more).push(x);
+  seen.add(x.muscle);variants.add(x.item.group);
+ }
+ return {options:[...first,...other,...more],focus:[...focus],avoid:[...avoid]};
+}
+function append65(w,choices){
+ if(w.status!=="in_progress"||!choices.length||w.planned_exercises.length+choices.length>50||w.sets.length>=500)throw Error("Vérifie la séance et le nombre d’exercices.");
+ const used=new Set(w.planned_exercises.map(x=>norm531(match531(x.name)?.name||x.name)));
+ const light=w.planned_exercises.some(x=>x.light63);
+ const additions=choices.map(({item,sets})=>{
+  if(!exerciseLibraryV54.includes(item)||used.has(norm531(item.name))||!Number.isInteger(sets)||sets<1||sets>4)throw Error("Sélection invalide ou exercice déjà prévu.");
+  used.add(norm531(item.name));
+  return {name:item.name,weight_type:item.type,weight_kg:item.type==="bodyweight"?0:null,sets,
+   reps_min:8,reps_max:12,rir:light?3:2,extra65:true,volume63:true,light63:light,muscle_group:item.group.split(" - ")[0]};
+ });
+ const index=w.planned_exercises.length;
+ w.planned_exercises.push(...additions);
+ if(w.current_exercise_index===-1)w.current_exercise_index=index;
+}
+function extras65(panel,w,history,snapshot,priorities){
+ const fold=el("details",undefined,"extra65");fold.append(el("summary","Ajouter un exercice"));
+ panel.append(fold);
+ fold.ontoggle=()=>{
+  if(!fold.open||fold.children.length>1)return;
+  const {options,focus,avoid}=suggestions65(w,history,snapshot?.recommendations,priorities);
+  const note=s=>fold.append(el("p",s));
+  note(focus.length?"Thème · "+focus.join(" · "):"Thème non reconnu. Choisis un muscle dans la bibliothèque.");
+  note("Choisis un ou plusieurs mouvements pour cette séance uniquement. Les séries restent ajustables selon ton bilan.");
+  if(avoid.length)note("Zones écartées après une douleur signalée · "+avoid.join(", "));
+  const light=w.planned_exercises.some(x=>x.light63)||w.adjust62?.light;
+  if(light)note("Séance allégée · vérifie ton ressenti avant de prolonger l’effort.");
+  if(w.sets.length>=500||w.planned_exercises.length>=50)return note("Limite de la séance atteinte.");
+  if(!options.length)return note("Aucun autre exercice disponible pour ce thème.");
+  const filters=el("div",undefined,"options65"),list=el("div"),chosen=new Map(),setsByName=new Map();
+  const footer=el("div",undefined,"commit65"),summary=el("small");
+  summary.setAttribute("aria-live","polite");footer.append(summary);
+  const filter=(label,field)=>{
+   const s=el("select");s.setAttribute("aria-label",label);s.add(new Option(label,""));
+   for(const v of new Set(options.map(x=>x[field])))s.add(new Option(v,v));
+   s.onchange=()=>draw();filters.append(s);return s;
+  };
+  const muscle=filter("Muscles","muscle"),gear=filter("Matériel","equipment");
+  fold.append(filters,list,footer);
+  const save=offlineButtonV58(footer,"Ajouter à ma séance",async()=>{
+   const inputs=box=>Array.from(box.querySelectorAll(".fields524 input,details:not(.extra65) textarea,details:not(.extra65) input,select[aria-label='Difficulté']"));
+   const draft=inputs(panel).map(x=>[x.value,x.checked,x.closest("details")?.open]);
+   const choices=[...chosen.values()];
+   await commit524(w,d=>append65(d,choices));
+   const next=$("gym524");
+   if(!next||offlineWorkoutV58?.id!==w.id)return;
+   if(w.current_exercise_index!==-1)inputs(next).forEach((x,i)=>{
+    if(!draft[i])return;
+    x.value=draft[i][0];if(x.type==="checkbox")x.checked=draft[i][1];
+    if(draft[i][2])x.closest("details").open=true;
+   });
+   const notice=el("p",(w.current_exercise_index===-1?"Parcours prolongé · ":"Ajout en fin de séance · ")+choices.map(x=>x.item.name).join(" · "),"saved524");
+   notice.setAttribute("role","status");next.prepend(notice);
+  },"primary524");
+  const refresh=()=>{
+   footer.hidden=!chosen.size;
+   const over=chosen.size+w.planned_exercises.length>50;
+   save.disabled=over||!chosen.size;
+   summary.textContent=over?"Maximum de 50 exercices par séance.":chosen.size>3?chosen.size+" exercices sélectionnés · "+[...chosen.values()].reduce((s,x)=>s+x.sets,0)+" séries":[...chosen.values()].map(x=>x.item.name+" × "+x.sets).join(" · ");
+  };
+  function draw(limit=4){
+   list.replaceChildren();
+   const matches=options.filter(x=>(!muscle.value||muscle.value===x.muscle)&&(!gear.value||gear.value===x.equipment));
+   if(!matches.length)list.append(el("p","Aucun résultat avec ces filtres. Change le matériel ou le muscle."));
+   for(const {item,muscle:m,equipment,different} of matches.slice(0,limit)){
+    const row=el("div",undefined,"row65"),label=el("label"),check=el("input"),title=el("b",item.name);
+    check.type="checkbox";check.checked=chosen.has(item.name);
+    label.append(check,title);
+    const line=el("div",undefined,"options65"),sets=el("select"),guide=guide531(item);
+    guide.children[1].textContent="Fiche";
+    sets.setAttribute("aria-label","Séries · "+item.name);
+    for(let i=1;i<=4;i++)sets.add(new Option(i+" série"+(i===1?"":"s"),i));
+    sets.value=setsByName.get(item.name)??(light?1:2);
+    const sync=()=>{setsByName.set(item.name,+sets.value);if(check.checked)chosen.set(item.name,{item,sets:+sets.value});else chosen.delete(item.name);refresh()};
+    check.onchange=sync;sets.onchange=()=>{check.checked=true;sync()};
+    line.append(guide,sets);
+    row.append(label,el("small",item.group.replace(" - "," · ")+" · "+equipment+(w.adjust62?.sore?.includes(m)?" · zone à ménager":different?" · autre mouvement":"")),line);
+    list.append(row);
+   }
+   if(matches.length>limit){
+    const more=el("button","Voir plus de propositions","secondary");more.type="button";more.onclick=()=>draw(limit+6);list.append(more);
+   }
+  }
+  draw();refresh();
+ };
+}
 </script>
 </body>
 </html>
