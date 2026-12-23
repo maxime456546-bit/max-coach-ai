@@ -25403,6 +25403,9 @@ refresh().catch(e=>status(e.message||"Connexion indisponible."));
 #dashboard #health61 .grid61 strong{display:block;color:var(--txt528);font-size:17px;margin-top:6px}
 #dashboard #health61 button[aria-pressed=true]{border-color:var(--hit528);background:var(--soft528)}
 #dashboard #health61 b{color:var(--hit528);font-size:13px}
+#dashboard #health61 .night66{padding:14px;border:1px solid var(--edge528);border-radius:16px;background:var(--field528);margin:12px 0}
+#dashboard #health61 .night66 h3{margin:6px 0}
+#dashboard #health61 .pair66{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #dashboard #health61 input{min-width:0;max-width:100%;width:100%;font-size:16px;box-sizing:border-box}
 #dashboard #health61 label{font-size:13px;color:var(--dim528)}
 #dashboard #health61 svg{display:block;width:100%;height:auto;color:var(--hit528)}
@@ -25448,7 +25451,28 @@ async function loadHealth(){
    await rpc("save",records);window.dispatchEvent(new Event("healthChanged62"));
    if(valid()){await loadHealth();jumpV518("physical",box)}
  };
+ const wake=daysAgo(0),nightNow=night66(days,wake),lastNight=[...days].reverse().find(x=>x.day<wake&&x.sleep>0);
+ const nightBox=el("div",undefined,"night66");
+ nightBox.append(el("b","Cette nuit · réveil du "+stamp(wake)),el("h3",nightNow?format("sleep",nightNow.sleep):"En attente de synchronisation"));
+ if(!nightNow&&lastNight)nightBox.append(el("small","Dernière nuit reçue · réveil du "+stamp(lastNight.day)+" · "+format("sleep",lastNight.sleep)));
+ const entry=el("details"),pair=el("div",undefined,"pair66");
+ entry.append(el("summary",nightNow?"Corriger cette nuit":"Saisir cette nuit"),el("p","Recopie la durée du sommeil affichée dans Santé. Seul le sommeil du "+stamp(wake)+" sera enregistré."));
+ function field66(label,placeholder){
+  const l=el("label",label),x=el("input");x.inputMode="numeric";x.maxLength=2;x.placeholder=placeholder;x.setAttribute("aria-label",label);l.append(x);pair.append(l);return x;
+ }
+ const hours=field66("Heures","7"),minutes=field66("Minutes","00");
+ entry.append(pair,button("Enregistrer cette nuit",async()=>{
+  if(wake!==daysAgo(0)){await loadHealth();return}
+  const record=nightRecord66(wake,hours.value.trim(),minutes.value.trim());
+  const fresh=await rpc("read");
+  if(!valid()||wake!==daysAgo(0))return;
+  const previous=night66(fresh.days,wake);
+  if(previous&&!confirm("Remplacer "+format("sleep",previous.sleep)+" par "+format("sleep",record.sleep)+" pour le réveil du "+stamp(wake)+" ?"))return;
+  await save([record]);
+ },true));
+ nightBox.append(entry);box.append(nightBox);
  if(last){
+   box.append(el("b","Historique par date"));
    const date=el("select");date.setAttribute("aria-label","Journée affichée");
    for(const r of [...days].reverse())date.add(new Option(new Date(r.day+"T12:00").toLocaleDateString("fr-FR",{dateStyle:"full"}),r.day));
    const grid=el("div",undefined,"grid61"),chart=el("div",undefined,"chart61");
@@ -25545,24 +25569,26 @@ async function loadHealth(){
  if(connection)setup.append(el("small","Expiration le "+new Date(connection.expires).toLocaleDateString("fr-FR")),button("Révoquer ma clé",async()=>{
    if(valid()&&confirm("Arrêter les envois de cet iPhone ?")){await rpc("revoke");if(valid())await loadHealth()}
  }));
- setup.append(el("b","2 · Créer un raccourci « Max Coach »"),el("p","Dans Raccourcis → +, ajoute « Rechercher des échantillons de santé ». Choisis le type, filtre la date de début sur hier et sélectionne une seule source (ta Watch par exemple). Laisse la limite désactivée."),
+ setup.append(el("b","2 · Pas, énergie et mesures cardiaques d’hier"),el("p","Dans Raccourcis → +, ajoute « Rechercher des échantillons de santé ». Choisis le type, filtre la date de début sur hier et sélectionne une seule source (ta Watch par exemple). Laisse la limite désactivée."),
  el("p","Récupère les valeurs numériques dans les unités ci-dessous. Utilise « Calculer les statistiques », puis « Définir la variable » avec le nom indiqué. Répète pour chaque indicateur souhaité. Commence avec steps seul pour tester."));
  for(const [k,desc] of Object.entries({steps:"Pas · somme",active:"Énergie en activité · somme en kcal",rest:"Énergie au repos · somme en kcal",hr:"Fréquence cardiaque au repos · moyenne en bpm",hrv:"Variabilité de la fréquence cardiaque · moyenne en ms",sleep:"Sommeil · somme des durées en minutes. Garde uniquement les phases sans chevauchement. Voir les réglages ci-dessous pour les nuits à cheval sur deux dates."})){
    const row=el("p");row.append(el("b",k)," — "+desc);setup.append(row);
  }
  const night=el("details");
- night.append(el("summary","Sommeil · inclure les phases avant minuit"),
- el("p","Le bilan est enregistré au jour du réveil. Pour la nuit qui se termine hier, crée deux variables à partir du début de la journée d’hier. Soustrais 6 heures pour obtenir debut_nuit. Ajoute 12 heures à minuit pour obtenir fin_nuit."),
+ night.append(el("summary","Sommeil · envoyer la nuit de ce matin"),
+ el("p","Pars de Date actuelle → Obtenir le début de la journée. Nomme le résultat aujourd_hui_minuit. Soustrais 6 heures à cette variable pour obtenir debut_nuit. Ajoute 12 heures à cette même variable pour obtenir fin_nuit. Vérifie la plage d’hier 18 h à aujourd’hui midi."),
  el("p","Dans la recherche Sommeil, prends les 3 derniers jours, sans limite, avec une seule source si plusieurs appareils enregistrent les mêmes phases. Trie par date croissante. Évite le filtre « est le » qui coupe les nuits à minuit."),
- el("p","Dans « Répéter avec chaque élément », récupère Date de début et Date de fin de l’élément. Ajoute un Si avant le test des phases. Exige les deux conditions ensemble, début après debut_nuit et début avant fin_nuit. Dans Sinon, renvoie le nombre 0."),
- el("p","À l’intérieur du Si, garde uniquement Lent, Profond ou Paradoxal. Pour chaque phase retenue, compte la durée en secondes jusqu’à sa fin ou jusqu’à fin_nuit si elle dépasse midi. Renvoie 0 pour les autres phases. Additionne les résultats, divise par 60 puis arrondis une seule fois."),
+ el("p","Dans « Répéter avec chaque élément », récupère Date de début et Date de fin de l’élément. Ajoute un Si avant le test des phases. Exige les deux conditions ensemble, fin après debut_nuit et début avant fin_nuit. Dans Sinon, renvoie le nombre 0."),
+ el("p","À l’intérieur du Si, garde uniquement Lent, Profond ou Paradoxal. Pour chaque phase retenue, compte seulement les secondes comprises dans la plage, en coupant les phases à ses deux bornes. Renvoie 0 pour les autres phases. Additionne les résultats, divise par 60 puis arrondis une seule fois."),
  el("small","Cette plage de 18 h à midi est adaptée à un sommeil nocturne. Elle peut inclure une sieste tardive et manquer un coucher avant 18 h. Compare une nuit dans Santé avant d’automatiser. En l’absence de données, omets le champ sleep. L’import XML permet aussi de regrouper les phases par nuit."));
  setup.append(night);
- setup.append(el("b","3 · Envoyer le bilan"),el("p","Ajoute « Obtenir le contenu de l’URL ». Colle cette adresse puis choisis la méthode POST."));
+ setup.append(el("b","3 · Séparer les deux envois"),el("p","Ajoute « Obtenir le contenu de l’URL ». Colle cette adresse puis choisis la méthode POST."));
  copyTo(setup,"Copier l’adresse",endpoint);
  setup.append(el("p","Dans En-têtes, ajoute ce nom et colle ta clé comme valeur."));
  copyTo(setup,"Copier le nom de l’en-tête","X-Max-Coach-Key");
- setup.append(el("p","Dans Corps de la requête → JSON, ajoute un champ Nombre pour chaque variable choisie. Par exemple, la clé steps reçoit la variable steps. N’ajoute pas les mesures indisponibles. Sans date, l’envoi concerne hier, heure de Paris."),
+ setup.append(el("p","Premier POST · garde steps, active, rest et les éventuelles mesures cardiaques d’hier. Retire sleep de ce JSON. Sans day, le serveur enregistre ces mesures à la date d’hier, heure de Paris."),
+ el("p","Deuxième POST · formate Date actuelle avec le format personnalisé yyyy-MM-dd. Si sleep_minutes est supérieur à 0, duplique l’action Obtenir le contenu de l’URL, garde l’adresse et l’en-tête et conserve uniquement deux champs dans son JSON. Mets day en Texte avec la date formatée et sleep en Nombre avec sleep_minutes. Ne déplace pas toute la requête à aujourd’hui."),
+ el("p","Après le réveil et la synchronisation de la montre, vérifie que la date et la durée correspondent à Santé."),
  el("b","4 · Tester et automatiser"),el("p","Ajoute « Afficher le résultat », lance le raccourci et autorise les accès souhaités. Vérifie que le résultat indique ok puis actualise ici. Retire l’affichage du résultat. Dans Automatisation → Heure de la journée, choisis tous les jours à 9 h → Exécuter immédiatement → ton raccourci. Vérifie le premier envoi le lendemain."));
  const manual=fold("Saisir ou corriger une journée");
  const date=el("input");date.type="date";date.min=daysAgo(89);date.max=daysAgo(0);date.value=daysAgo(1);date.setAttribute("aria-label","Date de mesure");manual.append(date);
@@ -25575,12 +25601,13 @@ async function loadHealth(){
    if(!r.day||Object.keys(r).length===1)throw Error("Indique la date et au moins une valeur.");
    return save([r]);
  },true));
- box.append(el("small","Aucun envoi automatique au coach. Ces données ne modifient ni tes séances ni tes objectifs caloriques. Les 90 derniers jours sont visibles. Les mesures restent enregistrées jusqu’à suppression."));
+ box.append(el("small","Aucun envoi automatique au coach. Le bilan de récupération peut proposer un ajustement de séance. Les 90 derniers jours sont visibles. Les mesures restent enregistrées jusqu’à suppression."));
  if(last||connection)box.append(button("Effacer mes données Apple Santé",async()=>{
    if(valid()&&confirm("Supprimer toutes tes journées Apple Santé et révoquer ta clé ? Les conversations du coach sont conservées.")){await rpc("erase");window.dispatchEvent(new Event("healthChanged62"));if(valid())await loadHealth()}
  }));
 }
 const page=$("page-physical");
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!page.hidden&&user&&!box.querySelector("details[open]"))loadHealth()});
 new MutationObserver(()=>{if(!page.hidden&&user)loadHealth();else{generation++;box.replaceChildren()}}).observe(page,{attributes:true,attributeFilter:["hidden"]});
 if(!page.hidden&&user)loadHealth();
 async function appleStream(file){
@@ -25742,6 +25769,16 @@ html.light528 #dashboard #ready62,html.light528 #offlineTrainingV58 .check62{--m
 @media(max-width:365px){:is(#ready62,#offlineTrainingV58) .check62 .scale62{grid-template-columns:repeat(5,1fr)}}
 </style>
 <script>
+function wakeDay66(now=new Date()){
+ return new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(now);
+}
+function night66(days,day){
+ return days?.find(x=>x.day===day&&x.sleep>0&&x.sleep<=1440);
+}
+function nightRecord66(day,h,m){
+ if(!/^\d{1,2}$/.test(h)||!/^\d{1,2}$/.test(m)||+m>=60||+h>=24||!(+h||+m))throw Error("Indique les heures et les minutes de sommeil, par exemple 7 et 05.");
+ return {day,sleep:60*Number(h)+Number(m)};
+}
 function recoveryIndex64(days,report,q,today,limits=[50,70,85]){
  const points=[],missing=[],night=86400000,base=Date.parse(today);
  const history=new Map();
@@ -25759,14 +25796,12 @@ function recoveryIndex64(days,report,q,today,limits=[50,70,85]){
  };
  const add=(name,text,cost)=>points.push({name,text,cost:Math.round(cost)});
  const time=n=>Math.floor(Math.round(n)/60)+" h "+String(Math.round(n)%60).padStart(2,"0");
- const offset=get(0,"sleep")?0:1;
- const usual=average("sleep",offset+3,14,5)??average("sleep",offset+1,14,3);
- const slept=get(offset,"sleep");
+ const usual=average("sleep",3,14,5)??average("sleep",1,14,3);
+ const slept=get(0,"sleep");
  if(usual&&slept){
   const gap=Math.max(0,usual-slept);
-  const debt=[offset,offset+1,offset+2].reduce((s,i)=>s+(get(i,"sleep")?Math.max(0,usual-get(i,"sleep")):0),0);
-  add("Sommeil",(offset?"Hier · ":"Cette nuit · ")+time(slept)+" contre "+time(usual)+" en moyenne. Déficit cumulé sur les nuits disponibles des 3 derniers jours · "+Math.round(debt)+" min",Math.min(35,gap/5+Math.min(12,(debt-gap)/10))*(offset ? 0.5 : 1));
-  if(offset)missing.push("Nuit du jour · influence du sommeil d’hier divisée par deux");
+  const debt=[0,1,2].reduce((s,i)=>s+(get(i,"sleep")?Math.max(0,usual-get(i,"sleep")):0),0);
+  add("Sommeil","Cette nuit · "+time(slept)+" contre "+time(usual)+" en moyenne. Déficit cumulé sur les nuits disponibles des 3 derniers jours · "+Math.round(debt)+" min",Math.min(35,gap/5+Math.min(12,(debt-gap)/10)));
  }else missing.push(slept?"Sommeil · historique insuffisant":"Nuit du jour absente");
  for(const [k,name] of [["hr","FC au repos"],["hrv","VFC"]]){
   const i=get(0,k)?0:1,v=get(i,k),ref=average(k,i+1,14,5);
@@ -25798,7 +25833,7 @@ function recoveryIndex64(days,report,q,today,limits=[50,70,85]){
  const light=!!r?.light||declines>=2||band===0||band===1;
  const steady=!!r?.steady||light;
  const sore=[...new Set([...(r?.sore||[]),...recent])];
- const title=pain.length?"Douleur signalée · réévalue la zone":band===0?"Repos ou séance très légère":light?"Séance allégée proposée":steady?"Maintien de la charge":sore.length?"Ménage les zones sollicitées":band===3&&count>=3&&slept&&!offset?"Progression si tes séries le permettent":band>=2?"Séance habituelle":"Bilan à compléter";
+ const title=pain.length?"Douleur signalée · réévalue la zone":band===0?"Repos ou séance très légère":light?"Séance allégée proposée":steady?"Maintien de la charge":sore.length?"Ménage les zones sollicitées":band===3&&count>=3&&slept?"Progression si tes séries le permettent":band>=2?"Séance habituelle":"Bilan à compléter";
  return {score,band,partial:count<5||missing.length>0, title,points,missing,pain,limits,count,rule:{light,steady,sore}};
 }
 function alternative64(days,selected,bilan,done=[]){
@@ -25900,7 +25935,7 @@ const recovery62=(()=>{
  }
  function score64(id,q){
   const fresh=id===uid&&today===localDate()&&id===user?.id;
-  return recoveryIndex64(fresh?health:null,fresh?sets?.report:null,q,localDate(),limits64(id));
+  return recoveryIndex64(fresh?health:null,fresh?sets?.report:null,q,wakeDay66(),limits64(id));
  }
  function edit64(text){
   const owner=uid;
@@ -26019,7 +26054,7 @@ const recovery62=(()=>{
 
    const now=new Date(),y=new Date(now);y.setDate(y.getDate()-1);
    const prev=localDate(y),r=level62(saved);
-   const sleep=health?.find(x=>x.day===today&&x.sleep>0)||health?.find(x=>x.day===prev&&x.sleep>0);
+   const sleep=night66(health,wakeDay66());
    const mins=sleep?Math.round(sleep.sleep):0;
    const meals=journalOwnerV517===uid?journalDataV5112.filter(m=>m.user_id===uid&&localDate(new Date(m.created_at))===prev):[];
    const prot=dailyModelV518(meals,goals?.user_id===uid?goals:null,["proteins"]).stats[0];
@@ -26034,7 +26069,7 @@ const recovery62=(()=>{
    top.append(tag,el("small",r?"Énergie "+saved.energy+"/10 · Envie "+saved.motivation+"/10":"Aujourd’hui"));
    const tiles=el("div",undefined,"tiles62");
    function tile(title,v){const cell=el("div");cell.append(el("small",title),el("strong",v));tiles.append(cell)}
-   tile(sleep?.day===prev?"Sommeil hier":"Cette nuit",mins?Math.floor(mins/60)+" h "+String(mins%60).padStart(2,"0"):"—");
+   tile("Cette nuit",mins?Math.floor(mins/60)+" h "+String(mins%60).padStart(2,"0"):"—");
    tile("Séance",last&&hours>=0?(hours<1?"< 1 h":hours<48?"Il y a "+hours+" h":"Il y a "+Math.floor(hours/24)+" j"):"—");
    tile("Prot. hier",complete?(prot.target?Math.round(100*prot.total/prot.target)+" %":Math.round(prot.total)+" g"):meals.length?"Partiel":"—");
    const typical=health?.filter(x=>sleep&&x.day<sleep.day&&Date.parse(sleep.day)-Date.parse(x.day)<=7*86400000&&x.sleep>0)||[];
@@ -26045,10 +26080,10 @@ const recovery62=(()=>{
    info.replaceChildren(top,el("h3",title),display64(b,edit64),tiles);
    if(current||caution.length||down||b.score==null)info.append(el("p",tip));
    else info.append(el("p",b.band===0?"Envisage de reporter la séance. Si tu la maintiens, vérifie tes sensations avant l’effort.":b.rule.light?"Une réduction du volume et de la charge sera proposée au démarrage.":b.rule.steady?"Garde une charge confortable sans viser de record.":b.rule.sore.length?"Vérifie les zones sollicitées avant de choisir ta séance.":"Confirme tes sensations à l’échauffement. Le score seul ne déclenche aucune hausse de charge."));
-   if(short)info.append(el("p",(sleep.day===prev?"Sommeil d’hier":"Cette nuit")+" · au moins une heure sous ta moyenne récente. Vérifie ton énergie à l’échauffement.","alert62"));
+   if(short)info.append(el("p","Cette nuit · au moins une heure sous ta moyenne récente. Vérifie ton énergie à l’échauffement.","alert62"));
    if(recent.length&&!current&&!caution.length&&!r?.sore.length)info.append(el("small","Zones sollicitées récemment · "+recent.map(x=>x.muscle).join(", ")+"."));
    if(trend)info.append(el("small",trend));
-   if(!sleep)info.append(el("small",health?"Sommeil récent absent · vérifie la date dans Physique.":"Sommeil indisponible"));
+   if(!sleep)info.append(el("small",health?"Nuit du "+label63(wakeDay66())+" non reçue. Le sommeil d’hier reste dans l’historique.":"Sommeil indisponible pour le moment."),button("Vérifier ma nuit",()=>jumpV518("physical",$("health61"))));
    if(complete&&prot.target)info.append(el("small",Math.round(prot.total)+" g consignés hier sur un objectif actuel de "+Math.round(prot.target)+" g."));
    card.hidden=false;
  }
