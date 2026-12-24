@@ -10515,6 +10515,15 @@ async function createOfflineWorkoutV58(day, dayIndex, adjust62=null) {
 
 // RECHERCHER LE PROCHAIN EXERCICE
 
+function otherExercise72(workout,index){
+  const n=workout.planned_exercises.length;
+  for(let offset=1;offset<n;offset++){
+    const i=(index+offset)%n;
+    if(!["completed","skipped"].includes(workout.exercise_states[i]))return i;
+  }
+  return -1;
+}
+
 function nextOfflineExerciseV58(workout) {
 
   const exercises = workout.planned_exercises;
@@ -10674,10 +10683,11 @@ async function deferOfflineExerciseV58(index) {
 
   }
 
+  const other=otherExercise72(workout,index);
+  if(other<0)throw Error("Aucun autre exercice en attente.");
   workout.exercise_states[index] = "deferred";
-
-  workout.current_exercise_index =
-    nextOfflineExerciseV58(workout);
+  const next=nextOfflineExerciseV58(workout);
+  workout.current_exercise_index = next===index?other:next;
 
   return await persistWorkoutV58(workout);
 
@@ -11386,7 +11396,7 @@ async function syncOfflineWorkoutsV588() {
 
   const userId = user.id;
 
-  let synced = 0;
+  let synced = 0, rejected72=0;
 
   try {
 
@@ -11431,11 +11441,11 @@ async function syncOfflineWorkoutsV588() {
 
       const workout = entry.workout;
 
-      if (workout.user_id !== userId ||
+      if (!workout || workout.user_id !== userId ||
           workout.status !== "completed" ||
-          !workout.sets?.length) {
-
-        throw new Error("Séance locale invalide");
+          !Array.isArray(workout.sets)||!workout.sets.length) {
+        rejected72++;
+        continue;
 
       }
 
@@ -11515,6 +11525,11 @@ async function syncOfflineWorkoutsV588() {
 
         }
 
+        // Un rejet de validation ne bloque pas les autres séances.
+        if(/^(22|23)/.test(error.code||"")){
+          rejected72++;
+          continue;
+        }
         throw new Error(error.message);
 
       }
@@ -11539,9 +11554,9 @@ async function syncOfflineWorkoutsV588() {
     }
 
     offlineSyncStatusV588.textContent =
-      "✅ " + synced + " séance(s) synchronisée(s)";
-
-    offlineSyncStatusV588.style.color = "#72dfb3";
+      (rejected72?"⚠️ ":"✅ ") + synced + " séance(s) synchronisée(s)" +
+      (rejected72?" · "+rejected72+" à vérifier, conservée(s) sur cet appareil":"");
+    offlineSyncStatusV588.style.color = rejected72?"#ffb66d":"#72dfb3";
 
     if (user?.id === userId) {
 
@@ -23565,13 +23580,32 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     next529.append(copy,el("span","›"));
     next529.hidden=false;
   }
+  function matchDays72(days,server,local,uid,start,now){
+    const matched=days.map(()=>false),seen=new Set();
+    const eligible=s=>s.name&&Date.parse(s.started_at)>=+start&&Date.parse(s.started_at)<=+now;
+    const pending=local.filter(s=>s.user_id===uid&&s.status==="completed"&&eligible(s));
+    const byId=new Map(pending.map(s=>[s.server_id||s.id,s]));
+    const all=[...pending.filter(s=>s.sync_status!=="synced"),...server.filter(eligible).map(s=>byId.get(s.id)||s)];
+    // Affecter en priorité les séances dont la position dans le programme est connue.
+    all.sort((a,b)=>Number(Number.isInteger(b.program_day_index))-Number(Number.isInteger(a.program_day_index)));
+    for(const s of all){
+      const id=s.server_id||s.id;
+      if(id&&seen.has(id))continue;
+      if(id)seen.add(id);
+      const ix=days.findIndex((d,i)=>d.name===s.name&&(d.index63??i)===s.program_day_index);
+      const pos=ix>=0?ix:days.findIndex((d,i)=>!matched[i]&&d.name===s.name);
+      if(pos>=0)matched[pos]=true;
+    }
+    return matched;
+  }
   let picked=null,planId=null,planSeq=0;
   async function workout(){
     const uid=user?.id,seq=++planSeq;
     const valid=program?.user_id===uid && uid;
     const days=valid?days63(program.program):[];
     if(!uid)return;
-    const current=(await localWorkoutsV58().catch(()=>[])).find(x=>x.user_id===uid && x.status==="in_progress");
+    const local=await localWorkoutsV58().catch(()=>[]);
+    const current=local.find(x=>x.user_id===uid && x.status==="in_progress");
     if(seq!==planSeq||uid!==user?.id)return;
     if(planId!==program?.id){picked=null;planId=program?.id;}
     plan.replaceChildren();
@@ -23589,8 +23623,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       return;
     }
     const start=days[0]?.date63?new Date(program.program.evolution63.from+"T00:00"):weekStartV512(new Date());
-    const done=sportOwnerV517===uid?homeSessionsV512.filter(s=>new Date(s.started_at)>=start):[];
-    const matched=days.map(d=>done.some(s=>s.name && s.name===d.name));
+    const matched=matchDays72(days,sportOwnerV517===uid?homeSessionsV512:[],local,uid,start,new Date());
     const key=uid+"|"+program.id+"|"+localDate();
     if(picked?.key!==key || !picked.manual || !days[picked.index]){
       picked={key,index:Math.max(0,matched.indexOf(false))};
@@ -23645,7 +23678,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(!report.recovery.length)performance.append(el("p","Aucun groupe musculaire identifié sur les 7 derniers jours."));
     performance.append(el("small","Délais indicatifs selon les séries enregistrées. Vérifie tes sensations avant de reprendre."+(report.unknown?" "+report.unknown+" séries non classées.":"")));
     const entries=sportReportV515(rows).exercises.filter(x=>x.sessions);
-    if(!entries.length){performance.append(el("p","Tes performances apparaîtront après une séance synchronisée."));return;}
+    if(!entries.length){performance.append(el("p","Tes performances apparaîtront après une séance terminée."));return;}
     const block=div("exercise519"),select=el("select"),record=div("");
     select.setAttribute("aria-label","Exercice et type de charge");
     entries.sort((a,b)=>a.exercise.localeCompare(b.exercise,"fr")).forEach(x=>{
@@ -23682,7 +23715,8 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       const rows=(data??snapshot?.training_sets??[]).filter(r=>!r.user_id||r.user_id===uid);
       const sets=mergeSets530(uid,rows,local||[],!!data,snapshot?.saved_at);
       if(!data&&!snapshot&&!sets.length)throw Error("Historique indisponible");
-      paintPerformance(rows,sets,data?(local?"Historique et séries locales":"Historique synchronisé"):"Copie locale · données partielles");
+      const finished=mergeSets530(uid,rows,(local||[]).filter(w=>w.status==="completed"),!!data,snapshot?.saved_at);
+      paintPerformance(finished,sets,data?(local?"Historique et séries locales":"Historique synchronisé"):"Copie locale · données partielles");
       if(!data)performance.append(btn("Actualiser l’historique",sport));
     }catch{
       if(uid===user?.id && seq===sportSeq)performance.replaceChildren(el("p","Historique sportif indisponible."),btn("Réessayer",sport));
@@ -23921,7 +23955,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(!$("page-physical").hidden)drawBody();
     if(!$("page-nutrition").hidden)refreshMeals();
   }
-  window.addEventListener("sportReady529",()=>{if(!$("page-home").hidden)workout();});
+  window.addEventListener("sportReady529",()=>{if(!$("page-home").hidden||!$("page-sport").hidden)workout();});
   const oldShow=showPage;
   showPage=function(page){oldShow(page);refreshPage();};
   new MutationObserver(()=>{
@@ -24582,7 +24616,7 @@ function phase70(start,today,rows,fatigue=false){
  return {week,name,light,advice,from:start,fatigue};
 }
 function volume70(days,rows,priority,now=Date.now()){
- const result=new Map(),stats=new Map(),week=604800000;
+ const result=new Map(),stats=new Map(),week=604800000, painful=new Set();
  for(const d of days)for(const e of d.exercises)for(const m of muscles524(e.name)?.[1]||[]){
   if(!result.has(m))result.set(m,{name:m,bins:Array(8).fill(0),hard:0,pain:false,exercises:[],priority:priority524([m],priority)});
   result.get(m).exercises.push(e);
@@ -24590,6 +24624,7 @@ function volume70(days,rows,priority,now=Date.now()){
  for(const s of rows){
   const age=Math.floor((now-Date.parse(s.created_at))/week),tag=muscles524(s.exercise);
   if(!tag||!(age>=0&&age<8)||!(s.reps>0))continue;
+  if(age===0&&s.pain)for(const m of [...tag[1],...tag[2]])painful.add(m);
   for(const [muscles,credit] of [[tag[1],1],[tag[2],.5]])for(const m of muscles){
    const a=result.get(m);if(!a)continue;
    a.bins[age]+=credit;
@@ -24605,6 +24640,7 @@ function volume70(days,rows,priority,now=Date.now()){
   v[age]=Math.max(v[age]||0,+s.reps+Number(s.rir));
  }
  for(const a of result.values()){
+  a.exercises=a.exercises.filter(x=>!usesPainfulMuscle72(x));
   const [current,...previous]=a.bins,used=previous.filter(x=>x>0);
   const mean=v=>v.reduce((n,x)=>n+x,0)/v.length;
   a.usual=used.length>=3?+mean(used).toFixed(1):null;
@@ -24629,6 +24665,10 @@ function volume70(days,rows,priority,now=Date.now()){
   }else a.why="Maintien. Signal insuffisant pour modifier le volume.";
  }
  return [...result.values()];
+ function usesPainfulMuscle72(x){
+   const tag=muscles524(x.name);
+   return [...tag[1],...tag[2]].some(m=>painful.has(m));
+ }
 }
 function changes70(volumes,blocked){
  const picks=new Map(),reserved=new Set();
@@ -24879,7 +24919,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     }),"secondary");
     if(!done.length){
       addOfflineAlternativesV587(actions,i,ex);
-      offlineButtonV58(actions,"Reporter",async()=>{await deferOfflineExerciseV58(i);await renderOfflineTrainingV58();},"secondary");
+      if(otherExercise72(w,i)>=0)offlineButtonV58(actions,"Reporter",async()=>{await deferOfflineExerciseV58(i);await renderOfflineTrainingV58();},"secondary");
     }
     offlineButtonV58(actions,done.length?"Terminer cet exercice maintenant":"Passer cet exercice",()=>commit524(w,d=>advance524(d,i,done.length?"completed":"skipped")),"secondary");
     panel.append(actions);
@@ -24895,6 +24935,7 @@ function gym524(box,w,snapshot,workouts,priorities){
         if(!sets.length)return;
         const memory=snapshot?.recommendations?.find(r=>r.exercise===x.name&&r.weight_type===x.weight_type);
         const plan=adapt62(plan524(x,memory,history,w.feel524?.[k]||"normal",priorities),w,k);
+        stage70(plan,w,k);
         plan.count=w.volume524?.[k]??plan.count;
         const goal=sets.some(s=>s.pain)||plan.blocked?"Suspendre et réévaluer":
           sets.some(s=>s.difficulty==="hard"||s.reps<plan.low||s.rir!=null&&s.rir<plan.rir)||["sore","tired"].includes(w.feel524?.[k])?"Revoir la charge et la récupération":
