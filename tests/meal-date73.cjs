@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+process.env.TZ="Europe/Paris";
+const html=require("node:fs").readFileSync(__dirname+"/../index.html","utf8");
+const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const stamp=new Function(part("function localDate(","\n}")+"\n}"+part("function mealStamp73","function mealPicker73")+"return mealStamp73")();
+const now=new Date("2026-12-23T23:15:00Z");
+assert.equal(stamp("2026-12-24","20:00",now),now.toISOString());
+assert.equal(stamp("2026-12-23","20:00",now),"2026-12-23T19:00:00.000Z");
+assert.equal(stamp("2026-03-29","00:15",now),"2026-03-28T23:15:00.000Z");
+assert.equal(stamp("2026-03-29","12:30",now),"2026-03-29T10:30:00.000Z");
+assert.equal(stamp("2026-10-25","20:00",now),"2026-10-25T19:00:00.000Z");
+for(const [d,t] of [["2026-12-25","10:00"],["2026-02-29","12:00"],["2026-03-29","02:30"],["",""],["2026-10-01","24:00"]])assert.throws(()=>stamp(d,t,now));
+console.log("Dates des repas et changements d’heure OK");
