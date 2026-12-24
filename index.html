@@ -10913,10 +10913,9 @@ async function renderOfflineTrainingV58() {
            row.sync_status !== "synced"
   );
 
-  box.appendChild(el("p",
-    "☁️ " + pending.length +
-    " séance(s) en attente de synchronisation"
-  ));
+  const pendingLabel=el("p","☁️ "+pending.length+" séance(s) en attente de synchronisation");
+  pendingLabel.id="pendingWorkouts75";
+  box.appendChild(pendingLabel);
 
   // DEMARRAGE D'UNE SEANCE
 
@@ -11048,14 +11047,14 @@ async function renderOfflineTrainingV58() {
         "Terminer et sauvegarder cette séance sur ton appareil ?"
       )) return;
 
-      await finishOfflineWorkoutV58();
-
-      await renderOfflineTrainingV58();
-
-      alert(
-        "Séance sauvegardée localement. " +
-        "Elle reste en attente de synchronisation."
-      );
+      const finished=await finishOfflineWorkoutV58();
+      const online=navigator.onLine && user?.id===finished.user_id;
+      try{await renderOfflineTrainingV58();}
+      finally{
+        if(online && user?.id===finished.user_id)syncOfflineWorkoutsV588().catch(console.error);
+      }
+      alert(online ? "Séance sauvegardée sur cet appareil. Synchronisation demandée."
+                   : "Séance sauvegardée sur cet appareil. En attente de connexion.");
 
     },
     "secondary"
@@ -11294,7 +11293,7 @@ renderOfflineTrainingV58 = async function() {
 // SYNCHRONISATION AUTOMATIQUE
 // ==========================================
 
-let offlineSyncRunningV588 = false;
+
 
 const offlineSyncStatusV588 = el("div");
 
@@ -11392,13 +11391,22 @@ async function confirmOfflineSyncV588(
 
 async function syncOfflineWorkoutsV588() {
 
-  if (!navigator.onLine ||
-      !user?.id ||
-      offlineSyncRunningV588) return;
+  const userId=user?.id;
+  if(!navigator.onLine || !userId)return;
 
-  offlineSyncRunningV588 = true;
+  // Une séance terminée pendant un envoi demande une nouvelle lecture de la file.
+  if(nextSync75?.owner===userId)return nextSync75.run;
+  const run=syncTail75.then(()=>{
+    if(nextSync75?.run===run)nextSync75=null;
+    if(navigator.onLine && user?.id===userId)return flushWorkouts75(userId);
+  });
+  nextSync75={owner:userId,run};
+  syncTail75=run.catch(()=>{});
+  return run;
+}
+let syncTail75=Promise.resolve(), nextSync75=null;
 
-  const userId = user.id;
+async function flushWorkouts75(userId){
 
   let synced = 0, rejected72=0;
 
@@ -11417,6 +11425,7 @@ async function syncOfflineWorkoutsV588() {
 
     const pending = await pendingWorkoutsV588(userId);
 
+    if(user?.id!==userId)return;
     if (!pending.length) {
 
       offlineSyncStatusV588.textContent =
@@ -11557,6 +11566,7 @@ async function syncOfflineWorkoutsV588() {
 
     }
 
+    if(user?.id!==userId)return;
     offlineSyncStatusV588.textContent =
       (rejected72?"⚠️ ":"✅ ") + synced + " séance(s) synchronisée(s)" +
       (rejected72?" · "+rejected72+" à vérifier, conservée(s) sur cet appareil":"");
@@ -11572,12 +11582,11 @@ async function syncOfflineWorkoutsV588() {
 
       ]);
 
-      await downloadTrainingDataV58();
-
+      if(user?.id===userId)await downloadTrainingDataV58();
     }
 
   } catch (error) {
-
+    if(user?.id!==userId)return;
     offlineSyncStatusV588.textContent =
       "⚠️ Synchronisation interrompue · " +
       error.message;
@@ -11588,7 +11597,12 @@ async function syncOfflineWorkoutsV588() {
 
   } finally {
 
-    offlineSyncRunningV588 = false;
+    const counter=globalThis.document?.getElementById("pendingWorkouts75");
+    if(counter && user?.id===userId){
+      const remaining=await pendingWorkoutsV588(userId).catch(()=>null);
+      if(remaining && user?.id===userId && counter.isConnected)
+        counter.textContent="☁️ "+remaining.length+" séance(s) en attente de synchronisation";
+    }
 
   }
 
@@ -11738,6 +11752,7 @@ unifiedTrainingButtonV581.onclick = async () => {
 
     }
 
+    if(accountId!==user?.id || await offlineAccountV58()!==accountId)return;
     offlineViewV58.hidden = false;
 
     $("dashboard").hidden = true;
@@ -22847,7 +22862,7 @@ let pendingV5126=null, pendingOwnerV5126=null;
 const versionBoxV5126=el('div',undefined,'entry');
 $('coachAnswer').after(versionBoxV5126);
 function volumeV5126(p){const v={};for(const d of p?.days??[])for(const e of d.exercises??[]){const k=e.muscle_group||'Non classé';v[k]=(v[k]||0)+e.sets;}return v;}
-async function applyV5126(p,restore=null){if(!navigator.onLine||!user)throw Error('Connexion requise');if(typeof offlineWorkoutV58!=='undefined'&&offlineWorkoutV58&&!offlineWorkoutV58.finished_at)throw Error('Termine ou synchronise ta séance locale avant de changer de programme.');const uid=user.id;await read(db.rpc('activate_program_v5126',{p_program:p.program??null,p_expected:p.expected??null,p_restore:restore,p_priorities:p.priorities??null,p_duration:p.duration??null,p_permanent:p.permanent===true}));if(user?.id!==uid)return;await loadProgram();await loadProfile();if(typeof downloadTrainingDataV58==='function')await downloadTrainingDataV58();status('Programme actualisé.');}
+async function applyV5126(p,restore=null){if(!navigator.onLine||!user)throw Error('Connexion requise');if(typeof offlineWorkoutV58!=='undefined'&&offlineWorkoutV58?.user_id===user.id&&!offlineWorkoutV58.finished_at)throw Error('Termine ou synchronise ta séance locale avant de changer de programme.');const uid=user.id;await read(db.rpc('activate_program_v5126',{p_program:p.program??null,p_expected:p.expected??null,p_restore:restore,p_priorities:p.priorities??null,p_duration:p.duration??null,p_permanent:p.permanent===true}));if(user?.id!==uid)return;await loadProgram();await loadProfile();if(typeof downloadTrainingDataV58==='function')await downloadTrainingDataV58();status('Programme actualisé.');}
 function showProposalV5126(){versionBoxV5126.replaceChildren();const p=pendingV5126;if(!p||pendingOwnerV5126!==user?.id)return;versionBoxV5126.appendChild(el('h3',p.permanent?'Proposition permanente':'Proposition temporaire — retour manuel'));versionBoxV5126.appendChild(el('p','Priorités : '+(p.priorities||'inchangées')));const a=volumeV5126(program?.program),b=volumeV5126(p.program);versionBoxV5126.appendChild(el('p','Séries planifiées par groupe déclaré (hors travail indirect) :\n'+[...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>k+' : '+(a[k]||0)+' → '+(b[k]||0)).join('\n')));const preview=el('div');versionBoxV5126.appendChild(preview);renderProgram(preview,p.program);addButton(versionBoxV5126,'Appliquer cette proposition',async()=>{if(pendingOwnerV5126!==user?.id)throw Error('Compte modifié');if(!confirm('Activer ce programme ? L’ancien reste disponible.'))return;await applyV5126(p);pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Refuser',async()=>{pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Discuter de la proposition',async()=>{$('coachMessage').focus();});}
 $('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message:await recovery62.coach64(message),pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);renderCoachTextV5151($('coachAnswer'),data.answer||'Réponse vide.');if(data.proposal){validateProgram(data.proposal.program);pendingV5126=data.proposal;pendingOwnerV5126=uid;}showProposalV5126();}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
 const historyV5126=el('details');historyV5126.appendChild(el('summary','Anciennes versions du programme'));$('activeProgram').after(historyV5126);const historyListV5126=el('div');addButton(historyV5126,'Actualiser les versions',async()=>{const uid=user.id;const rows=await read(db.from('training_programs').select('id,name,created_at,active').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));if(user?.id!==uid)return;historyListV5126.replaceChildren();for(const r of rows){const row=el('div',r.name+' · '+new Date(r.created_at).toLocaleDateString('fr-FR')+(r.active?' · Actif':''),'entry');historyListV5126.appendChild(row);if(!r.active)addButton(row,'Restaurer',async()=>{if(user?.id!==uid)throw Error('Compte modifié');if(!confirm('Restaurer ce programme ? Les préférences du profil restent inchangées.'))return;await applyV5126({expected:program?.id??null},r.id);historyListV5126.replaceChildren();});}});historyV5126.appendChild(historyListV5126);
@@ -24058,7 +24073,9 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(!$("page-physical").hidden)drawBody();
     if(!$("page-nutrition").hidden)refreshMeals();
   }
-  window.addEventListener("sportReady529",()=>{if(!$("page-home").hidden||!$("page-sport").hidden)workout();});
+  for(const name of ["sportReady529","newDay74"]){
+    window.addEventListener(name,()=>{if(!$("page-home").hidden||!$("page-sport").hidden)workout();});
+  }
   const oldShow=showPage;
   showPage=function(page){oldShow(page);refreshPage();};
   new MutationObserver(()=>{
@@ -25828,7 +25845,7 @@ const fields={steps:["Pas","pas"],active:["Énergie active","kcal"],rest:["Éner
 const keys=Object.keys(fields);
 const paris61=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"});const daysAgo=n=>new Date(Date.parse(paris61.format(new Date()))-n*86400000).toISOString().slice(0,10);
 const stamp=d=>d.slice(8)+"/"+d.slice(5,7);
-const format=(k,v)=>!valid67(k,v)?"—":k==="sleep"?Math.floor(Math.round(v)/60)+" h "+String(Math.round(v)%60).padStart(2,"0"):v.toLocaleString("fr-FR",{maximumFractionDigits:k==="hrv"?1:0})+" "+fields[k][1];
+const format=(k,v)=>!valid67(k,v)?"—":k==="sleep"?Math.floor(Math.round(v)/60)+" h "+String(Math.round(v)%60).padStart(2,"0"):Number(v).toLocaleString("fr-FR",{maximumFractionDigits:k==="hrv"?1:0})+" "+fields[k][1];
 function button(name,run,main=false){
  const b=el("button",name,main?"":"secondary");b.type="button";
  b.onclick=async()=>{b.disabled=true;try{await run()}catch(e){if(b.isConnected)alert(e instanceof Error?e.message:"Enregistrement impossible. Vérifie les valeurs et ta connexion.")}finally{b.disabled=false}};
@@ -25839,8 +25856,10 @@ function fold(name){
  const d=el("details");d.append(el("summary",name));box.append(d);return d;
 }
 function mean(rows,k,offset=0){
- const vals=rows.filter(x=>x.day>=daysAgo(offset+6)&&x.day<=daysAgo(offset)&&valid67(k,x[k]));
- return [vals.length?vals.reduce((s,x)=>s+x[k],0)/vals.length:null,vals.length];
+ // Comme le coach, compter le sommeil du réveil et les journées d’activité terminées.
+ const end=offset+(k==="sleep"?0:1), first=daysAgo(end+6), last=daysAgo(end);
+ const vals=rows.filter(x=>x.day>=first&&x.day<=last&&valid67(k,x[k]));
+ return [vals.length?vals.reduce((s,x)=>s+Number(x[k]),0)/vals.length:null,vals.length];
 }
 let generation=0,metric="steps";
 const rpc=(op,records)=>read(db.rpc("apple_health61",{op,records:records||null}));
@@ -25894,7 +25913,7 @@ async function loadHealth(){
      }
      const k=metric,[avg,n]=mean(days,k),[prev,m]=mean(days,k,7);
      chart.replaceChildren(el("b",fields[k][0]+" · 30 derniers jours"));
-     const points=days.filter(r=>r.day>=daysAgo(29)&&valid67(k,r[k])),vals=points.map(r=>r[k]);
+     const points=days.filter(r=>r.day>=daysAgo(29)&&r.day<=wake&&valid67(k,r[k])),vals=points.map(r=>Number(r[k]));
      if(vals.length){
        const lo=Math.min(...vals),hi=Math.max(...vals),x=r=>6+288*(Date.parse(r.day)-Date.parse(daysAgo(29)))/2505600000;
        const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -25904,7 +25923,7 @@ async function loadHealth(){
          (i&&a-xy[i-1][0]<11?'<path stroke="currentColor" stroke-width="2" d="M'+xy[i-1].join(" ")+' L'+a+' '+b+'"/>':'')+'<circle cx="'+a+'" cy="'+b+'" r="'+(points[i]===selected?5:3)+'" fill="currentColor"/>').join("");
        chart.append(svg,el("small",stamp(daysAgo(29))+" → "+stamp(daysAgo(0))+" · "+format(k,lo)+(lo===hi?"":" à "+format(k,hi))));
      }
-     chart.append(el("strong","Moyenne sur 7 j · "+format(k,avg)),el("small",n+(n===1?" jour renseigné":" jours renseignés")+(n>=2&&m>=2?" · Semaine précédente "+format(k,prev):" · Comparaison dès 2 jours par semaine")));
+     chart.append(el("strong",(k==="sleep"?"7 derniers réveils · ":"7 jours terminés · ")+(n?"Moyenne "+format(k,avg):"Aucune mesure")),el("small",n+(n===1?" jour renseigné":" jours renseignés")+(n>=2&&m>=2?" · Semaine précédente "+format(k,prev):" · Comparaison dès 2 jours par semaine")));
    }
    draw();date.onchange=draw;
    const draft=fold("Faire le point avec le coach");
@@ -25916,7 +25935,7 @@ async function loadHealth(){
    if(lines.length)draft.append(button("Préparer un brouillon",()=>{
      if(!valid())return;
      const msg=$("coachMessage");
-     const note="Apple Santé, moyennes sur 7 jours au "+daysAgo(0)+" et semaine précédente si disponible. "+lines.join(", ")+". Compare avec mes séances, mes repas et ma progression disponibles. Que puis-je ajuster pour récupérer ? Tiens compte des jours manquants, sans diagnostic ni double comptage des calories.";
+     const note="Apple Santé, moyennes au "+wake+" (7 jours terminés, sommeil jusqu’au réveil du jour) et semaine précédente si disponible. "+lines.join(", ")+". Compare avec mes séances, mes repas et ma progression disponibles. Que puis-je ajuster pour récupérer ? Tiens compte des jours manquants, sans diagnostic ni double comptage des calories.";
      if(!msg.value.includes(note))msg.value=(msg.value+"\n"+note).trim();
      showPage("coach");msg.focus();
    }));else draft.append(el("p","Ajoute une mesure des 7 derniers jours."));
@@ -26014,7 +26033,12 @@ async function loadHealth(){
  }));
 }
 const page=$("page-physical");
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!page.hidden&&user&&!box.querySelector("details[open]"))loadHealth()});
+$("logout").addEventListener("click",()=>{generation++;metric="steps";box.replaceChildren()});
+function refreshHealth75(){
+ if(!document.hidden&&!page.hidden&&user&&!box.querySelector("details[open]"))loadHealth();
+}
+document.addEventListener("visibilitychange",refreshHealth75);
+window.addEventListener("newDay74",refreshHealth75);
 new MutationObserver(()=>{if(!page.hidden&&user)loadHealth();else{generation++;box.replaceChildren()}}).observe(page,{attributes:true,attributeFilter:["hidden"]});
 if(!page.hidden&&user)loadHealth();
 async function appleStream(file){
