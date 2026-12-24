@@ -291,9 +291,9 @@ Douleur pendant l'exercice
 <section>
 <h2>📈 Mes mesures physiques</h2>
 
-<input id="bodyWeight" type="number" min="1" step="0.1" placeholder="Poids en kg">
+<input id="bodyWeight" type="number" min="1" max="500" step="0.1" placeholder="Poids en kg">
 <input id="bodyFat" type="number" min="0" max="100" step="0.1" placeholder="Masse grasse en % (facultatif)">
-<input id="waist" type="number" min="1" step="0.1" placeholder="Tour de taille en cm (facultatif)">
+<input id="waist" type="number" min="1" max="300" step="0.1" placeholder="Tour de taille en cm (facultatif)">
 
 <button id="saveProgress">Enregistrer mes mesures</button>
 </section>
@@ -1674,9 +1674,10 @@ $("saveProgress").onclick=()=>task($("saveProgress"),async()=>{
  const fat=number("bodyFat");
  const waist=number("waist");
 
- if(weight===null||!Number.isFinite(weight)||weight<=0||
+ if(["bodyWeight","bodyFat","waist"].some(id=>$(id).validity.badInput)||
+ weight===null||!Number.isFinite(weight)||weight<1||weight>500||
  (fat!==null&&(!Number.isFinite(fat)||fat<0||fat>100))||
- (waist!==null&&(!Number.isFinite(waist)||waist<=0))){
+ (waist!==null&&(!Number.isFinite(waist)||waist<1||waist>300))){
  throw Error("Vérifie tes mesures.");
  }
 
@@ -1693,12 +1694,16 @@ $("saveProgress").onclick=()=>task($("saveProgress"),async()=>{
  status("Mesures enregistrées.");
 });
 
+let progressRequest76=0;
 async function loadProgress(){
+ const uid=user?.id, request=++progressRequest76;
+ if(!uid)return;
  const data=await read(
  db.from("progress").select("*")
- .eq("user_id",user.id)
- .order("created_at",{ascending:false}).limit(100)
+ .eq("user_id",uid)
+ .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100)
  );
+ if(request!==progressRequest76||user?.id!==uid)return;
 
  const box=$("progressHistory");
  const summary=$("physicalSummary");
@@ -1736,12 +1741,14 @@ async function loadProgress(){
  drawWeight(data.slice().reverse(),graph);
 
  for(const x of data){
- box.appendChild(el("div",
+ const row=el("div",
  new Date(x.created_at).toLocaleString("fr-FR")+
  "\n"+x.weight+" kg"+
  (x.body_fat!=null?" · "+x.body_fat+" % MG":"")+
  (x.waist!=null?" · "+x.waist+" cm":""),
- "entry"));
+ "entry");
+ attachProgress76(row,x,uid);
+ box.appendChild(row);
  }
 }
 
@@ -2296,7 +2303,10 @@ async function invalidateMemoryV3(exercise, type) {
   );
 }
 
+let setsRequest76=0;
 loadSets = async function() {
+  const uid=user?.id,request=++setsRequest76;
+  if(!uid)return;
   const data = await read(
     db.from("training_sets").select("*")
       .eq("user_id", user.id)
@@ -2304,6 +2314,7 @@ loadSets = async function() {
       .limit(100)
   );
 
+  if(user?.id!==uid||request!==setsRequest76)return;
   const box = $("setsHistory");
   box.replaceChildren();
 
@@ -2369,58 +2380,34 @@ loadSets = async function() {
   refreshMemoryV3();
 };
 
-const originalLoadProgressV3 = loadProgress;
-
-loadProgress = async function() {
-  await originalLoadProgressV3();
-
-  const data = await read(
-    db.from("progress").select("*")
-      .eq("user_id", user.id)
-      .order("created_at", {ascending:false})
-      .limit(100)
-  );
-
-  const rows = $("progressHistory").querySelectorAll(".entry");
-
-  data.forEach((x,i) => {
-    if (!rows[i]) return;
-
-    addButton(rows[i], "Modifier cette mesure", async () => {
-      const update = {
-        weight: editNumberV3(
-          "Poids (kg)", x.weight, 1, 500
-        ),
-        body_fat: editNumberV3(
-          "Masse grasse (%)", x.body_fat, 0, 100, false, true
-        ),
-        waist: editNumberV3(
-          "Tour de taille (cm)", x.waist, 1, 300, false, true
-        )
-      };
-
-      await read(
-        db.from("progress").update(update)
-          .eq("id", x.id)
-          .eq("user_id", user.id)
-      );
-
-      await loadProgress();
-    });
-
-    addButton(rows[i], "Supprimer cette mesure", async () => {
-      if (!confirm("Supprimer définitivement cette mesure ?")) return;
-
-      await read(
-        db.from("progress").delete()
-          .eq("id", x.id)
-          .eq("user_id", user.id)
-      );
-
-      await loadProgress();
-    }, "danger");
+// Les commandes et la mesure affichée proviennent de la même ligne.
+function attachProgress76(row,x,uid){
+  function check(){
+    if(!row.isConnected || user?.id!==uid || x.user_id!==uid || x.id==null)
+      throw Error("Mesure indisponible. Rouvre ton historique.");
+  }
+  async function save(query){
+    check();
+    const rows=await read(query.eq("id",x.id).eq("user_id",uid).select("id"));
+    if(user?.id!==uid)return;
+    await loadProgress();
+    if(!rows?.length)throw Error("Cette mesure n’existe plus. Historique actualisé.");
+  }
+  addButton(row,"Modifier cette mesure",async()=>{
+    check();
+    const update={
+      weight:editNumberV3("Poids (kg)",x.weight,1,500),
+      body_fat:editNumberV3("Masse grasse (%)",x.body_fat,0,100,false,true),
+      waist:editNumberV3("Tour de taille (cm)",x.waist,1,300,false,true)
+    };
+    await save(db.from("progress").update(update));
   });
-};
+  addButton(row,"Supprimer cette mesure",async()=>{
+    check();
+    if(!confirm("Supprimer définitivement la mesure de "+x.weight+" kg du "+new Date(x.created_at).toLocaleString("fr-FR")+" ?"))return;
+    await save(db.from("progress").delete());
+  },"danger");
+}
 
 // DETECTION DES EXERCICES SELECTIONNES
 
@@ -3682,6 +3669,7 @@ function metricV4(box,title,amount,detail="") {
 }
 
 async function rowsV4(table,fields,start,end) {
+  const uid=user.id;
 
   const result = [];
   const pageSize = 500;
@@ -3691,7 +3679,7 @@ async function rowsV4(table,fields,start,end) {
     const page = await read(
       db.from(table)
         .select(fields)
-        .eq("user_id",user.id)
+        .eq("user_id",uid)
         .gte("created_at",start.toISOString())
         .lt("created_at",end.toISOString())
         .order("created_at")
@@ -3699,6 +3687,7 @@ async function rowsV4(table,fields,start,end) {
         .range(offset,offset+pageSize-1)
     );
 
+    if(user?.id!==uid)return [];
     result.push(...page);
 
     if(page.length<pageSize) break;
@@ -3730,7 +3719,7 @@ async function loadNutritionV4() {
 
   if(!user) return;
 
-  const request = ++nutritionRequestV4;
+  const uid=user.id, request = ++nutritionRequestV4;
   const period = Number(nutritionPeriodV4.value);
   const {start,end} = boundsV4(period);
   const box = nutritionContentV4;
@@ -3745,7 +3734,7 @@ async function loadNutritionV4() {
       start,end
     );
 
-    if(request!==nutritionRequestV4) return;
+    if(request!==nutritionRequestV4||user?.id!==uid) return;
 
     const days = groupDaysV4(rows);
 
@@ -3846,7 +3835,7 @@ async function loadNutritionV4() {
 
   }catch(e){
 
-    if(request===nutritionRequestV4){
+    if(request===nutritionRequestV4&&user?.id===uid){
       box.textContent="Erreur : "+e.message;
     }
 
@@ -3965,7 +3954,7 @@ async function loadPhysicalV4(){
 
   if(!user) return;
 
-  const request=++physicalRequestV4;
+  const uid=user.id, request=++physicalRequestV4;
   const period=Number(physicalPeriodV4.value);
   const {start,end}=boundsV4(period);
   const box=physicalContentV4;
@@ -3984,7 +3973,7 @@ async function loadPhysicalV4(){
       start,end
     );
 
-    if(request!==physicalRequestV4) return;
+    if(request!==physicalRequestV4||user?.id!==uid) return;
 
     const days=groupDaysV4(rows);
 
@@ -4087,7 +4076,7 @@ async function loadPhysicalV4(){
 
   }catch(e){
 
-    if(request===physicalRequestV4){
+    if(request===physicalRequestV4&&user?.id===uid){
       box.textContent="Erreur : "+e.message;
     }
 
@@ -6699,9 +6688,10 @@ function showSessionAnalysisV55(box, result) {
 
 let historyLimitV55 = 30;
 
+let sessionsRequest76=0;
 async function loadSessionHistoryV55() {
-
-  if (!user) return;
+  const uid=user?.id,request=++sessionsRequest76;
+  if(!uid)return;
 
   const sessions = await read(
     db.from("training_sessions")
@@ -6713,6 +6703,7 @@ async function loadSessionHistoryV55() {
       })
       .limit(historyLimitV55)
   );
+  if(user?.id!==uid||request!==sessionsRequest76)return;
 
   historyListV55.replaceChildren();
 
@@ -23926,7 +23917,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     const unit=metric==="fat"?"pt":measures[metric][1];
     for(const n of [7,30]){
       const ch=trend519(samples,metric,n);
-      chart.append(line("Moyenne sur "+n+" j",ch.delta===null?"Données insuffisantes":signed(ch.delta,unit)));
+      chart.append(line("Écart des moyennes sur "+n+" j",ch.delta===null?"Données insuffisantes":signed(ch.delta,unit)));
     }
     chart.append(el("small","Écarts des moyennes sur 7 et 30 jours avec les périodes précédentes de même durée. Deux jours mesurés minimum par période."));
     body.append(chart);
@@ -24904,6 +24895,10 @@ function targets70(parent,signal,kg,reps,unit){
  btn.onclick=()=>{if(w!=null)kg.value=w;reps.value=signal.reps;btn.textContent="Cible appliquée · modifiable"};
  card.append(btn);parent.append(card);
 }
+function seriesTarget76(saved,target){
+  const next=Math.max(saved,target)+1;
+  return {reached:saved>=target,nextTarget:next<=30?next:null};
+}
 function gym524(box,w,snapshot,workouts,priorities){
   const i=w.current_exercise_index,ex=w.planned_exercises[i];
   const history=history524(snapshot,workouts,w);
@@ -24928,11 +24923,12 @@ function gym524(box,w,snapshot,workouts,priorities){
     p.steady70=!!(w.adjust62?.steady&&w.feel524?.[i]!=="normal"||sportReportV515(history).deload);
     p.count=w.volume524?.[i]??p.count;
     const unit=ex.weight_type==="per_dumbbell"?"kg / haltère":ex.weight_type==="bodyweight"?"Lest · kg":"Charge · kg";
+    const {reached,nextTarget}=seriesTarget76(done.length,p.count);
     const title=el("div",undefined,"head524");
     title.append(el("small",(p.priority?"PRIORITÉ · ":"")+(p.muscles.join(" + ")||"EXERCICE")+"   ·   "+(i+1)+" / "+w.planned_exercises.length),
-      el("h2",ex.name),el("p","Série "+(done.length+1)+" / "+p.count+"   ·   "+p.low+"–"+p.high+" rép.   ·   RIR "+p.rir));
+      el("h2",ex.name),el("p",reached?"Objectif atteint · "+done.length+(done.length===1?" série enregistrée":" séries enregistrées"): "Série "+(done.length+1)+" / "+p.count+"   ·   "+p.low+"–"+p.high+" rép.   ·   RIR "+p.rir));
     const recovery=pause67(recovery527(ex,memory),p);
-    if(!p.blocked)title.append(el("small","Repos prévu · "+time527(recovery.seconds)+" · "+recovery.source));
+    if(!p.blocked&&!reached)title.append(el("small","Repos prévu · "+time527(recovery.seconds)+" · "+recovery.source));
     target530(title,ex.name);
     panel.append(title,guide531(ex));
     if(w.adjust62&&w.feel524?.[i]==null&&!p.blocked){
@@ -24981,7 +24977,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     panel.append(feelBox);
     const info=el("div",undefined,"info524");
     const difficult=last&&(last.difficulty==="hard"||last.rir!=null&&last.rir<p.rir||last.reps<p.low);
-    const signal=live70(p,ex,done,history,w.cycle70,feel);
+    const signal=reached||p.blocked?null:live70(p,ex,done,history,w.cycle70,feel);
     const weight=p.blocked?null:last?.weight_kg??signal?.weight??p.weight;
     if(w.cycle70)info.append(el("small","S"+w.cycle70.week+" · "+w.cycle70.name));
     info.append(el("strong",weight==null?"Charge à revoir":(last?"Dernière série · ":"Suggestion · ")+weight+" kg"+(ex.weight_type==="per_dumbbell"?" par haltère":ex.weight_type==="bodyweight"?" de lest":"")),
@@ -24991,7 +24987,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     const track=historyCard70(ex,history,w.cycle70);
     if(track)info.append(track);
     panel.append(info);
-    if(!p.blocked){
+    if(!p.blocked&&!reached){
       const fields=el("div",undefined,"fields524");
       const field=(name,v,max,step)=>{
         const label=el("label",name),input=el("input");
@@ -25034,14 +25030,14 @@ function gym524(box,w,snapshot,workouts,priorities){
     }
     const actions=el("details");
     actions.append(el("summary","Gérer cet exercice"));
-    if(!p.blocked&&p.count<30)offlineButtonV58(actions,"Ajouter une série à l’objectif",()=>commit524(w,d=>{
-      d.volume524??={};d.volume524[i]=p.count+1;
+    if(!p.blocked&&nextTarget!==null)offlineButtonV58(actions,"Ajouter une série à l’objectif",()=>commit524(w,d=>{
+      d.volume524??={};d.volume524[i]=nextTarget;
     }),"secondary");
     if(!done.length){
       addOfflineAlternativesV587(actions,i,ex);
       if(otherExercise72(w,i)>=0)offlineButtonV58(actions,"Reporter",async()=>{await deferOfflineExerciseV58(i);await renderOfflineTrainingV58();},"secondary");
     }
-    offlineButtonV58(actions,done.length?"Terminer cet exercice maintenant":"Passer cet exercice",()=>commit524(w,d=>advance524(d,i,done.length?"completed":"skipped")),"secondary");
+    offlineButtonV58(reached?panel:actions,done.length?"Terminer cet exercice maintenant":"Passer cet exercice",()=>commit524(w,d=>advance524(d,i,done.length?"completed":"skipped")),"secondary");
     panel.append(actions);
     extras65(panel,w,history,snapshot,priorities);
   }else{
