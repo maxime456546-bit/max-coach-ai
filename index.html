@@ -939,6 +939,10 @@ $("generateGoals").onclick=()=>task($("generateGoals"),generateGoals);
 // TABLEAU DE BORD JOURNALIER
 
 let dailyRequestV518=0;
+function normalizeMeal74(r){
+  return {...r, proteins:r.proteins ?? r.protein ?? null, fats:r.fats ?? r.fat ?? null};
+}
+
 async function loadDaily(){
   const day=value("selectedDate"), uid=user?.id;
   const seq=++dailyRequestV518;
@@ -959,7 +963,7 @@ async function loadDaily(){
   }
   try{
     const rows=await read(
-      db.from("meals").select(nutrients.join(","))
+      db.from("meals").select([...nutrients,"protein","fat"].join(","))
         .eq("user_id",uid)
         .gte("created_at",start.toISOString())
         .lt("created_at",end.toISOString())
@@ -12437,6 +12441,7 @@ connectionDetailsV5102.append(
 
 // V5.18 — Bilan de la date sélectionnée
 function dailyModelV518(rows, goals, keys) {
+  rows=rows.map(normalizeMeal74);
   const valid = n => n != null && n !== "" && Number.isFinite(Number(n));
   const missing = rows.filter(row => keys.some(k => !valid(row[k]))).length;
   const stats = keys.map(k => {
@@ -16414,6 +16419,8 @@ function journalCardV5112(x) {
 
     }
 
+    update.protein = update.proteins;
+    update.fat = update.fats;
     await read(
       db.from("meals")
         .update(update)
@@ -16629,7 +16636,7 @@ loadMeals = async function() {
 
   }
 
-  journalDataV5112 = data;
+  journalDataV5112 = data.map(normalizeMeal74);
   journalOwnerV517 = account;
   window.dispatchEvent(new Event("journal523"));
 
@@ -18931,6 +18938,7 @@ function mealPicker73(anchor,id,type,changed){
   type.addEventListener("change",refresh);
   date.addEventListener("focus",()=>{date.max=localDate()});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  window.addEventListener("newDay74",refresh);
   window.addEventListener("pageshow",refresh);
   const reset=()=>{custom=false;live=true;refresh()};
   $("logout").addEventListener("click",reset);
@@ -19442,12 +19450,19 @@ async function removeLocalMealV5123(id,owner){
 
 let syncingMealsV5123 = false;
 
-async function syncLocalMealsV5123(){
-
-  if(syncingMealsV5123 || !navigator.onLine){
-    return;
-  }
-
+// Une demande pendant un envoi relit la file après cet envoi.
+let mealTail74=Promise.resolve(), queued74=null;
+function syncLocalMealsV5123(){
+  if(queued74)return queued74;
+  queued74=mealTail74.then(()=>{
+    queued74=null;
+    return flushMeals74();
+  });
+  mealTail74=queued74.catch(()=>{});
+  return queued74;
+}
+async function flushMeals74(){
+  if(!navigator.onLine)return;
   syncingMealsV5123 = true;
 
   let count = 0;
@@ -20441,6 +20456,13 @@ function pendingNutritionV5124(){
 
 let batchRunningV5124 = false;
 
+window.addEventListener("newDay74",()=>{
+  if(!user?.id || journalOwnerV517!==user.id)return;
+  renderJournalV5112();
+  updateBatchNutritionV5124();
+  window.dispatchEvent(new Event("journal523"));
+});
+
 function updateBatchNutritionV5124(){
 
   const pending = pendingNutritionV5124();
@@ -20452,20 +20474,20 @@ function updateBatchNutritionV5124(){
     pending.older.length;
 
   const todaySize =
-    Math.min(10,pending.today.length);
+    selectBatch74(pending.today).length;
 
   const allSize =
-    Math.min(10,pending.all.length);
+    selectBatch74(pending.all).length;
 
   $("batchTodayV5124").textContent =
     todaySize > 0
     ? "✨ Analyser "+todaySize+" repas du jour"
-    : "Aucun repas du jour en attente";
+    : pending.today.length ? "Description trop longue · analyse individuelle" : "Aucun repas du jour en attente";
 
   $("batchAllV5124").textContent =
     allSize > 0
     ? "✨ Analyser "+allSize+" repas en attente"
-    : "Tous les repas sont analysés";
+    : pending.all.length ? "Description trop longue · analyse individuelle" : "Tous les repas sont analysés";
 
   $("batchTodayV5124").disabled =
     !user ||
@@ -20531,26 +20553,7 @@ async function analyzeBatchV5124(scope){
 
     // Un seul lot par clic
 
-    const selected = [];
-
-    let totalLength = 0;
-
-    for(const meal of available){
-
-      if(selected.length >= 10)break;
-
-      const length =
-        JSON.stringify({
-          id:meal.id,
-          description:meal.description
-        }).length + 2;
-
-      if(totalLength + length > 29000)break;
-
-      selected.push(meal);
-
-      totalLength += length;
-    }
+    const selected = selectBatch74(available);
 
     if(!selected.length){
 
@@ -20711,6 +20714,19 @@ async function analyzeBatchV5124(scope){
   }
 }
 
+
+function selectBatch74(available){
+  const selected=[], encoder=new TextEncoder();
+  let budget=29000;
+  for(const meal of available){
+    const size=encoder.encode(JSON.stringify({id:meal.id,description:meal.description})).length+2;
+    if(size>budget)continue;
+    selected.push(meal);
+    budget-=size;
+    if(selected.length===10)break;
+  }
+  return selected;
+}
 
 // BOUTONS D'ANALYSE
 
@@ -23266,6 +23282,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #a7d5ff;outline-off
       if(user)date.dispatchEvent(new Event("change",{bubbles:true}));
     }
     syncDayV518();
+    window.dispatchEvent(new Event("newDay74"));
   }
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)rollDay();});
   setInterval(()=>{if(!document.hidden)rollDay();},60000);
