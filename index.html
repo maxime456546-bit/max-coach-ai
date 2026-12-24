@@ -15728,7 +15728,7 @@ mealOptionsV511.forEach(([name, icon, color]) => {
   button.appendChild(el("span", name));
 
   button.onclick = () => {
-
+    if($("mealType").disabled)return;
     $("mealType").value = name;
 
     $("mealType").dispatchEvent(
@@ -16489,6 +16489,7 @@ function renderJournalV5112() {
       new Date(x.created_at)
     );
 
+    if(/^\d{4}-/.test(journalPeriodV5112))return date===journalPeriodV5112;
     if (journalPeriodV5112 === "today") {
       return date === today;
     }
@@ -18896,6 +18897,80 @@ document.title = "Max coach IA";
 // ==========================================
 
 let pendingMealV5123 = null;
+function mealStamp73(day,time,now=new Date()){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day>localDate(now))
+    throw Error("Choisis aujourd’hui ou un jour passé.");
+  if(day===localDate(now))return now.toISOString();
+  const stamp=new Date(day+"T"+time+":00");
+  if(!/^\d\d:\d\d$/.test(time)||!Number.isFinite(+stamp)||localDate(stamp)!==day||stamp.toTimeString().slice(0,5)!==time)
+    throw Error("Vérifie la date et l’heure du repas.");
+  return stamp.toISOString();
+}
+function mealPicker73(anchor,id,type,changed){
+  const box=el("fieldset",undefined,"mealDate73"),date=el("input"),time=el("input");
+  const title=el("legend","Date du repas"),today=el("button","Aujourd’hui"),yesterday=el("button","Hier");
+  date.type="date";date.id=id;date.setAttribute("aria-label","Date du repas");
+  time.type="time";time.id=id+"Time";time.setAttribute("aria-label","Heure du repas");
+  today.type=yesterday.type="button";
+  const clock=el("label","Heure du repas");clock.append(time);
+  box.append(title,today,yesterday,date,clock);anchor.before(box);
+  let live=true,custom=false;
+  const previous=()=>{const d=new Date();d.setDate(d.getDate()-1);return localDate(d)};
+  function refresh(){
+    date.max=localDate();
+    if(live)date.value=date.max;
+    clock.hidden=!date.value||date.value===date.max;
+    if(!custom)time.value=({"Petit-déjeuner":"08:00","Déjeuner":"12:30","Collation":"16:00","Dîner":"20:00"})[type.value]||"12:00";
+    today.setAttribute("aria-pressed",String(date.value===date.max));
+    yesterday.setAttribute("aria-pressed",String(date.value===previous()));
+  }
+  function choose(day){live=day===localDate();date.value=day;changed();refresh()}
+  today.onclick=()=>choose(localDate());yesterday.onclick=()=>choose(previous());
+  date.oninput=()=>choose(date.value);date.onchange=()=>choose(date.value);
+  time.onchange=time.oninput=()=>{custom=true;changed()};
+  type.addEventListener("change",refresh);
+  date.addEventListener("focus",()=>{date.max=localDate()});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  window.addEventListener("pageshow",refresh);
+  const reset=()=>{custom=false;live=true;refresh()};
+  $("logout").addEventListener("click",reset);
+  refresh();
+  return {reset,lock:v=>box.disabled=v,stamp:()=>{refresh();return mealStamp73(date.value,time.value)}};
+}
+const dateStyle73=el("style");
+dateStyle73.textContent=`
+.mealDate73{border:none;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;margin:0 0 14px;padding:0;color:inherit}
+.mealDate73 legend{padding:0 0 6px;font-size:13px;font-weight:650}
+body .mealDate73 button,body .mealDate73 input{min-width:0;width:100%;margin:0;box-sizing:border-box;height:42px;padding:6px 9px;border-radius:12px;border:1px solid #ffffff26;background:#111827;color:#e5e9f4;font-size:14px;color-scheme:dark}
+body .mealDate73 button[aria-pressed=true]{color:#ffbf7f;background:#ffb66d17;border-color:#ffb66d80}
+.mealDate73 label:not([hidden]){display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;font-size:14px;margin:2px 0}
+.mealDate73 label[hidden]{display:none!important}
+body .mealDate73 label input{width:128px}
+@media(max-width:410px){.mealDate73{grid-template-columns:1fr 1fr}.mealDate73>input{grid-column:1/-1}}
+`;
+document.head.append(dateStyle73);
+const mealDay73=mealPicker73(mealChoicesV511,"mealDay73",$("mealType"),()=>{pendingMealV5123=null});
+const journalDay73=el("button");journalDay73.type="button";
+journalDay73.style.gridColumn="1/-1";
+$("logout").addEventListener("click",()=>{
+  if(journalPeriodV5112===journalDay73.dataset.period)journalPeriodV5112="7";
+  journalDay73.remove();
+});
+journalDay73.onclick=()=>{journalPeriodV5112=journalDay73.dataset.period;renderJournalV5112()};
+function savedDay73(record){
+  const day=localDate(new Date(record.created_at));
+  mealDay73.reset();
+  if(day===localDate()){
+    if(journalPeriodV5112===journalDay73.dataset.period)journalPeriodV5112="today";
+  }else{
+    journalDay73.textContent=new Date(record.created_at).toLocaleDateString("fr-FR",{dateStyle:"full"});
+    journalDay73.dataset.period=journalPeriodV5112=day;
+    journalFiltersV5112.append(journalDay73);
+  }
+  renderJournalV5112();
+  return day===localDate()?"":" · "+new Date(record.created_at).toLocaleDateString("fr-FR");
+}
+
 
 function mealErrorMessageV5123(error){
 
@@ -18956,8 +19031,9 @@ $("analyzeMeal").onclick=()=>task(
       throw Error("Connexion requise.");
     }
 
+    const stamp73=mealDay73.stamp();
     resetAnalysis();
-
+    mealDay73.lock(true);
     $("meal").disabled = true;
     $("mealType").disabled = true;
     $("saveMeal").disabled = true;
@@ -19006,7 +19082,7 @@ $("analyzeMeal").onclick=()=>task(
             user_id:user.id,
             meal_type:value("mealType"),
             description:description,
-            created_at:new Date().toISOString(),
+            created_at:stamp73,
             calories:null,
             proteins:null,
             carbs:null,
@@ -19032,6 +19108,7 @@ $("analyzeMeal").onclick=()=>task(
           return;
         }
 
+        const dateNote=savedDay73(pendingMealV5123);
         pendingMealV5123 = null;
 
         $("meal").value = "";
@@ -19044,7 +19121,7 @@ $("analyzeMeal").onclick=()=>task(
         $("mealStatus").textContent =
           "⏳ " + message +
           " Repas enregistré. " +
-          "Analyse en attente dans ton journal.";
+          "Analyse en attente dans ton journal."+dateNote;
 
         try{
 
@@ -19094,6 +19171,7 @@ $("analyzeMeal").onclick=()=>task(
 
     }finally{
 
+      mealDay73.lock(false);
       $("meal").disabled = false;
       $("mealType").disabled = false;
       $("saveMeal").disabled = false;
@@ -19666,6 +19744,7 @@ nutritionPanelV5123.appendChild(
   offlineMealTypeV5123
 );
 
+const offlineDay73=mealPicker73(offlineMealTypeV5123,"offlineDay73",offlineMealTypeV5123,()=>{});
 const offlineMealTextV5123 = el("textarea");
 
 offlineMealTextV5123.placeholder =
@@ -19803,6 +19882,7 @@ offlineMealSaveV5123.onclick = async()=>{
     return;
   }
 
+  offlineDay73.lock(true);
   offlineMealSaveV5123.disabled = true;
 
   try{
@@ -19814,7 +19894,7 @@ offlineMealSaveV5123.onclick = async()=>{
       user_id:accountId,
       meal_type:offlineMealTypeV5123.value,
       description,
-      created_at:new Date().toISOString(),
+      created_at:offlineDay73.stamp(),
       calories:null,
       proteins:null,
       carbs:null,
@@ -19827,6 +19907,7 @@ offlineMealSaveV5123.onclick = async()=>{
     if(local){for(const k of nutrients)record[k]=local[k];record.protein=local.proteins;record.fat=local.fats;record.nutrition_source="food_library";record.local_request_group=record.id;}
     await storeLocalMealV5123(record);
 
+    offlineDay73.reset();
     offlineMealTextV5123.value = "";
     offlineFoodPreviewV5125.textContent="";
 
@@ -19834,7 +19915,7 @@ offlineMealSaveV5123.onclick = async()=>{
       "#72dfb3";
 
     offlineMealStatusV5123.textContent =
-      "✓ Repas sauvegardé sur ton appareil."+(local?" Calcul local effectué.":" Analyse en attente.");
+      "✓ Repas du "+new Date(record.created_at).toLocaleDateString("fr-FR")+" sauvegardé sur ton appareil."+(local?" Calcul local effectué.":" Analyse en attente.");
 
     await renderOfflineMealsV5123();
 
@@ -19853,6 +19934,7 @@ offlineMealSaveV5123.onclick = async()=>{
       error.message;
 
   }finally{
+    offlineDay73.lock(false);
 
     offlineMealSaveV5123.disabled = false;
   }
@@ -20053,7 +20135,7 @@ $("saveMeal").onclick = ()=>task(
 
       created_at:
         pendingMealV5123?.created_at ||
-        new Date().toISOString(),
+        mealDay73.stamp(),
 
       calories:null,
       proteins:null,
@@ -20096,6 +20178,7 @@ $("saveMeal").onclick = ()=>task(
     }
 
     pendingMealV5123 = record;
+    mealDay73.lock(true);
 
     $("meal").disabled = true;
     $("mealType").disabled = true;
@@ -20107,6 +20190,7 @@ $("saveMeal").onclick = ()=>task(
 
       await storeLocalMealV5123(record);
 
+      const dateNote=savedDay73(record);
       pendingMealV5123 = null;
 
       $("meal").value = "";
@@ -20158,7 +20242,9 @@ $("saveMeal").onclick = ()=>task(
           "Synchronisation ultérieure.";
       }
 
+      $("mealStatus").textContent+=dateNote;
     }finally{
+      mealDay73.lock(false);
 
       $("meal").disabled = false;
       $("mealType").disabled = false;
