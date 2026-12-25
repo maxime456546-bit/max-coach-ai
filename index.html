@@ -27298,14 +27298,14 @@ html body #dashboard #page-nutrition>section:has(#meal){background:radial-gradie
       Array.from({length:42},()=>'<circle cx="'+Math.round(random()*800)+'" cy="'+Math.round(random()*73)+'" r="'+(random()>.8?1.5:.85)+'" fill="white" opacity=".6"/>').join("")+
       '<circle class="orb77" cx="622" cy="81" r="36" fill="'+fill("sun")+'"/>'+
       '<path d="M532 44q6 0 10 5 4-5 10-5m-51 16q5 0 8 4 3-4 8-4m46-35q4 0 7 3 3-3 7-3" stroke="#382c65" fill="none" stroke-width="2"/>'+
-      layers.map((pts,i)=>'<path fill="'+["#8b72b5","#685ba1","#434286","#2a2a60"][i]+'" d="'+ridge(pts,6-i)+'"/>').join("")+
+      layers.map((pts,i)=>'<path class="ridge78-'+i+'" fill="'+["#8b72b5","#685ba1","#434286","#2a2a60"][i]+'" d="'+ridge(pts,6-i)+'"/>').join("")+
       '<path d="M0 159H800V220H0Z" fill="'+fill("water")+'"/>'+
       Array.from({length:50},()=>'<rect x="'+Math.round(552+random()*112)+'" y="'+Math.round(160+random()*53)+'" width="'+Math.round(random()*52)+'" height="1" fill="#ffe1b9" opacity=".53"/>').join("")+
-      '<path d="M0 96L315 111 432 156 591 187 681 213 702 220H0Z M800 139L740 162 666 180 800 196Z" fill="#171c42"/>'+
+      '<path d="M0 96L315 111 432 156 591 187 681 213 702 220H0Z M800 139L740 162 666 180 800 196Z" class="pine78" fill="#171c42"/>'+
       Array.from({length:69},(_,j)=>{
         const x=j<40?320+j*6:690+(j-40)*4,y=x<600?Math.round(149+(x-320)*.206):Math.round(181-(x-690)*.35);
         const h=Math.round(7+random()*Math.abs(x-610)*.19);
-        return '<path transform="translate('+x+' '+y+') scale('+(h/40).toFixed(2)+')" fill="#171c42" d="M0-40L-5-23H-3L-8-12H-5L-10 3H10L5-12H8L3-23H5Z"/>';
+        return '<path transform="translate('+x+' '+y+') scale('+(h/40).toFixed(2)+')" class="pine78" fill="#171c42" d="M0-40L-5-23H-3L-8-12H-5L-10 3H10L5-12H8L3-23H5Z"/>';
       }).join("")+'</svg>';
     return bg;
   }
@@ -27330,6 +27330,95 @@ html body #dashboard #page-nutrition>section:has(#meal){background:radial-gradie
   light();document.addEventListener("visibilitychange",light);setInterval(light,60000);
 })();
 </script>
+<style>
+/* V7.8 · Lumière du jour */
+html.light528{
+ --bg528:#f2f6f9;--card528:#fff;--field528:#f5f8fb;--soft528:#ebf2f6;
+ --txt528:#102c40;--dim528:#506678;--edge528:#193c5817;--line528:#cbd9e2;
+ --line77:#234a6717;--glint77:#7edbd422;--hit528:#006960;--track529:#e8eff3;
+ --surface529:linear-gradient(145deg,#fff,#fdfeff);
+ --action77:linear-gradient(110deg,#00756d,#006976 60%,#095879);--on77:white;
+ --rim529:inset 0 1px 0 white,0 2px 4px #20426505,0 10px 24px #2042650a;
+ --shadow528:0 6px 20px #2042650b;--muted518:#516a7b;--edge518:#dae5ec
+}
+html.light528 body{
+ background:radial-gradient(ellipse 740px 490px at 95% -100px,#c6ece7a8,transparent),
+ radial-gradient(ellipse 760px 620px at 5% -140px,#cfe7f8,transparent),var(--bg528)
+}
+html.light528 #dashboard #page-home{--premium-accent:#006960}
+html.light528 #dashboard #page-sport{--premium-accent:#145c94}
+html.light528 #dashboard #page-nutrition{--premium-accent:#994511}
+html.light528 #dashboard #page-profile{--premium-accent:#973b63}
+html.light528 body header #look528{background:#ffffffcc;box-shadow:0 3px 12px #1646550d;border:1px solid #fff}
+html.light528 header .brandTextV510 small{color:#405c70;font-weight:550}
+html.light528 #dashboard .page>section,html.light528 #dashboard .page>details.entry,html.light528 body #login,
+html.light528 body #dashboard #page-home #day518{
+ background:var(--surface529)!important;border-color:var(--line77)!important;box-shadow:var(--rim529)
+}
+html.light528 #dashboard .page>section>h2,html.light528 #dashboard .page #ready62 h3,
+html.light528 #dashboard .page #health61 h2,html.light528 #dashboard .page .homeHeadingV512{color:var(--txt528)!important}
+html.light528 body #dashboard .page :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select),
+html.light528 body #login input{background:#f7fafc;border:1px solid #cddce5;box-shadow:none}
+html.light528 body :is(textarea,input,select):focus-visible{outline:2px solid #09877e!important;outline-offset:1px}
+html.light528 body #login #connect,html.light528 body #dashboard :is(#saveProgress,#generateGoals,#weeklyReview,#askCoach,#analyzeMeal,#saveMeal){
+ box-shadow:inset 0 1px 0 #ffffff35,0 6px 13px #00675d22
+}
+/* Même relief et mêmes repères, sous une lumière plus chaude. */
+html.light528 body :is(#login,#greet529) .scene77 svg{filter:none}
+html.light528 .scene77 [id$="sky"] stop:first-child{stop-color:#86cfee}
+html.light528 .scene77 [id$="sky"] stop:last-child{stop-color:#fff1cf}
+html.light528 .scene77 [id$="water"] stop:first-child{stop-color:#fff5cb}
+html.light528 .scene77 [id$="water"] stop:last-child{stop-color:#4bc0ba}
+html.light528 .scene77 [id$="glow"] stop{stop-color:#ffdc94}
+html.light528 .scene77 [id$="sun"] stop:first-child{stop-color:#fffef0}
+html.light528 .scene77 [id$="sun"] stop:last-child{stop-color:#fff3be}
+html.light528 .scene77 circle:not(.orb77){display:none}
+html.light528 .scene77 .ridge78-0{fill:#95bdd0}
+html.light528 .scene77 .ridge78-1{fill:#70a9b5}
+html.light528 .scene77 .ridge78-2{fill:#438e99}
+html.light528 .scene77 .ridge78-3{fill:#236a79}
+html.light528 .scene77 .pine78{fill:#11495b}
+html.light528 body #dashboard #greet529{background:#e2f4fb;border-color:#ffffffbd}
+html.light528 #greet529 .scene77:after{background:linear-gradient(95deg,#effaff 1%,#ecf9ffff 15%,#e6f7fae6 34%,#f2fcff80 54%,transparent 73%)}
+html.light528 body #dashboard #greet529 strong{max-width:57%;color:#0d364c;text-shadow:0 1px 8px #f4ffffad;line-height:1.13}
+html.light528 body #dashboard .page .quick518 button.secondary{background:#fff!important;box-shadow:var(--rim529);border-color:#25476714!important;gap:6px;padding:5px}
+html.light528 #dashboard .quick518 button:nth-child(1){--icon78:#a54916;--tint78:#fff0dd}
+html.light528 #dashboard .quick518 button:nth-child(2){--icon78:#1b65ac;--tint78:#e5f1ff}
+html.light528 #dashboard .quick518 button:nth-child(3){--icon78:#00736c;--tint78:#def7ef}
+html.light528 body #dashboard .page .quick518 button.secondary svg{background:var(--tint78);color:var(--icon78)!important;width:30px;height:30px;border-radius:10px;padding:5px;box-sizing:border-box}
+html.light528 body #dashboard #day518 .ring518{--ink:#ee683a;--end529:#ffb739;background:radial-gradient(closest-side,#fff5e3,white)}
+html.light528 body #dashboard #day518 .ring518:after{border-color:#f6cb9c}
+html.light528 #dashboard #day518 .energy518 small{color:#91461d!important}
+html.light528 #dashboard #day518 .energy518 span,html.light528 #dashboard #day518 .row518>span:last-child{color:var(--dim528)!important}
+html.light528 #dashboard #day518 .row518>span:first-child{color:color-mix(in srgb,var(--ink) 65%,#102334)!important;font-weight:650}
+html.light528 #dashboard #day518 .mode518{color:var(--hit528)}
+html.light528 body #dashboard .page .jump518{background:#dfeaf1b0;box-shadow:inset 0 1px 3px #2645620a;border:1px solid #d5e1e9}
+html.light528 body #dashboard .page .jump518 button.secondary{background:#ffffffef!important;box-shadow:0 1px 3px #2139570d}
+html.light528 #dashboard .page .jump518 button.secondary:is(:hover,:focus-visible){color:var(--premium-accent)!important;background:white!important}
+html.light528 body #dashboard .page .mealDate73 button[aria-pressed=false]{background:white;border-color:#cedce4}
+html.light528 #dashboard #page-nutrition .mealChoiceV511:not(.active){background:#fff9f2!important;border:1px solid #efe2d6!important}
+html.light528 #dashboard #page-nutrition .mealChoiceV511.active{background:#ffead2!important}
+html.light528 body #dashboard #page-sport #unifiedTrainingButtonV581{background:linear-gradient(115deg,#1166a6,#175493);color:#fff;box-shadow:0 5px 15px #15559421}
+html.light528 #page-sport .days519 button b:first-child{background:#e5f1ff!important}
+html.light528 #page-sport .days519 button[aria-pressed=true] b:first-child{background:#175c98!important;color:white!important}
+html.light528 #dashboard #page-sport .wave77{filter:saturate(1.3) brightness(.77)}
+html.light528 #dashboard #health61 .night66{background:linear-gradient(115deg,#eef8ff,#efefff);border-color:#dde7f4;color:#354580}
+html.light528 #dashboard #health61 .night66 h3{color:#242f63!important}
+html.light528 #dashboard #health61 .night66:before{box-shadow:inset -10px -7px 0 #706dca}
+html.light528 #dashboard #health61 .grid61 button:not([aria-pressed=true]){background:var(--field528)!important;border:1px solid var(--edge528)!important}
+html.light528 #dashboard #health61 .grid61 button strong{color:var(--txt528)}
+html.light528 #dashboard #page-coach #askCoach{background:linear-gradient(115deg,#5a4bbb,#48419f)!important}
+html.light528 #dashboard #page-coach .prompts518 button{background:#f1effe!important;color:#51409a!important}
+html.light528 #dashboard #coachAnswer:empty{display:none}
+html.light528 body #dashboard #navigation{background:#fffffffa;box-shadow:0 6px 26px #1c3e561c,0 1px 4px #1c3e560a;border:1px solid #dae5ed}
+html.light528 body #dashboard #navigation button.selected{background:#def5f0;color:#00665f}
+html.light528 body #dashboard #navigation #plus528{box-shadow:0 4px 12px #00585a30}
+html.light528 #sheet528 .item528{background:#f3f8fa;border:1px solid var(--edge528)}
+@media(max-width:365px){
+ html.light528 body #dashboard .page .quick518 button.secondary svg{height:24px;width:24px;padding:3px}
+ html.light528 body #dashboard .page .quick518 button.secondary{gap:3px}
+}
+</style>
 </body>
 </html>
 
