@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict"),html=require("fs").readFileSync("index.html","utf8");
+const {review80,extend80,reps80,loadLabel80}=new Function("localDate",html.slice(html.indexOf("function reps80"),html.indexOf("function renderProgram("))+"return {review80,extend80,reps80,loadLabel80}")(d=>d.toISOString().slice(0,10));
+const date="2026-01-03",ex=name=>({name,sets:3,reps_min:10,reps_max:10,rest_seconds:120,weight_type:"total"});
+const exercises=["Développé","Tirage","Curl","Extension","Écarté"].map(ex);
+const plan={days:[{name:"A",exercises,append80:{date,after:4}}]};
+const w={name:"A",started_at:date,status:"in_progress",program_day_index:0,planned_exercises:exercises.slice(0,4),sets:[{planned_exercise_index:0,reps:9,weight_kg:35}],current_exercise_index:1,exercise_states:{0:"completed"}};
+const next=extend80(w,plan,date);
+assert.deepEqual(next,{...w,planned_exercises:[...w.planned_exercises,{...exercises[4],extra65:true,volume63:true}]});
+assert.equal(extend80(next,plan,date),null);
+assert.equal(extend80(w,plan,"2026-01-04"),null);
+for(const diff of [{status:"completed"},{sets:[{pain:true}]},{adjust62:{light:true}},{name:"B"},{planned_exercises:exercises.slice(1)}])assert.equal(extend80({...w,...diff},plan,date),null);
+assert.equal(extend80({...w,current_exercise_index:-1},plan,date).current_exercise_index,4);
+assert.equal(reps80(10,10),"10");
+assert.equal(loadLabel80({weight_kg:16,weight_type:"per_dumbbell"}),"16 kg par haltère");
+assert.equal(loadLabel80({weight_kg:0,weight_type:"bodyweight"}),"Poids du corps");
+assert.match(loadLabel80({weight_kg:20,weight_type:"bodyweight"}),/20 kg de lest/);
+assert.equal(review80({exercises}).time,"46 à 51 min estimées");
+assert.equal(review80({exercises:["Curl","Rowing","Hip thrust","Pont fessier"].map(ex)}).warnings.length,2);
