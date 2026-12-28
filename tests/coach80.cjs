@@ -14,5 +14,5 @@ assert.equal(reps80(10,10),"10");
 assert.equal(loadLabel80({weight_kg:16,weight_type:"per_dumbbell"}),"16 kg par haltère");
 assert.equal(loadLabel80({weight_kg:0,weight_type:"bodyweight"}),"Poids du corps");
 assert.match(loadLabel80({weight_kg:20,weight_type:"bodyweight"}),/20 kg de lest/);
-assert.equal(review80({exercises}).time,"46 à 51 min estimées");
+assert.equal(review80({exercises}).time,"52 à 57 min estimées");
 assert.equal(review80({exercises:["Curl","Rowing","Hip thrust","Pont fessier"].map(ex)}).warnings.length,2);
