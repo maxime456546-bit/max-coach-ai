@@ -1168,13 +1168,17 @@ function review80(day){
  day.exercises.forEach((x,i)=>{
    const sets=Number(x.sets),rest=Number(x.rest_seconds??90);
    const sides=/unilateral|bulgare|une jambe|un bras|par cote/.test(names[i])?2:1;
+   // Include setup, ramps on compound lifts and transitions between sides.
+   const compound=/developpe|presse|squat|hip thrust|souleve|rowing|tirage|traction/.test(names[i]);
+   if(compound)seconds+=i===0?240:120;
+   if(sides===2)seconds+=sets*15;
    seconds+=120+sets*3*sides*(Number(x.reps_min)+Number(x.reps_max))/2+Math.max(0,sets-1)*rest;
  });
  const curl=names.findIndex(n=>/curl/.test(n)&&!/leg|ischio/.test(n));
  if(curl>=0&&names.slice(curl+1).some(n=>/rowing|tirage|traction/.test(n)))warnings.push("Le curl précède un tirage. Pense à inverser pour garder de la force au dos.");
  if(names.some(n=>/hip[ -]?thrust/.test(n))&&names.some(n=>/pont fessier|glute bridge/.test(n)))warnings.push("Hip thrust et pont fessier se ressemblent. Vérifie l’intérêt de conserver les deux.");
  const min=Math.round(seconds/60);
- return {time:Number.isFinite(min)?min+" à "+(min+5)+" min estimées":"Durée inconnue",warnings};
+ return {minutes:min,time:Number.isFinite(min)?min+" à "+(min+5)+" min estimées":"Durée inconnue",warnings};
 }
 // Only extend a matching live session. Never reindex an exercise or change a set.
 function extend80(w,plan,today){
@@ -1201,7 +1205,7 @@ function renderProgram(box,data,active=false){
  details.open=di===0;
  const review=review80(day);
  details.appendChild(el("summary",day.name+" · "+day.exercises.length+" exercices · "+review.time));
- details.append(el("small","Échauffement, installation et repos compris. Marge de 5 min, hors attente des machines."));
+ details.append(el("small","Échauffement, montées en charge, installation et repos compris. Marge de 5 min, hors attente des machines."));
  for(const warning of review.warnings)details.append(el("p",warning));
 
  day.exercises.forEach((ex,ei)=>{
@@ -10998,9 +11002,9 @@ async function renderOfflineTrainingV58() {
       if(!box.isConnected||user?.id!==userId||offlineViewV58.hidden)return;
     }
     const cycleRows=history524(savedMemories,workouts,{user_id:userId});
-    const phase=phase70(savedProgram?.program?.program?.cycle70?.from,localDate(),cycleRows,recovery62.weekly67(userId).fatigue);
+    const phase=phase70(savedProgram?.program?.program?.cycle70?.from,localDate(),cycleRows,recovery62.weekly67(userId).fatigue,savedProgram?.program?.program?.cycle70?.weeks);
     const follow=el("input"),trial=el("input"),trialLabel=el("label");
-    const options70=phase?.week===4&&!phase.light?changes70(volume70(days,cycleRows,savedProfile524?.profile?.priority_muscles),phase.fatigue||recovery62.bilan(userId).rule.light):new Map();
+    const options70=(phase?.stage??phase?.week)===4&&!phase.light?changes70(volume70(days,cycleRows,savedProfile524?.profile?.priority_muscles),phase.fatigue||recovery62.bilan(userId).rule.light):new Map();
     function drawTrial(){
       trial.checked=false;trial.type="checkbox";
       const chosen=days[+select.value];
@@ -22895,18 +22899,59 @@ let offlinePreviewSeqV5125=0;
 offlineMealTextV5123.addEventListener("input",async()=>{const seq=++offlinePreviewSeqV5125;try{const account=await offlineAccountV58();const snap=await foodCacheReadV5125(account);const result=calculateMealV5125(offlineMealTextV5123.value,snap?.rows||[]);if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent=result?nutrients.map((k,i)=>labels[i]+" : "+result[k]+" "+units[i]).join(" · ")+" (cache local)":"Analyse ultérieure si aliment inconnu.";}catch(e){if(seq===offlinePreviewSeqV5125)offlineFoodPreviewV5125.textContent="Bibliothèque locale indisponible.";}});
 
 // V5.12.6 - conversation et versions
+function auditCard9(box,proposal,report){
+ const plan=proposal.program,summary=el("section",undefined,"cycle70 audit9");
+ const ranges=plan.days.map(d=>review80(d).minutes);
+ const mean=Math.round(ranges.reduce((a,b)=>a+b,0)/ranges.length);
+ summary.append(el("small","PLAN DE LA SEMAINE"),el("strong",plan.days.length+" séances · "+plan.days.reduce((n,d)=>n+d.exercises.length,0)+" exercices"));
+ summary.append(el("p","En moyenne, "+mean+" à "+(mean+5)+" min"+(report.minutes?" · objectif "+report.minutes+" min":"")));
+ if(report.specialization)summary.append(el("small","Priorités habituelles · "+report.specialization));
+ const cycle=plan.cycle70;
+ if(cycle?.from)summary.append(el("p","Cycle de "+(cycle.weeks||6)+" semaines · départ le "+label63(cycle.from)));
+ const section=(title,rows)=>{
+   if(!rows.length)return;
+   const f=el("details");f.append(el("summary",title));
+   for(const row of rows)f.append(el("p",row));
+   summary.append(f);
+ };
+ const checks=[...report.notes];
+ plan.days.forEach((d,i)=>{
+   if(report.minutes&&ranges[i]>report.minutes+5)checks.push(d.name+" · dépassement estimé de "+(ranges[i]-report.minutes)+" min au minimum.");
+   if(report.minutes&&ranges[i]+5<report.minutes-10)checks.push(d.name+" · séance plus courte que prévu.");
+ });
+ if(checks.length)summary.append(el("p","À vérifier · "+checks[0]));
+ section("Ajustements et points à vérifier",[...checks,...report.changes]);
+ const all=new Set([...report.volume,...report.before].map(v=>v.name));
+ section("Séries directes et indirectes",["Ancien volume direct → nouveau volume direct. Le travail indirect est estimé à une demi-série par série secondaire.",...[...all].map(m=>{
+  const v=report.volume.find(x=>x.name===m),b=report.before.find(x=>x.name===m);
+  return m+" · "+(b?.direct||0)+" → "+(v?.direct||0)+" directes + "+(v?.indirect||0)+" indirectes ≈ "+((v?.direct||0)+(v?.indirect||0));
+ })]);
+ const recovery=report.recovery.map(r=>r.muscle+" · "+(r.pain?"Douleur signalée, à réévaluer":r.remaining_hours>0?"Sollicitation récente, encore ~"+r.remaining_hours+" h indicatives":"Délai indicatif écoulé")+" · "+r.weighted_sets_7d+" séries équivalentes sur 7 j");
+ section("Récupération par muscle",recovery.length?[...recovery,"Ces repères reposent sur les séries enregistrées. Confirme selon tes sensations."]:["Aucune série récente reconnue. Récupération inconnue."]);
+ section("Repères de progression",report.trends.map(t=>{
+   const a=t.firstSetSameLoadRir;
+   return t.exercise+" · "+(a?a.reps.join(" → ")+" rép. en première série à "+loadLabel80({weight_kg:a.kg,weight_type:t.type})+" et RIR "+a.rir:"")+(t.painSets?" · douleur notée dans l’historique":"");
+ }));
+ const j=report.journal;
+ const nutrition=[];
+ for(const [k,u] of [["kcal","kcal"],["proteinGrams","g de protéines"]])if(j[k].days)nutrition.push(j[k].mean+" "+u+"/jour · "+j[k].days+" jours consignés sur 7");
+ for(const [k,u] of [["weightKg","kg"],["waistCm","cm de tour de taille"]])if(j[k].length===2)nutrition.push(j[k].map(([d,n])=>n+" ("+label63(d)+")").join(" → ")+" "+u);
+ if(nutrition.length)section("Nutrition et mensurations",[...nutrition,"Les journées incomplètes peuvent fausser ces moyennes."]);
+ box.append(summary);
+}
+let review9=null;
 let pendingV5126=null, pendingOwnerV5126=null;
 const versionBoxV5126=el('div',undefined,'entry');
 $('coachAnswer').after(versionBoxV5126);
 function volumeV5126(p){const v={};for(const d of p?.days??[])for(const e of d.exercises??[]){const k=e.muscle_group||'Non classé';v[k]=(v[k]||0)+e.sets;}return v;}
 async function applyV5126(p,restore=null){if(!navigator.onLine||!user)throw Error('Connexion requise');if(typeof offlineWorkoutV58!=='undefined'&&offlineWorkoutV58?.user_id===user.id&&!offlineWorkoutV58.finished_at)throw Error('Termine ou synchronise ta séance locale avant de changer de programme.');const uid=user.id;await read(db.rpc('activate_program_v5126',{p_program:p.program??null,p_expected:p.expected??null,p_restore:restore,p_priorities:p.priorities??null,p_duration:p.duration??null,p_permanent:p.permanent===true}));if(user?.id!==uid)return;await loadProgram();await loadProfile();if(typeof downloadTrainingDataV58==='function')await downloadTrainingDataV58();status('Programme actualisé.');}
-function showProposalV5126(){versionBoxV5126.replaceChildren();const p=pendingV5126;if(!p||pendingOwnerV5126!==user?.id)return;versionBoxV5126.appendChild(el('h3',p.permanent?'Proposition permanente':'Proposition temporaire — retour manuel'));versionBoxV5126.appendChild(el('p','Priorités : '+(p.priorities||'inchangées')));const a=volumeV5126(program?.program),b=volumeV5126(p.program);versionBoxV5126.appendChild(el('p','Séries planifiées par groupe déclaré (hors travail indirect) :\n'+[...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>k+' : '+(a[k]||0)+' → '+(b[k]||0)).join('\n')));const preview=el('div');versionBoxV5126.appendChild(preview);renderProgram(preview,p.program);addButton(versionBoxV5126,'Appliquer cette proposition',async()=>{if(pendingOwnerV5126!==user?.id)throw Error('Compte modifié');if(!confirm('Activer ce programme ? L’ancien reste disponible.'))return;await applyV5126(p);pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Refuser',async()=>{pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Discuter de la proposition',async()=>{$('coachMessage').focus();});}
-$('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message:await recovery62.coach64(message),pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);renderCoachTextV5151($('coachAnswer'),data.answer||'Réponse vide.');if(data.proposal){validateProgram(data.proposal.program);pendingV5126=data.proposal;pendingOwnerV5126=uid;}showProposalV5126();}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
+function showProposalV5126(){versionBoxV5126.replaceChildren();const p=pendingV5126;if(!p||pendingOwnerV5126!==user?.id)return;versionBoxV5126.appendChild(el('h3',p.permanent?'Proposition permanente':'Proposition temporaire — retour manuel'));versionBoxV5126.appendChild(el('p','Priorités : '+(p.priorities||'inchangées')));if(review9)auditCard9(versionBoxV5126,p,review9);else {const a=volumeV5126(program?.program),b=volumeV5126(p.program);versionBoxV5126.appendChild(el('p','Séries planifiées par groupe déclaré (hors travail indirect) :\n'+[...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>k+' : '+(a[k]||0)+' → '+(b[k]||0)).join('\n')));}const preview=el('div');versionBoxV5126.appendChild(preview);renderProgram(preview,p.program);addButton(versionBoxV5126,'Appliquer cette proposition',async()=>{if(pendingOwnerV5126!==user?.id)throw Error('Compte modifié');if(!confirm('Activer ce programme ? L’ancien reste disponible.'))return;await applyV5126(p);pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Refuser',async()=>{pendingV5126=null;showProposalV5126();});addButton(versionBoxV5126,'Discuter de la proposition',async()=>{$('coachMessage').focus();});}
+$('askCoach').onclick=()=>task($('askCoach'),async()=>{const message=value('coachMessage');if(!message)return;versionBoxV5126.replaceChildren();const uid=user?.id;$('coachAnswer').textContent='Analyse en cours...';try{const data=await invoke('coach-ai',{message:await recovery62.coach64(message),pending_proposal:pendingOwnerV5126===uid?pendingV5126:null});if(user?.id!==uid)return;if(data.error)throw Error(data.error);renderCoachTextV5151($('coachAnswer'),data.answer||'Réponse vide.');if(data.proposal){validateProgram(data.proposal.program);review9=data.review||null;pendingV5126=data.proposal;pendingOwnerV5126=uid;showProposalV5126();}}catch(e){$('coachAnswer').textContent=e.message;throw e;}});
 const historyV5126=el('details');historyV5126.appendChild(el('summary','Anciennes versions du programme'));$('activeProgram').after(historyV5126);const historyListV5126=el('div');addButton(historyV5126,'Actualiser les versions',async()=>{const uid=user.id;const rows=await read(db.from('training_programs').select('id,name,created_at,active').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));if(user?.id!==uid)return;historyListV5126.replaceChildren();for(const r of rows){const row=el('div',r.name+' · '+new Date(r.created_at).toLocaleDateString('fr-FR')+(r.active?' · Actif':''),'entry');historyListV5126.appendChild(row);if(!r.active)addButton(row,'Restaurer',async()=>{if(user?.id!==uid)throw Error('Compte modifié');if(!confirm('Restaurer ce programme ? Les préférences du profil restent inchangées.'))return;await applyV5126({expected:program?.id??null},r.id);historyListV5126.replaceChildren();});}});historyV5126.appendChild(historyListV5126);
 const previousActivateV5126=activateRecord;activateRecord=async function(table,record){if(table!=='training_programs')return previousActivateV5126(table,record);return applyV5126({program:record.program,expected:program?.id??null});};
 
 function muscles524(name){
-  const mapping = [ [/mollet|calf/,['Mollets'],[]], [/ecarte.*(inverse|arriere)|reverse (fly|pec deck)/,['Épaules'],['Dos']], [/elevation.*(jambes|genoux)/,['Abdominaux'],[]], [/developpe.*(militaire|epaules)|overhead press|shoulder press/,['Épaules'],['Triceps']], [/developpe|pompe|bench press|ecarte|pec deck/,['Pectoraux'],['Triceps','Épaules']], [/tirage|rowing|traction|pulldown|pull.up/,['Dos'],['Biceps']], [/squat|presse a cuisses|fente|leg press|split squat/,['Quadriceps','Fessiers'],[]], [/souleve.*roumain|romanian|leg curl|ischio/,['Ischio-jambiers'],['Fessiers']], [/hip thrust|glute bridge|kickback.*fessier/,['Fessiers'],[]], [/leg extension/,['Quadriceps'],[]], [/elevation|oiseau|face pull/,['Épaules'],[]], [/curl.*biceps|curl.*haltere|curl.*barre|curl.*poulie|^curl/,['Biceps'],[]], [/triceps|pushdown|barre au front/,['Triceps'],[]], [/crunch|gainage|abdomin|plank/,['Abdominaux'],[]] ];
+  const mapping = [ [/mollet|calf/,['Mollets'],[]], [/ecarte.*(inverse|arriere)|reverse (fly|pec deck)/,['Épaules'],['Dos']], [/elevation.*(jambes|genoux)/,['Abdominaux'],[]], [/developpe.*(militaire|epaules)|overhead press|shoulder press/,['Épaules'],['Triceps']], [/ecarte|pec deck|chest fly/,['Pectoraux'],[]], [/developpe|pompe|bench press|chest press/,['Pectoraux'],['Triceps','Épaules']], [/tirage|rowing|traction|pulldown|pull.up/,['Dos'],['Biceps']], [/squat|presse a cuisses|fente|leg press|split squat/,['Quadriceps','Fessiers'],[]], [/leg curl|curl ischio/,['Ischio-jambiers'],[]], [/souleve.*roumain|romanian|ischio/,['Ischio-jambiers'],['Fessiers']], [/hip thrust|glute bridge|pont fessier|abduction.*hanche|abduction.*machine|kickback.*fessier/,['Fessiers'],[]], [/leg extension/,['Quadriceps'],[]], [/elevation|oiseau|face pull/,['Épaules'],[]], [/curl.*biceps|curl.*haltere|curl.*barre|curl.*poulie|^curl/,['Biceps'],[]], [/triceps|pushdown|barre au front/,['Triceps'],[]], [/crunch|gainage|abdomin|plank/,['Abdominaux'],[]] ];
   const normalized=String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   return mapping.find(x=>x[0].test(normalized));
 }
@@ -24754,14 +24799,18 @@ function renderRecovery527(panel,w){
   }
   interval527=setInterval(tick,250);tick();
 }
-function phase70(start,today,rows,fatigue=false){
+function stages9(n){
+ return ({4:[1,2,3,6],5:[1,2,3,5,6],6:[1,2,3,4,5,6],7:[1,2,3,4,2,5,6],8:[1,2,3,4,2,3,5,6]})[n]||[1,2,3,4,5,6];
+}
+function phase70(start,today,rows,fatigue=false,length=6){
+ const stages=stages9(length);
  const age=(Date.parse(today)-Date.parse(start))/86400000;
- if(!Number.isInteger(age)||age<0||age>=42)return null;
- const week=1+Math.floor(age/7);
+ if(!Number.isInteger(age)||age<0||age>=7*stages.length)return null;
+ const week=1+Math.floor(age/7),stage=stages[week-1];
  const now=Date.now(),last=rows.filter(s=>Date.parse(s.created_at)>=now-604800000&&Date.parse(s.created_at)<=now);
  const decline=sportReportV515(rows).exercises.filter(x=>x.state.startsWith("Baisse")&&last.some(s=>s.exercise===x.exercise&&s.weight_type===x.weight_type)).length;
  const light=decline>=2||fatigue&&decline>0;
- const name=light?"Récupération prioritaire":["Calibration","Répétitions","Charge","Volume ciblé","Consolidation","Bilan du cycle"][week-1];
+ const name=light?"Récupération prioritaire":["Calibration","Répétitions","Charge","Volume ciblé","Consolidation","Bilan du cycle"][stage-1];
  const advice=light?"Baisse répétée des performances. Réduis le volume et garde 3 répétitions en réserve.":[
  "Fixe des repères reproductibles avec 3 répétitions en réserve.",
  "Progresse série par série à charge stable.",
@@ -24769,8 +24818,8 @@ function phase70(start,today,rows,fatigue=false){
  "Teste uniquement les ajustements de volume justifiés par ton historique.",
  "Consolide les répétitions à charge stable. Vérifie ta technique.",
  "Garde la charge et compare les mouvements du cycle avant de repartir."
- ][week-1];
- return {week,name,light,advice,from:start,fatigue};
+ ][stage-1];
+ return {week,stage,weeks:stages.length,name,light,advice,from:start,fatigue};
 }
 function volume70(days,rows,priority,now=Date.now()){
  const result=new Map(),stats=new Map(),week=604800000, painful=new Set();
@@ -24855,12 +24904,12 @@ function live70(p,ex,done,history,phase,feel,now=Date.now()){
  const bad=s=>s&&(s.difficulty==="hard"||poor(s)||s.reps<p.low||s.rir!=null&&+s.rir<p.rir);
  const drift=last&&done.length>1&&+last.weight_kg===+done[0].weight_kg&&last.reps<=done[0].reps*.8;
  const caution=feel!=="normal"||ex.light63||p.extra67||p.recent.length||p.state.startsWith("Baisse")||p.last.some(s=>bad(s))||phase?.light||phase?.fatigue||p.steady70;
- const lock=caution||phase&&phase.week!==3;
+ const lock=caution||phase&&(phase.stage??phase.week)!==3;
  let weight=base,reps=last?Math.min(p.high,Math.max(p.low,last.reps)):p.reps,why=p.reason,extra=0;
  if(!last&&lock&&first&&weight!=null&&weight>+first.weight_kg){
   weight=+first.weight_kg;why="Conserve la charge de référence pour cette phase.";
  }
- if(!last&&phase?.week===1&&!caution)return {weight,reps:p.low,why:phase.advice,extra};
+ if(!last&&(phase?.stage??phase?.week)===1&&!caution)return {weight,reps:p.low,why:phase.advice,extra};
  if(!last&&first&&weight>+first.weight_kg){
   const step=step70(ex,+first.weight_kg,history);
   weight=lock?+first.weight_kg:+(+first.weight_kg+step).toFixed(2);
@@ -24882,7 +24931,7 @@ function live70(p,ex,done,history,phase,feel,now=Date.now()){
   reps=Math.min(p.high,Math.max(p.low,target),last?+last.reps+1:p.high);
   why="Même série la dernière fois · "+prior.reps+" rép. avec "+prior.rir+" en réserve. "+(reps>prior.reps?"Vise une répétition de plus si la technique reste stable.":"Confirme la cible à charge égale.");
  }else if(last){
-  reps=Math.min(p.high,reps+Number(last.rir!=null&&last.rir>p.rir&&(!phase||phase.week===2)));
+  reps=Math.min(p.high,reps+Number(last.rir!=null&&last.rir>p.rir&&(!phase||(phase.stage??phase.week)===2)));
   why=last.rir==null?"Indique les répétitions en réserve pour affiner la suite.":"Ajustement selon ta dernière série et la réserve déclarée.";
  }
  return {weight,reps,why,extra};
@@ -24918,18 +24967,18 @@ function historyCard70(ex,history,phase){
 function stage70(p,w,i){
  const phase=w.cycle70;
  if(!phase||p.blocked)return;
- if(phase.week===1||phase.light)p.rir=Math.max(p.rir,3);
- if((phase.week!==3||phase.light||phase.fatigue)&&p.weight!=null&&p.last.length&&p.weight>+p.last[0].weight_kg){
+ if((phase.stage??phase.week)===1||phase.light)p.rir=Math.max(p.rir,3);
+ if(((phase.stage??phase.week)!==3||phase.light||phase.fatigue)&&p.weight!=null&&p.last.length&&p.weight>+p.last[0].weight_kg){
   p.weight=+p.last[0].weight_kg;p.reason="Conserve la charge de référence pour cette phase.";
  }
- if(phase.week===1||phase.light||phase.fatigue)p.reps=p.low;
+ if((phase.stage??phase.week)===1||phase.light||phase.fatigue)p.reps=p.low;
  else if(phase.week>=4&&p.last.length)p.reps=Math.max(p.low,Math.min(p.reps,+p.last[0].reps));
 }
 function phaseCard70(phase){
  const box=el("div",undefined,"cycle70");
- box.append(el("small","CYCLE · SEMAINE "+phase.week+" / 6"),el("strong",phase.name));
+ box.append(el("small","CYCLE · SEMAINE "+phase.week+" / "+(phase.weeks||6)),el("strong",phase.name));
  const line=el("div",undefined,"meter70");
- for(let i=1;i<=6;i++)line.append(el("span","",i<=phase.week?"on70":""));
+ for(let i=1;i<=(phase.weeks||6);i++)line.append(el("span","",i<=phase.week?"on70":""));
  box.append(line,el("p",phase.advice));return box;
 }
 function targets70(parent,signal,kg,reps,unit){
@@ -26506,8 +26555,8 @@ const recovery62=(()=>{
    if(b.pain.length)context.push("Douleur signalée · "+b.pain.join(", "));
    if(b.rule.light)context.push("Alléger la prochaine séance.");
    if(program?.user_id===owner&&action!=="nutrition"){
-    const currentPhase=phase70(program.program?.cycle70?.from,localDate(),uid===owner?sets?.rows||[]:[],w.fatigue);
-    if(currentPhase)context.push("Étape prévue du cycle · S"+currentPhase.week+" / 6 · "+currentPhase.name+". Priorité au bilan du jour.");
+    const currentPhase=phase70(program.program?.cycle70?.from,localDate(),uid===owner?sets?.rows||[]:[],w.fatigue,program.program?.cycle70?.weeks);
+    if(currentPhase)context.push("Étape prévue du cycle · S"+currentPhase.week+" / "+currentPhase.weeks+" · "+currentPhase.name+". Priorité au bilan du jour.");
    }
    if(w.fatigue)context.push("Au moins deux nuits courtes sur trois par rapport aux habitudes.");
    if(["nutrition","weekly_review","program","chat"].includes(action)&&w.summary.length){
@@ -26830,10 +26879,10 @@ async function history63(uid){
    note("Repères indicatifs sur les 4 dernières séances comparables en 14 jours ou plus. Charge, répétitions et réserve (RIR) renseignées.");
    if(!signals.length)note("Aucun plateau détecté avec les données disponibles. Continue à noter tes séries et tes répétitions en réserve.");
    for(const a of signals)note(a.x.name+" · "+(a.pain?"Douleur signalée dans l’historique. Réévalue le mouvement.":a.state+" sur les 4 dernières séances."));
-   head("Cycle progressif · 6 semaines");
+   head("Cycle progressif · 4 à 8 semaines");
    const existing=base.cycle70?.from;
    const weekSignal=recovery62.weekly67(uid);
-   const phase=phase70(existing,today,rows,weekSignal.fatigue);
+   const phase=phase70(existing,today,rows,weekSignal.fatigue,base.cycle70?.weeks);
    if(phase)body.append(phaseCard70(phase));
    else if(existing)note(existing>today?"Départ prévu le "+label63(existing):"Cycle terminé. Consulte tes performances avant de repartir.");
    const cycle=el("select"),start=el("input");
@@ -26842,11 +26891,14 @@ async function history63(uid){
    cycle.add(new Option(existing?"Redémarrer un cycle":"Démarrer un cycle","start"));
    if(existing)cycle.add(new Option("Revenir au rythme libre","stop"));
    start.type="date";start.min=today;start.value=today;start.hidden=true;start.setAttribute("aria-label","Début du cycle");
-   cycle.onchange=()=>{start.hidden=cycle.value!=="start";preview()};start.onchange=()=>preview();
-   body.append(cycle,start);
-   const guide=el("details");guide.append(el("summary","Les six étapes"));
-   for(const [i,t] of ["Calibration · base reproductible et réserve de 3","Répétitions · à charge constante","Charge · après deux séances réussies","Volume · vérifie les propositions par muscle","Consolidation · stabilise les charges","Bilan · compare les séries et réévalue ton programme"].entries())note("S"+(i+1)+" · "+t,guide);
-   note("Une étape par semaine calendaire de 7 jours depuis le départ. La fatigue peut remplacer une étape par une séance allégée. Retour au rythme libre après 42 jours.",guide);
+   const length9=el("select");length9.hidden=true;length9.setAttribute("aria-label","Durée du cycle");
+   for(let n=4;n<=8;n++)length9.add(new Option(n+" semaines",String(n)));
+   length9.value=String(base.cycle70?.weeks||6);length9.onchange=()=>preview();
+   cycle.onchange=()=>{length9.hidden=start.hidden=cycle.value!=="start";preview()};start.onchange=()=>preview();
+   body.append(cycle,start,length9);
+   const guide=el("details");guide.append(el("summary","Les étapes possibles"));
+   for(const [i,t] of ["Calibration · base reproductible et réserve de 3","Répétitions · à charge constante","Charge · après deux séances réussies","Volume · vérifie les propositions par muscle","Consolidation · stabilise les charges","Bilan · compare les séries et réévalue ton programme"].entries())note(t,guide);
+   note("Une étape par semaine calendaire de 7 jours depuis le départ. La fatigue peut remplacer une étape par une séance allégée. Retour au rythme libre à la fin du cycle.",guide);
    body.append(guide);
    head("Les 7 prochains jours");
    const bilan=recovery62.bilan(uid),week67data=recovery62.weekly67(uid);
@@ -26950,7 +27002,7 @@ async function history63(uid){
     let conflict=false;
     if(cycle.value==="start"){
      if(!start.value||start.value<today){changes.push("Choisis un départ à partir d’aujourd’hui.");conflict=true}
-     else {next.cycle70={from:start.value};changes.push("Cycle de 6 semaines dès le "+label63(start.value));}
+     else {next.cycle70={from:start.value,weeks:Number(length9.value)};changes.push("Cycle de "+length9.value+" semaines dès le "+label63(start.value));}
     }else if(cycle.value==="stop"){delete next.cycle70;changes.push("Retour au rythme libre")}
     for(const {a,sets,alt} of controls){
      const d=next.days[a.i],x=d.exercises[a.j],n=+sets.value;
@@ -27465,7 +27517,11 @@ html.light528 #sheet528 .item528{background:#f3f8fa;border:1px solid var(--edge5
  html.light528 body #dashboard .page .quick518 button.secondary{gap:3px}
 }
 </style>
-</body>
+<style>
+#dashboard .audit9 details{border-top:1px solid var(--edge528);margin-top:10px;padding:4px 0}
+#dashboard .audit9 summary{padding:10px 0;cursor:pointer;font-size:15px;font-weight:650}
+#dashboard .audit9 p{line-height:1.55;overflow-wrap:anywhere}
+</style></body>
 </html>
 
 <!-- Redeployment 14-12-2026 -->
