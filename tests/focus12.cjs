@@ -1,0 +1,16 @@
+const assert=require("node:assert/strict"),fs=require("fs");
+const code=require('node:module').stripTypeScriptTypes(fs.readFileSync('supabase/functions/coach-ai/index.ts','utf8')).replace(/^import .*$/m,'');
+const {brief9,verifyFocus12,focus12}=new Function('Deno',code+';return {brief9,verifyFocus12,focus12}')({serve(){}});
+const brief=brief9("Maintenant ma priorité c’est la épaule et le dos",{focus:"Pectoraux",minutes:60,min:4,max:5});
+assert.deepEqual(brief.focus,["Épaules","Dos"]);
+assert.equal(brief.limits.range.min,4);
+assert.deepEqual(focus12("Pas de priorité épaules"),[]);
+assert.deepEqual(focus12("Ma priorité n’est plus le dos"),[]);
+assert.deepEqual(focus12("Focus dos et épaules, maintien pectoraux"),["Dos","Épaules"]);
+const plan={program:{days:[{exercises:[{name:"Rowing",sets:3},{name:"Élévations latérales",sets:4}]}]}};
+const rows=verifyFocus12(plan,brief.focus,{notes:[]},true);
+assert.equal(plan.priorities,"Épaules et Dos");
+assert.equal(rows[0].sets,4);
+assert.equal(rows[1].sets,3);
+plan.program.days[0].exercises.pop();
+assert.throws(()=>verifyFocus12(plan,brief.focus,{notes:[]},true),/oublie/);

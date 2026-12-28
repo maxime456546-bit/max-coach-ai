@@ -7,7 +7,7 @@ new Function('createClient','Deno','fetch',code)(()=>db,{serve:f=>handler=f,env:
 const message="Créer moi un séance en priorité pectoraux, jambes et fesses. 4 ou 5 exercices par séance de 1h environ.\n4 séances par semaine";
 async function test(counts,status,msg=message){
  const before=writes;
- answer={answer:"Test",proposal:counts?{program:{name:"Sport",days:counts.map(n=>({name:"Séance",exercises:Array.from({length:n},(_,i)=>({name:"Ex "+i,sets:3,reps_min:8,reps_max:12,rir:2,rest_seconds:90,weight_type:"total",weight_kg:null,alternatives:[]}))}))}}:null};
+ answer={answer:"Test",proposal:counts?{program:{name:"Sport",days:counts.map(n=>({name:"Séance",exercises:Array.from({length:n},(_,i)=>({name:["Développé incliné à la barre","Squat","Rowing","Élévations latérales","Curl haltère","Leg curl"][i],sets:3,reps_min:8,reps_max:12,rir:2,rest_seconds:90,weight_type:"total",weight_kg:null,alternatives:[]}))}))}}:null};
  const r=await handler(new Request("https://test.invalid",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({message:msg})}));
  const body=await r.json();
  assert.equal(r.status,status,JSON.stringify(body));assert.equal(writes-before,status===200?1:0);
