@@ -1,0 +1,36 @@
+const assert=require("node:assert/strict"),fs=require("fs");
+const code=require('node:module').stripTypeScriptTypes(fs.readFileSync('supabase/functions/coach-ai/index.ts','utf8')).replace(/^import .*$/m,'');
+const {brief9,log9,volume9,audit9}=new Function('Deno',code+';return {brief9,log9,volume9,audit9}')({serve(){}});
+const defaults={minutes:60,min:4,max:5,focus:'Pectoraux'};
+const short="Cette semaine, je suis disponible lundi, mardi, jeudi et samedi, une heure par séance.";
+const brief=brief9(short,defaults,{session_duration_minutes:80});
+assert.deepEqual(brief.available,['lundi','mardi','jeudi','samedi']);
+assert.equal(brief.minutes,60);
+assert.deepEqual(brief.limits.range,{min:4,max:5});
+assert.equal(brief9(short+" 4 ou 5 exercices par séance",defaults).available.length,4);
+assert.equal(brief9("Programme de 1h30",defaults).minutes,90);
+assert.equal(brief9("Programme de 45 minutes, 3 exercices par séance",defaults).limits.range.max,3);
+assert.equal(brief9("Programme de 8 semaines",defaults).cycle,8);
+const exercise=name=>({name,sets:3,weight_kg:35,weight_type:'total'});
+const proposal={permanent:true,program:{days:brief.available.map(name=>({name,exercises:['Curl haltère','Rowing','Développé incliné à la barre','Squat'].map(exercise)}))}};
+const ctx={sets:[],preferences:[],recommendations:[]};
+const report=audit9(proposal,brief,ctx,defaults);
+assert.equal(proposal.permanent,false);
+assert.equal(proposal.program.days[0].exercises[0].name,"Rowing");
+assert.equal(proposal.program.days[0].exercises[0].weight_kg,null);
+assert.equal(report.volume.find(v=>v.name==='Biceps').indirect,6);
+assert.equal(report.volume.find(v=>v.name==='Pectoraux').direct,12);
+assert.throws(()=>audit9(proposal,brief,{...ctx,preferences:[{exercise:"Squat",preference:"unavailable"}]},defaults),/éviter/);
+assert.throws(()=>audit9(proposal,brief9("J'ai commencé par le développé incliné à la barre",defaults),ctx,defaults),/incliné/);
+const sets=[9,8].map((reps,i)=>({exercise:"Rowing",set_number:1,weight_kg:25,rir:2,reps,created_at:'2026-03-0'+(4-i)+'T12:00Z'}));
+const log=log9(sets,[{exercise:"Squat",preferred_alternative:"Presse"}],[{created_at:sets[1].created_at,calories:500,proteins:30}],[],Date.parse('2026-03-05T12:00Z'));
+assert.deepEqual(log.trends[0].firstSetSameLoadRir.reps,[8,9]);
+assert.equal(log.replacements[0].alternative,'Presse');
+assert.deepEqual(log.journal7.kcal,{mean:500,days:1});
+const html=fs.readFileSync("index.html","utf8");
+const phase=new Function("sportReportV515",html.slice(html.indexOf("function stages9("),html.indexOf("function volume70("))+"return phase70")(()=>({exercises:[]}));
+for(let n=4;n<=8;n++){
+ const date=i=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10);
+ assert.equal(phase(date(0),date(n*7-1),[],false,n).stage,6);
+ assert.equal(phase(date(0),date(n*7),[],false,n),null);
+}
