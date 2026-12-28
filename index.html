@@ -22965,7 +22965,10 @@ function auditCard9(box,proposal,report){
  const mean=Math.round(ranges.reduce((a,b)=>a+b,0)/ranges.length);
  summary.append(el("small","PLAN DE LA SEMAINE"),el("strong",plan.days.length+" séances · "+plan.days.reduce((n,d)=>n+d.exercises.length,0)+" exercices"));
  summary.append(el("p","En moyenne, "+mean+" à "+(mean+5)+" min"+(report.minutes?" · objectif "+report.minutes+" min":"")));
- if(report.specialization)summary.append(el("small","Priorités habituelles · "+report.specialization));
+ if(report.focus12?.length){
+  summary.append(el("small","PRIORITÉS DE CE PROGRAMME"));
+  for(const x of report.focus12)summary.append(el("p",x.name+" · "+x.sets+" séries directes sur "+x.days+" séance"+(x.days>1?"s":"")+" · dans les deux premiers exercices "+x.early+" fois"));
+ }else if(!proposal.priorities&&report.specialization)summary.append(el("small","Priorités habituelles · "+report.specialization));
  const cycle=plan.cycle70;
  if(cycle?.from)summary.append(el("p","Cycle de "+(cycle.weeks||6)+" semaines · départ le "+label63(cycle.from)));
  const section=(title,rows)=>{
