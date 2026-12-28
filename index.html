@@ -2340,16 +2340,58 @@ loadMeals = async function() {
   });
 };
 
-async function invalidateMemoryV3(exercise, type) {
-  await read(
-    db.from("exercise_progression")
-      .delete()
-      .eq("user_id", user.id)
-      .eq("exercise", exercise)
-      .eq("weight_type", type)
-  );
+async function analyzeEdited11(uid,session){
+ if(user?.id!==uid)throw Error("Compte modifié. Recharge ton historique.");
+ if(!navigator.onLine)throw Error("Connecte-toi pour analyser cette séance.");
+ const fresh=await read(db.from("training_sessions")
+  .select("id,name,started_at,analysis_status,analysis_result,analysis_started_at")
+  .eq("user_id",uid).eq("id",session.id).eq("status","completed").maybeSingle());
+ if(user?.id!==uid||!fresh)throw Error("Séance terminée introuvable. Actualise ton historique.");
+ if(fresh.analysis_status==="analyzed"&&fresh.analysis_result)return fresh.analysis_result;
+ if(fresh.analysis_status==="analyzing"&&Date.now()-Date.parse(fresh.analysis_started_at)<600000)
+  throw Error("Analyse déjà en cours. Réessaie dans quelques instants.");
+ const date=new Date(fresh.started_at).toLocaleString("fr-FR");
+ if(!confirm("Analyser toutes les séries enregistrées de « "+fresh.name+" » du "+date+" ? Une requête Gemini sera utilisée."))return null;
+ return adaptive("session_analysis",{session_id:fresh.id},fresh.started_at);
 }
-
+function sessionControl11(uid,session){
+ const card=el("div",undefined,"entry"),info=el("small"),result=el("div");
+ card.dataset.session11=session.id;
+ card.style.scrollMarginTop="100px";
+ info.setAttribute("role","status");
+ const title=el("strong",session.name+" · "+new Date(session.started_at).toLocaleDateString("fr-FR"));
+ card.append(title,info);
+ const action=el("button",session.analysis_status==="analyzed"?"Consulter l’analyse":session.analysis_attempts>0?"Relancer l’analyse":"Analyser cette séance");
+ action.onclick=()=>task(action,async()=>{
+  info.textContent="Vérification de la séance…";
+  result.replaceChildren();
+  try{
+   const data=await analyzeEdited11(uid,session);
+   if(user?.id!==uid||!card.isConnected)return;
+   if(!data){info.textContent="Analyse annulée.";return}
+   showSessionAnalysisV55(result,data);
+   info.textContent="Analyse à jour";
+   action.textContent="Consulter l’analyse";
+  }catch(e){
+   info.textContent=e.message;action.textContent="Réessayer";
+   throw e;
+  }finally{
+   if(user?.id===uid)await loadSessionHistoryV55().catch(()=>status("Actualise les analyses de séances."));
+  }
+ });
+ card.append(action,result);
+ return card;
+}
+async function refreshEdited11(uid,x){
+ if(user?.id!==uid)return;
+ await Promise.all([loadSets(),loadSessionHistoryV55().catch(()=>status("Actualise les analyses de séances."))]);
+ if(user?.id!==uid||!x.workout_session_id)return;
+ const card=[...$("setsHistory").querySelectorAll("[data-session11]")].find(c=>c.dataset.session11===x.workout_session_id);
+ if(card){
+  card.querySelector("small").textContent="Historique actualisé · termine tes corrections avant de lancer l’analyse.";
+  card.scrollIntoView({block:"start"});
+ }
+}
 let setsRequest76=0;
 loadSets = async function() {
   const uid=user?.id,request=++setsRequest76;
@@ -2362,12 +2404,24 @@ loadSets = async function() {
   );
 
   if(user?.id!==uid||request!==setsRequest76)return;
+  const ids=[...new Set(data.map(x=>x.workout_session_id).filter(Boolean))];
+  const sessions=ids.length?await read(db.from("training_sessions")
+    .select("id,name,started_at,analysis_status,analysis_attempts")
+    .eq("user_id",uid).eq("status","completed").in("id",ids)).catch(()=>null):[];
+  if(user?.id!==uid||request!==setsRequest76)return;
+  const bySession=new Map((sessions||[]).map(s=>[s.id,s]));
   const box = $("setsHistory");
   box.replaceChildren();
 
   if (!data.length) box.textContent = "Aucune série enregistrée.";
 
+  if(!sessions)box.append(el("small","Analyses indisponibles. Actualise la page pour réessayer."));
   for (const x of data) {
+    const session=bySession.get(x.workout_session_id);
+    if(session){
+      box.append(sessionControl11(uid,session));
+      bySession.delete(session.id);
+    }
     const row = el("div", undefined, "entry");
 
     row.appendChild(el("small",
@@ -2396,29 +2450,29 @@ loadSets = async function() {
         )
       };
 
-      await invalidateMemoryV3(x.exercise, x.weight_type);
+      if(user?.id!==uid||!row.isConnected)throw Error("Série indisponible.");
 
       await read(
         db.from("training_sets").update(update)
           .eq("id", x.id)
-          .eq("user_id", user.id)
+          .eq("user_id", uid).select("id").single()
       );
 
-      await loadSets();
+      await refreshEdited11(uid,x);
     });
 
     addButton(row, "Supprimer cette série", async () => {
       if (!confirm("Supprimer définitivement cette série ?")) return;
 
-      await invalidateMemoryV3(x.exercise, x.weight_type);
+      if(user?.id!==uid||!row.isConnected)throw Error("Série indisponible.");
 
       await read(
         db.from("training_sets").delete()
           .eq("id", x.id)
-          .eq("user_id", user.id)
+          .eq("user_id", uid).select("id").single()
       );
 
-      await loadSets();
+      await refreshEdited11(uid,x);
     }, "danger");
 
     box.appendChild(row);
@@ -6866,7 +6920,9 @@ async function loadSessionHistoryV55() {
 
       const analyze = el(
         "button",
-        session.analysis_status === "failed"
+        session.analysis_status === "pending" && session.analysis_attempts>0
+          ? "Relancer l’analyse"
+          : session.analysis_status === "failed"
           ? "Réessayer l'analyse Gemini"
           : "Analyser avec Gemini"
       );
@@ -6893,6 +6949,7 @@ async function loadSessionHistoryV55() {
             await adaptive("session_analysis", {
               session_id: session.id
             },session.started_at);
+            if(user?.id===uid)await loadSets();
 
             status("Analyse terminée.");
 
