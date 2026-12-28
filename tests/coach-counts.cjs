@@ -15,6 +15,8 @@ async function test(counts,status,msg=message){
 }
 (async()=>{
  await test([3,3,3,2],422);
+ await test([4,4,3,4],422,"Exactement 4 séances cette semaine. 4 ou 5 exercices distincts par séance");
+ await test([4,5,4],422,"Exactement 4 séances cette semaine. 4 ou 5 exercices distincts par séance");
  await test([4,5,4,5],200);
  await test([4,4,4],422);
  await test([4,4,4,6],422);
