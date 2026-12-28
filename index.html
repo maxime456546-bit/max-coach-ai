@@ -1151,6 +1151,46 @@ function validateProgram(data){
  return data;
 }
 
+function reps80(lo,hi){
+ return String(lo)===String(hi)?String(lo):lo+"–"+hi;
+}
+function loadLabel80(ex){
+ const n=ex.weight_kg;
+ if(n==null)return "À déterminer";
+ const kg=Number(n).toLocaleString("fr-FR")+" kg";
+ if(ex.weight_type==="bodyweight")return Number(n)===0?"Poids du corps":"Poids du corps + "+kg+" de lest";
+ return kg+({per_dumbbell:" par haltère",machine:" sur machine",total:" au total"}[ex.weight_type]||"");
+}
+function review80(day){
+ const names=day.exercises.map(x=>x.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase());
+ let seconds=8*60;
+ const warnings=[];
+ day.exercises.forEach((x,i)=>{
+   const sets=Number(x.sets),rest=Number(x.rest_seconds??90);
+   const sides=/unilateral|bulgare|une jambe|un bras|par cote/.test(names[i])?2:1;
+   seconds+=120+sets*3*sides*(Number(x.reps_min)+Number(x.reps_max))/2+Math.max(0,sets-1)*rest;
+ });
+ const curl=names.findIndex(n=>/curl/.test(n)&&!/leg|ischio/.test(n));
+ if(curl>=0&&names.slice(curl+1).some(n=>/rowing|tirage|traction/.test(n)))warnings.push("Le curl précède un tirage. Pense à inverser pour garder de la force au dos.");
+ if(names.some(n=>/hip[ -]?thrust/.test(n))&&names.some(n=>/pont fessier|glute bridge/.test(n)))warnings.push("Hip thrust et pont fessier se ressemblent. Vérifie l’intérêt de conserver les deux.");
+ const min=Math.round(seconds/60);
+ return {time:Number.isFinite(min)?min+" à "+(min+5)+" min estimées":"Durée inconnue",warnings};
+}
+// Only extend a matching live session. Never reindex an exercise or change a set.
+function extend80(w,plan,today){
+ const day=plan?.days?.[w.program_day_index],patch=day?.append80;
+ if(!patch||patch.date!==today||w.status!=="in_progress"||w.name!==day.name||
+    localDate(new Date(w.started_at))!==today||w.adjust62?.light||w.cycle70?.light||
+    w.sets.some(s=>s.pain)||w.planned_exercises.some(x=>x.light63))return null;
+ const n=w.planned_exercises.length,extra=day.exercises[n];
+ if(n!==patch.after||day.exercises.length!==n+1||!extra||!extra.name||
+    !w.planned_exercises.every((x,i)=>x.name===day.exercises[i].name&&x.weight_type===day.exercises[i].weight_type)||
+    w.planned_exercises.some(x=>x.name===extra.name))return null;
+ const draft=structuredClone(w);
+ draft.planned_exercises.push({...structuredClone(extra),extra65:true,volume63:true});
+ if(draft.current_exercise_index===-1)draft.current_exercise_index=n;
+ return draft;
+}
 function renderProgram(box,data,active=false){
  box.replaceChildren();
  box.appendChild(el("h3",data.name));
@@ -1159,7 +1199,10 @@ function renderProgram(box,data,active=false){
  data.days.forEach((day,di)=>{
  const details=el("details");
  details.open=di===0;
- details.appendChild(el("summary",day.name));
+ const review=review80(day);
+ details.appendChild(el("summary",day.name+" · "+day.exercises.length+" exercices · "+review.time));
+ details.append(el("small","Échauffement, installation et repos compris. Marge de 5 min, hors attente des machines."));
+ for(const warning of review.warnings)details.append(el("p",warning));
 
  day.exercises.forEach((ex,ei)=>{
  const card=el("div",undefined,"exercise");
@@ -1169,12 +1212,11 @@ function renderProgram(box,data,active=false){
  card.appendChild(el("p",ex.muscle_group||""));
 
  card.appendChild(el("p",
- ex.sets+" séries × "+ex.reps_min+"–"+ex.reps_max+" répétitions"
+ ex.sets+" séries × "+reps80(ex.reps_min,ex.reps_max)+" répétitions"
  ));
 
  card.appendChild(el("p",
- "Charge : "+(ex.weight_kg==null
- ?"À déterminer":ex.weight_kg+" kg "+(ex.weight_type||""))
+ "Charge : "+loadLabel80(ex)
  ));
 
  card.appendChild(el("p",
@@ -11009,9 +11051,13 @@ async function renderOfflineTrainingV58() {
 
   // SEANCE EN COURS
 
+  const extension=extend80(offlineWorkoutV58,savedProgram?.program?.program,localDate());
+  if(extension){
+    await persistWorkoutV58(extension);
+    if(await offlineAccountV58()!==userId)return;
+    box.append(el("small","Programme actualisé · exercice ajouté en fin de séance. Séries conservées."));
+  }
   const workout = offlineWorkoutV58;
-
-  const exercises = workout.planned_exercises;
 
   box.querySelector("h2").hidden=true;
   const sync=box.querySelector("p");
@@ -23740,7 +23786,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     const index=picked.index,day=days[index];
     const n=day.exercises.length;
     preview529(matched.every(Boolean)?"Semaine terminée":matched[index]?"Séance déjà réalisée":"Prochaine séance",
-      day.name||"Séance "+(index+1),(day.date63?label63(day.date63)+" · ":"")+(day.light63?"Allégée · ":"")+n+" exercice"+(n===1?"":"s")+" · Voir le programme");
+      day.name||"Séance "+(index+1),(day.date63?label63(day.date63)+" · ":"")+(day.light63?"Allégée · ":"")+n+" exercice"+(n===1?"":"s")+" · "+review80(day).time+" · Voir le programme");
     const cards=div("days519");
     days.forEach((d,i)=>{
       const b=btn("",()=>{picked={key,index:i,manual:true};workout();});
@@ -23751,7 +23797,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     });
     const details=el("details"),list=el("ol");
     for(const ex of day.exercises){
-      const item=el("li",ex.name+" · "+ex.sets+" × "+ex.reps_min+"–"+ex.reps_max);
+      const item=el("li",ex.name+" · "+ex.sets+" × "+reps80(ex.reps_min,ex.reps_max));
       item.append(guide531(ex));list.append(item);
     }
     details.append(el("summary","Aperçu de la séance sélectionnée"),list);
@@ -24907,7 +24953,7 @@ function gym524(box,w,snapshot,workouts,priorities){
   const previous=w.sets.at(-1);
   if(previous){
     const record=record524(previous,[...history,...w.sets.slice(0,-1)]);
-    panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+previous.weight_kg+" kg × "+previous.reps,record?"saved524 best530":"saved524"));
+    panel.append(el("small",(record?"★ Record de charge dans l’historique à répétitions égales · ":"✓ ")+previous.exercise+" · "+loadLabel80(previous)+" × "+previous.reps,record?"saved524 best530":"saved524"));
   }
   renderRecovery527(panel,w);
   if(ex){
@@ -24926,7 +24972,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     const {reached,nextTarget}=seriesTarget76(done.length,p.count);
     const title=el("div",undefined,"head524");
     title.append(el("small",(p.priority?"PRIORITÉ · ":"")+(p.muscles.join(" + ")||"EXERCICE")+"   ·   "+(i+1)+" / "+w.planned_exercises.length),
-      el("h2",ex.name),el("p",reached?"Objectif atteint · "+done.length+(done.length===1?" série enregistrée":" séries enregistrées"): "Série "+(done.length+1)+" / "+p.count+"   ·   "+p.low+"–"+p.high+" rép.   ·   RIR "+p.rir));
+      el("h2",ex.name),el("p",reached?"Objectif atteint · "+done.length+(done.length===1?" série enregistrée":" séries enregistrées"): "Série "+(done.length+1)+" / "+p.count+"   ·   "+reps80(p.low,p.high)+" rép.   ·   RIR "+p.rir));
     const recovery=pause67(recovery527(ex,memory),p);
     if(!p.blocked&&!reached)title.append(el("small","Repos prévu · "+time527(recovery.seconds)+" · "+recovery.source));
     target530(title,ex.name);
@@ -24980,7 +25026,7 @@ function gym524(box,w,snapshot,workouts,priorities){
     const signal=reached||p.blocked?null:live70(p,ex,done,history,w.cycle70,feel);
     const weight=p.blocked?null:last?.weight_kg??signal?.weight??p.weight;
     if(w.cycle70)info.append(el("small","S"+w.cycle70.week+" · "+w.cycle70.name));
-    info.append(el("strong",weight==null?"Charge à revoir":(last?"Dernière série · ":"Suggestion · ")+weight+" kg"+(ex.weight_type==="per_dumbbell"?" par haltère":ex.weight_type==="bodyweight"?" de lest":"")),
+    info.append(el("strong",weight==null?"Charge à revoir":(last?"Dernière série · ":"Suggestion · ")+loadLabel80({...ex,weight_kg:weight})),
       el("p",signal?(last?"Série enregistrée.":"Cible ajustable avant validation."):difficult&&!p.blocked?"Série difficile. Allège ou arrête cet exercice si nécessaire.":p.reason));
     if(p.recent.length)info.append(el("small","Sollicitation récente · "+p.recent.map(m=>m.muscle+" il y a "+m.hours_since+" h").join(", ")));
     if(p.last.length)info.append(el("small","Séance précédente · "+p.last.map(s=>s.weight_kg+" × "+s.reps).join(" / ")));
@@ -26476,7 +26522,7 @@ const recovery62=(()=>{
  async function coach64(message){
   const id=user?.id,context=await share67("chat");
   if(id!==user?.id)throw Error("Compte modifié.");
-  return context?message+"\n\n"+context+"\nExplique les ajustements utiles. Ne modifie pas durablement le programme sur un seul bilan. Ne déduis aucun diagnostic ni surplus certain de ces estimations.":message;
+  return context?message+"\n\n"+context+"\nCompare les mesures aux moyennes indiquées et donne un ajustement concret ou justifie le maintien. Ne modifie pas durablement le programme sur un seul bilan. Ne déduis aucun diagnostic ni surplus certain de ces estimations.":message;
  }
  function questionnaire(parent,id,session,choices=[],choose=()=>{}){
    const at=localDate(),prior=recall(id),q=structuredClone(prior||{day:at,sore:null});
