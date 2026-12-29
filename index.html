@@ -23713,6 +23713,33 @@ function snapshots519(rows){
   }
   return [...days.values()].sort((a,b)=>a.t-b.t);
 }
+// One observation per local calendar day from snapshots519.
+function weightTrend13(samples,period,today=localDate()){
+ const day=s=>Date.parse(s)/86400000;
+ const points=samples.filter(x=>day(x.date)<=day(today)&&day(x.date)>day(today)-period&&Number.isFinite(x.weight)&&x.weight>0);
+ const last=samples.at(-1),age=last?day(today)-day(last.date):null;
+ const median=values=>{
+  const a=values.sort((a,b)=>a-b),mid=Math.floor(a.length/2);
+  return a.length%2?a[mid]:(a[mid-1]+a[mid])/2;
+ };
+ const n=points.length,min=period===7?4:period===30?6:10;
+ const span=n?day(points[n-1].date)-day(points[0].date):0;
+ const gap=Math.max(0,...points.slice(1).map((x,i)=>day(x.date)-day(points[i].date)-1));
+ const report={n,age,span,gap,min,points,rate:null,fit:[],mean:null,low:null,high:null};
+ if(!n)return report;
+ const weights=points.map(x=>x.weight);
+ report.mean=weights.reduce((a,b)=>a+b,0)/n;
+ report.low=Math.min(...weights);report.high=Math.max(...weights);
+ if(n<min||span<Math.floor(period/2)||gap>Math.ceil(period/3))return report;
+ // Median of all pairwise slopes, in kg per day.
+ const days=points.map(x=>day(x.date)-day(points[0].date)),slopes=[];
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+  if(days[j]>days[i])slopes.push((weights[j]-weights[i])/(days[j]-days[i]));
+ const slope=median(slopes),base=median(weights.map((w,i)=>w-slope*days[i]));
+ report.rate=slope*7;
+ report.fit=days.map(t=>base+t*slope);
+ return report;
+}
 function trend519(data,key,days,now=new Date()){
   const start=new Date(now);
   start.setHours(0,0,0,0);
@@ -24004,7 +24031,37 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
   });
   let period=30,metric="weight",samples=[],bodyUid=null;
   const measures={weight:["Poids","kg","#85e4bf"],fat:["Graisse","%","#ffadc8"],lean:["M. maigre","kg","#8fd6ff"],waist:["Tour taille","cm","#c4acff"]};
-  function plot(box,points,key){
+  function weightPanel13(chart,r){
+    const panel=el("details",undefined,"exercise519");
+    panel.open=analysisOpen13;
+    panel.ontoggle=()=>{if(panel.isConnected)analysisOpen13=panel.open};
+    const title=el("summary","Analyser ma courbe de poids");
+    title.style.cssText="font-weight:700;cursor:pointer;padding:6px 0";
+    panel.append(title);
+    if(r.age>3)chart.append(el("p","Dernière pesée il y a "+r.age+" jours. Vérifie la synchronisation de ta balance. L’analyse se limite aux dates enregistrées."));
+    if(!r.n){
+      panel.append(el("p","Aucune pesée sur les "+period+" derniers jours. Essaie une période plus longue ou synchronise ta balance."));
+      chart.append(panel);return;
+    }
+    const start=date(r.points[0].t),end=date(r.points.at(-1).t);
+    panel.append(el("p",start+" → "+end+" · "+r.n+" jours mesurés sur "+period),
+      line("Poids moyen",fmt(r.mean,"kg")),line("Minimum et maximum",fmt(r.low)+" – "+fmt(r.high,"kg")));
+    if(r.rate===null){
+      panel.append(el("p",r.n<r.min?"Il faut au moins "+r.min+" jours de pesée pour cette période.":r.span<Math.floor(period/2)?"Les pesées sont trop regroupées pour décrire cette période.":"Une interruption de "+r.gap+" jours rend la tendance incertaine."));
+    }else{
+      const rate=Math.round(Math.abs(r.rate)*100)/100;
+      const change=rate<.05?"Poids globalement stable":r.rate>0?"Tendance à la hausse":"Tendance à la baisse";
+      const speed=(rate===0?"":r.rate>0?"+":"−")+rate.toLocaleString("fr-FR",{minimumFractionDigits:2})+" kg/semaine";
+      panel.append(el("h3",change),el("strong",speed),
+        el("p","La ligne en pointillés résume les pesées du "+start+" au "+end+". "+(period===7?"Sur 7 jours, vérifie aussi la tendance sur 30 jours.":"Une variation de poids seule ne permet pas de distinguer eau, graisse et muscle.")));
+      const note=el("details");
+      note.append(el("summary","Comment lire cette tendance ?"),el("small","La dernière pesée de chaque jour est retenue. Le calcul prend la médiane des variations entre toutes les paires de jours, rapportées à une semaine. Une variation inférieure à 50 g par semaine est affichée comme stable. Ce seuil est indicatif."));
+      panel.append(note);
+    }
+    chart.append(panel);
+  }
+  let analysisOpen13=false;
+  function plot(box,points,key,fit=[]){
     const [,unit,color]=measures[key];
     const label=el("output",undefined,"readout519");
     if(!points.length){box.append(el("p","Aucune mesure sur cette période."));return;}
@@ -24022,7 +24079,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
       if(text!=null)node.textContent=text;
       svg.append(node);return node;
     }
-    const values=points.map(p=>p[key]),lo=Math.min(...values),hi=Math.max(...values);
+    const values=points.map(p=>p[key]),lo=Math.min(...values,...fit),hi=Math.max(...values,...fit);
     const pad=Math.max(.2,(hi-lo)*.12),base=lo-pad,span=hi-lo+2*pad;
     const start=points[0].t,end=points.at(-1).t;
     const xy=points.map(p=>[end===start?178:50+253*(p.t-start)/(end-start),112-94*(p[key]-base)/span]);
@@ -24038,6 +24095,10 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(xy.length>1)add("polygon",{points:[...xy,[303,112],[50,112]].map(p=>p.join(",")).join(" "),fill:"url(#slope528)"});
     const guide=add("line",{y1:16,y2:112,stroke:color,opacity:.6,"stroke-dasharray":"3 3"});
     add("polyline",{points:xy.map(p=>p.join(",")).join(" "),fill:"none",stroke:color,"stroke-width":2.4,"stroke-linejoin":"round"});
+    if(fit.length===points.length){
+      const trend=add("path",{d:fit.map((v,i)=>(i?"L":"M")+xy[i][0]+" "+(112-94*(v-base)/span)).join(" "),stroke:"currentColor","stroke-width":2.2,"stroke-dasharray":"5 4",fill:"none"});
+      trend.style.color=document.documentElement.classList.contains("light528")?"#9b410d":"#ffd28f";
+    }
     if(points.length<16)xy.forEach(([cx,cy])=>add("circle",{cx,cy,r:2.6,fill:color}));
     add("text",{x:48,y:134,"font-size":11,fill:"#adc2d8"},date(start));
     if(start!==end)add("text",{x:305,y:134,"text-anchor":"end","font-size":11,fill:"#adc2d8"},date(end));
@@ -24076,7 +24137,9 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     chart.append(strip(Object.entries(measures).map(([k,v])=>[k,v[0]]),metric,k=>{metric=k;drawBody();}),
       strip([7,30,90].map(n=>[n,n+" j"]),period,n=>{period=n;drawBody();}));
     const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-period+1);
-    plot(chart,samples.filter(p=>p.t>=+start && p[metric]!==null),metric);
+    const analysis=metric==="weight"?weightTrend13(samples,period):null;
+    plot(chart,analysis?.points||samples.filter(p=>p.t>=+start && p[metric]!==null),metric,analysis?.fit);
+    if(analysis)weightPanel13(chart,analysis);
     const unit=metric==="fat"?"pt":measures[metric][1];
     for(const n of [7,30]){
       const ch=trend519(samples,metric,n);
@@ -24218,7 +24281,7 @@ async function readSport519(uid,since=new Date(Date.now()-90*86400000).toISOStri
     if(accountId!==user.id){
       accountId=user.id;exerciseKey="";picked=null;next529.hidden=true;
       summary.replaceChildren();performance.replaceChildren();plan.replaceChildren();recentBox.replaceChildren();
-      if(bodyUid!==accountId){samples=[];bodyUid=null;body.hidden=true;body.replaceChildren();physicalSectionV5105.hidden=false;}
+      if(bodyUid!==accountId){analysisOpen13=false;samples=[];bodyUid=null;body.hidden=true;body.replaceChildren();physicalSectionV5105.hidden=false;}
       info.textContent="";
     }
     if(!$("page-home").hidden)workout();
